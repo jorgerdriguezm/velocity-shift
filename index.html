@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a1030" />
+    <title>Velocity Shift</title>
+    
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+      <div id="hud"></div>
+      <div id="overlay" class="overlay">
+        <div class="title">
+          <span class="v">VELOCITY</span><span class="s">SHIFT</span>
+        </div>
+        <div class="loadout"></div>
+        <div class="prompt">Press <kbd>Space</kbd> or tap to run</div>
+        <div class="controls">
+          <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> lanes</span>
+          <span><kbd>↑</kbd> / <kbd>W</kbd> jump</span>
+          <span><kbd>↓</kbd> / <kbd>S</kbd> roll · slam</span>
+          <span><kbd>Space</kbd> / <kbd>E</kbd> rig</span>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

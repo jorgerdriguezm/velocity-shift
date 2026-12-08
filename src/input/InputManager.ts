@@ -1,0 +1,142 @@
+import { Tuning } from '../config/Tuning';
+import type { Action, BufferedAction } from './InputBuffer';
+
+interface PointerTrack {
+  id: number;
+  x0: number;
+  y0: number;
+  t0: number;
+  /** Direction of the last swipe fired by this pointer (re-arm only on a new direction). */
+  last: Action | null;
+  fired: boolean;
+}
+
+const KEYMAP: Record<string, Action> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'jump',
+  KeyW: 'jump',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  Space: 'ability',
+  KeyE: 'ability',
+};
+
+const MENU_KEYS = new Set(['Digit1', 'Digit2', 'Digit3', 'KeyM', 'KeyL', 'F3', 'F4', 'Backquote']);
+
+/**
+ * Raw device input → timestamped gameplay actions.
+ * Touch/mouse swipes fire the instant the pointer crosses the deadzone (no waiting for release),
+ * and a continuing drag can chain a second swipe in a *different* direction (e.g. left-then-up).
+ */
+export class InputManager {
+  private readonly queue: BufferedAction[] = [];
+  private readonly pointers = new Map<number, PointerTrack>();
+  private lastTapT = -1e9;
+  private lastTapX = 0;
+  private lastTapY = 0;
+  deadzonePx: number = Tuning.input.swipeDeadzonePx;
+  enabled = false;
+  /** Non-gameplay key hooks (pause, debug). */
+  onKey: ((code: string) => void) | null = null;
+  /** Fired on any press/tap — used by menus ("press to start"). */
+  onAnyPress: (() => void) | null = null;
+
+  constructor(private readonly target: HTMLElement) {
+    window.addEventListener('keydown', this.keydown, { passive: false });
+    target.addEventListener('pointerdown', this.pointerdown, { passive: false });
+    target.addEventListener('pointermove', this.pointermove, { passive: false });
+    target.addEventListener('pointerup', this.pointerup, { passive: false });
+    target.addEventListener('pointercancel', this.pointercancel);
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** Drain actions queued since the last call. */
+  drain(out: (a: BufferedAction) => void): void {
+    for (let i = 0; i < this.queue.length; i++) out(this.queue[i]);
+    this.queue.length = 0;
+  }
+
+  /** Inject an action (tests, replays, on-screen buttons). */
+  inject(action: Action, t = performance.now()): void {
+    this.queue.push({ action, t });
+  }
+
+  private emit(action: Action): void {
+    if (!this.enabled) return;
+    this.queue.push({ action, t: performance.now() });
+  }
+
+  private readonly keydown = (e: KeyboardEvent): void => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const a = KEYMAP[e.code];
+    if (a || e.code === 'Space') e.preventDefault();
+    if (e.repeat) return;
+    // Menu keys (rig select 1–3) must not double as "press any key to start".
+    if (!MENU_KEYS.has(e.code)) this.onAnyPress?.();
+    this.onKey?.(e.code);
+    if (a) this.emit(a);
+  };
+
+  private readonly pointerdown = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    this.target.setPointerCapture?.(e.pointerId);
+    this.pointers.set(e.pointerId, { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), last: null, fired: false });
+    this.onAnyPress?.();
+  };
+
+  private readonly pointermove = (e: PointerEvent): void => {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    const dx = e.clientX - p.x0;
+    const dy = e.clientY - p.y0;
+    const dz = this.deadzonePx;
+    if (dx * dx + dy * dy < dz * dz) return;
+    if (!p.fired && performance.now() - p.t0 > Tuning.input.swipeMaxMs) {
+      // Slow drag: treat as a fresh gesture from here so it still feels responsive.
+      p.x0 = e.clientX;
+      p.y0 = e.clientY;
+      p.t0 = performance.now();
+      return;
+    }
+    const a: Action = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'jump' : 'down';
+    // Re-arm from the current point; same-direction continuation does not repeat.
+    p.x0 = e.clientX;
+    p.y0 = e.clientY;
+    p.t0 = performance.now();
+    p.fired = true;
+    if (a === p.last) return;
+    p.last = a;
+    this.emit(a);
+  };
+
+  private readonly pointerup = (e: PointerEvent): void => {
+    const p = this.pointers.get(e.pointerId);
+    this.pointers.delete(e.pointerId);
+    if (!p || p.fired) return;
+    const now = performance.now();
+    if (now - p.t0 > 250) return;
+    const slop = Tuning.input.doubleTapSlopPx;
+    if (now - this.lastTapT < Tuning.input.doubleTapMs && Math.hypot(e.clientX - this.lastTapX, e.clientY - this.lastTapY) < slop) {
+      this.emit('ability');
+      this.lastTapT = -1e9;
+    } else {
+      this.lastTapT = now;
+      this.lastTapX = e.clientX;
+      this.lastTapY = e.clientY;
+    }
+  };
+
+  private readonly pointercancel = (e: PointerEvent): void => {
+    this.pointers.delete(e.pointerId);
+  };
+
+  resetGestures(): void {
+    this.pointers.clear();
+    this.queue.length = 0;
+  }
+}
