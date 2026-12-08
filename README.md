@@ -2,7 +2,7 @@
 
 A 60 FPS, three-lane endless runner built with **Vite + TypeScript + Three.js (WebGL2)**, with no external assets: every mesh, texture, shader, sound and piece of music is procedural.
 
-**▶ Play:** https://jorgeaistatistics.github.io/velocity-shift/
+**▶ Play:** https://jorgerdriguezm.github.io/velocity-shift/
 
 ## Highlights
 
