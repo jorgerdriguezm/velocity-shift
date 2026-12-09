@@ -95,6 +95,10 @@ export interface RunState {
   /** Score that came from the Sentinel (evade bonus, cells, overload, dodges) and from Flux Vaults. */
   scoreBoss: number;
   scoreVault: number;
+
+  // --- Home page
+  /** Home diorama blend: 1 = hero camera on the menu, 0 = gameplay camera (eases across a launch). */
+  menu: number;
 }
 
 export type SentinelPhase = 'idle' | 'warn' | 'engaged' | 'down' | 'evaded';

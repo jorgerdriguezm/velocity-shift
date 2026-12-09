@@ -4,6 +4,10 @@ export type Lane = -1 | 0 | 1;
 
 /** Every gameplay event in the game. Add new ones here; listeners are type-checked. */
 export interface GameEvents {
+  /** RUN pressed on the home page: the launch transition begins (control follows `runStart`). */
+  launch: void;
+  /** Back on the home page (boot, or Home from the game-over card). */
+  home: { fromRun: boolean };
   runStart: void;
   jump: { coyote: boolean; buffered: boolean };
   land: { impact: number };

@@ -24,8 +24,6 @@ const KEYMAP: Record<string, Action> = {
   KeyE: 'ability',
 };
 
-const MENU_KEYS = new Set(['Digit1', 'Digit2', 'Digit3', 'KeyM', 'KeyL', 'F3', 'F4', 'Backquote']);
-
 /**
  * Raw device input → timestamped gameplay actions.
  * Touch/mouse swipes fire the instant the pointer crosses the deadzone (no waiting for release),
@@ -41,7 +39,7 @@ export class InputManager {
   enabled = false;
   /** Non-gameplay key hooks (pause, debug). */
   onKey: ((code: string) => void) | null = null;
-  /** Fired on any press/tap — used by menus ("press to start"). */
+  /** Fired on any pointer press on the play field (the pause card resumes on it). */
   onAnyPress: (() => void) | null = null;
 
   constructor(private readonly target: HTMLElement) {
@@ -71,11 +69,16 @@ export class InputManager {
 
   private readonly keydown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Focused form controls keep their own keys: arrows move a slider, Space / Enter press a
+    // button (which then arrives as a click). Esc always gets through.
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (e.code !== 'Escape') {
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (tag === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) return;
+    }
     const a = KEYMAP[e.code];
     if (a || e.code === 'Space') e.preventDefault();
     if (e.repeat) return;
-    // Menu keys (rig select 1–3) must not double as "press any key to start".
-    if (!MENU_KEYS.has(e.code)) this.onAnyPress?.();
     this.onKey?.(e.code);
     if (a) this.emit(a);
   };

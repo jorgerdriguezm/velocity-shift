@@ -385,7 +385,18 @@ export function speedForDistance(d: number): number {
 
 /** District index (unbounded) — `% Tuning.biomes.count` for the biome. */
 export const districtAt = (d: number): number => Math.max(0, Math.floor(d / Tuning.biomes.length));
-export const biomeAt = (d: number): number => districtAt(d) % Tuning.biomes.count;
+/**
+ * Which biome district 0 is. Runs begin in the biome the last one ended in (the home diorama
+ * stands there too), so the whole district schedule is rotated by this; pacing is by distance and
+ * does not move with it.
+ */
+let biomeShift = 0;
+export const setBiomeShift = (n: number): void => {
+  biomeShift = ((Math.floor(n) % Tuning.biomes.count) + Tuning.biomes.count) % Tuning.biomes.count;
+};
+/** Biome (0..count−1) of district number `k`. */
+export const biomeOfDistrict = (k: number): number => (Math.max(0, k) + biomeShift) % Tuning.biomes.count;
+export const biomeAt = (d: number): number => biomeOfDistrict(districtAt(d));
 
 /** Inside the warp tunnel geometry (±tunnelHalf around a boundary)? */
 export function inWarpTunnel(d: number): boolean {

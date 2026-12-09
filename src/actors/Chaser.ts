@@ -15,6 +15,8 @@ type ChaserState = 'intro' | 'away' | 'chase' | 'catch';
 const Z_CHASE = 2.8;
 const Z_CATCH = 1.05;
 const Z_AWAY = 17;
+/** Where it waits on the home page (the hero camera looks back up the track at it). */
+const Z_MENU = 9.5;
 
 function mesh(geo: ConstructorParameters<typeof Mesh>[0], mat: Material, x = 0, y = 0, z = 0, shadow = true): Mesh {
   const m = new Mesh(geo, mat);
@@ -124,7 +126,7 @@ export class Chaser implements System {
   reset(ctx: GameContext): void {
     this.state = 'intro';
     this.stateT = 0;
-    this.z = Z_CHASE + 0.4;
+    this.z = Z_MENU;
     this.x = ctx.player.x + 1.3;
     this.side = 1;
     this.root.visible = true;
@@ -159,7 +161,9 @@ export class Chaser implements System {
     let hl = 0.35;
     switch (this.state) {
       case 'intro':
-        tz = run.phase === 'running' ? Z_CHASE + this.stateT * 6 : Z_CHASE + 0.4;
+        // Home diorama: the Warden lurks well back up the line. On launch it lunges after the
+        // runner (the pursuit cue) and then loses ground.
+        tz = run.phase === 'running' ? Z_CHASE + this.stateT * 6 : Z_MENU;
         hl = 0.25;
         break;
       case 'chase':
@@ -179,7 +183,7 @@ export class Chaser implements System {
     }
     this.z = damp(this.z, tz, hl, dt);
     this.x = damp(this.x, tx, 0.12, dt);
-    const visible = this.z < 9;
+    const visible = this.z < Z_MENU + 3;
     this.root.visible = visible;
     if (!visible) return;
 

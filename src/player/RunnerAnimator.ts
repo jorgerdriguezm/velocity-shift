@@ -82,6 +82,8 @@ export class RunnerAnimator implements System {
   /** Held squash after a slam landing (decays) — the "weight" beat before the roll. */
   private slamHold = 0;
   private readonly rimCol = new Color();
+  /** Idle-only head yaw (glancing at the camera / down the line), blended by the idle weight. */
+  private headYaw = 0;
 
   constructor(ctx: GameContext) {
     this.rig = new RunnerRig(ctx.rc.scene);
@@ -115,6 +117,10 @@ export class RunnerAnimator implements System {
       this.kickSquash(0.25);
     });
     ctx.bus.on('death', ({ cause }) => (this.downDir = cause === 'crash' ? 1 : -0.45));
+    // Launch from the home page: a dip of anticipation on the press, then the spring throws the
+    // runner up and forward as control begins.
+    ctx.bus.on('launch', () => this.kickSquash(0.34));
+    ctx.bus.on('runStart', () => this.kickSquash(-0.26));
     this.reset(ctx);
   }
 
@@ -307,7 +313,7 @@ export class RunnerAnimator implements System {
     const stretch = (p.air === 'slam' ? 0.2 : rising * 0.08) - this.slamHold * 0.16;
 
     if (p.dead) this.spinAngle = 1.35 * this.downDir * smoothstep(0, 1, this.down);
-    this.apply(o, p.bank, stretch);
+    this.apply(o, p.bank, stretch, this.wIdle / ws);
     this.syncRoot(ctx);
 
     // --- Scarf + shadow
@@ -319,7 +325,9 @@ export class RunnerAnimator implements System {
     } else {
       this.rig.scarfAnchor.getWorldPosition(this.anchor);
     }
-    this.rig.scarf.update(dt, this.anchor, run.speed, p.vy, this.vx);
+    // Standing still there is still a breeze down the line, with slow gusts.
+    const breeze = run.phase === 'ready' ? 1.5 + Math.sin(this.time * 0.9) * 0.8 + Math.sin(this.time * 2.3 + 1) * 0.4 : 0;
+    this.rig.scarf.update(dt, this.anchor, Math.max(run.speed, breeze), p.vy, this.vx);
     // Contact shadow: shrinks with height, and slaps outward on impacts / near misses.
     const hAbove = Math.max(0, p.y - p.groundY);
     const sh = this.rig.shadow;
@@ -333,7 +341,8 @@ export class RunnerAnimator implements System {
     // the runner readable against anything.
     const od = run.overdrive > 0 && run.phase !== 'over' ? 1 : 0;
     const rim = RunnerRim.uRimStrength;
-    rim.value = damp(rim.value, od ? 2.6 : CurveUniforms.uRimStrength.value, 0.08, t.realDt);
+    // On the home page the district's rim light is pushed harder: a warm edge against the sky.
+    rim.value = damp(rim.value, od ? 2.6 : CurveUniforms.uRimStrength.value * (1 + run.menu * 0.9), 0.08, t.realDt);
     if (od) {
       const k2 = 0.5 + 0.5 * Math.sin(this.time * 6.5);
       this.rimCol.setRGB(0.25 + 0.75 * k2, 0.97 - 0.72 * k2, 1.0 - 0.36 * k2);
@@ -341,14 +350,14 @@ export class RunnerAnimator implements System {
     RunnerRim.uRimColor.value.lerp(this.rimCol, Math.min(1, t.realDt * 10));
   }
 
-  private apply(o: Pose, bank: number, stretch: number): void {
+  private apply(o: Pose, bank: number, stretch: number, idle: number): void {
     const r = this.rig;
     const sq = this.squash;
     r.spin.rotation.x = this.spinAngle;
     r.spin.scale.set(1 + sq * 0.45 - stretch * 0.3, 1 - sq + stretch, 1 + sq * 0.45 - stretch * 0.3);
     r.pelvis.position.y = RunnerRig.PELVIS_Y - RunnerRig.SPIN_PIVOT + o[J.PelvisY];
     r.torso.rotation.set(o[J.TorsoX], o[J.TorsoY], o[J.TorsoZ] + bank * 0.6);
-    r.head.rotation.set(o[J.HeadX], -o[J.TorsoY] * 0.6, -bank * 0.5);
+    r.head.rotation.set(o[J.HeadX], -o[J.TorsoY] * 0.6 + this.headYaw * idle, -bank * 0.5);
     r.lShoulder.rotation.set(o[J.LShX], 0, o[J.LShZ]);
     r.rShoulder.rotation.set(o[J.RShX], 0, o[J.RShZ]);
     r.lElbow.rotation.x = o[J.LElX];
@@ -365,23 +374,43 @@ export class RunnerAnimator implements System {
   // ---------------------------------------------------------------- poses
   // Conventions (runner faces −Z): +X rotation swings a limb forward; −X knee rotation bends it back.
 
+  /**
+   * Home-page idle: a relaxed, ready stance — weight shifting, a light bounce on the balls of the
+   * feet, and two things on slow, unrelated clocks so the loop never looks like a loop: a glance at
+   * the camera / down the line, and a hand up to the visor.
+   */
   private poseIdle(o: Pose): void {
-    const b = Math.sin(this.time * 2.2);
-    o[J.PelvisY] = -0.02 + b * 0.008;
-    o[J.TorsoX] = -0.06 + b * 0.02;
-    o[J.TorsoY] = 0;
-    o[J.TorsoZ] = 0;
-    o[J.HeadX] = 0.05;
-    o[J.LShX] = 0.1;
-    o[J.RShX] = 0.1;
-    o[J.LShZ] = -0.16 - b * 0.02;
-    o[J.RShZ] = 0.16 + b * 0.02;
-    o[J.LElX] = 0.35;
-    o[J.RElX] = 0.35;
-    o[J.LHipX] = 0.05;
-    o[J.RHipX] = -0.05;
-    o[J.LKneeX] = -0.1;
-    o[J.RKneeX] = -0.08;
+    const t = this.time;
+    const b = Math.sin(t * 2.1);
+    const bounce = Math.abs(Math.sin(t * 2.9));
+    const shift = Math.sin(t * 0.55);
+    // Glance cycle (11 s): the camera, back down the track, a quick look over the other shoulder.
+    const g = (t % 11) / 11;
+    const cam = smoothstep(0.02, 0.1, g) - smoothstep(0.38, 0.46, g);
+    const away = smoothstep(0.62, 0.68, g) - smoothstep(0.78, 0.86, g);
+    this.headYaw = -0.52 * cam + 0.42 * away + Math.sin(t * 0.7) * 0.03;
+    // Visor check (every 7.5 s, ~1.5 s long): right hand up to the brow, head tips into it.
+    const v = (t % 7.5) / 7.5;
+    const visor = smoothstep(0.7, 0.76, v) - smoothstep(0.88, 0.96, v);
+
+    o[J.PelvisY] = -0.035 + bounce * 0.016 + b * 0.004;
+    o[J.PelvisYaw] = shift * 0.05;
+    o[J.PelvisRoll] = shift * 0.03;
+    o[J.TorsoX] = -0.09 + b * 0.018;
+    o[J.TorsoY] = -0.12 * cam + shift * 0.04;
+    o[J.TorsoZ] = -shift * 0.025;
+    o[J.HeadX] = 0.04 + visor * 0.12 - away * 0.05;
+    o[J.LShX] = 0.14 + b * 0.03;
+    o[J.RShX] = 0.1 - b * 0.03 + visor * 2.05;
+    o[J.LShZ] = -0.2 - b * 0.02;
+    o[J.RShZ] = 0.2 + b * 0.02 - visor * 0.28;
+    o[J.LElX] = 0.5 + bounce * 0.06;
+    o[J.RElX] = 0.45 + bounce * 0.06 + visor * 1.75;
+    // Staggered feet, knees soft.
+    o[J.LHipX] = 0.16 + shift * 0.03;
+    o[J.RHipX] = -0.12 - shift * 0.03;
+    o[J.LKneeX] = -0.24 - bounce * 0.05;
+    o[J.RKneeX] = -0.14 - bounce * 0.05;
   }
 
   private poseRun(o: Pose, ph: number, I: number): void {

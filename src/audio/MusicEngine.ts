@@ -4,6 +4,8 @@ import { mtof, type AudioEngine } from './Synth';
 
 /** Length of the beat-drop silence before OVERDRIVE and on bursting out of a warp tunnel (s). */
 export const DROP = 0.2;
+/** Seconds from pressing RUN to control: the pad cuts, a riser plays, the first downbeat lands. */
+export const LAUNCH_LEAD = 0.18;
 
 /**
  * Mixer buses. The five musical STEMS are bass · drums (kick / snare, with the hats on their own
@@ -248,6 +250,9 @@ export class MusicEngine implements System {
   private boss = false;
   private wantBoss = false;
   private alive = false;
+  /** Between RUN and control: the run's stems are already cued. */
+  private launching = false;
+  private launchedAt = -1;
   private inWarp = false;
   /** Crash + restart accent owed on the next downbeat (after a beat-drop). */
   private slam = false;
@@ -271,12 +276,35 @@ export class MusicEngine implements System {
       else this.drop();
     });
     bus.on('overdrive', ({ on }) => on && this.drop());
+    // Launch from the home page: the pad drops out under the SFX riser for exactly the launch lead,
+    // and the band's first downbeat lands as control begins.
+    bus.on('launch', () => {
+      const ac = this.eng.ac;
+      this.inWarp = false;
+      this.pendingMode = ctx.run.biome % MODES.length;
+      this.launching = true;
+      if (!ac || !this.buses.size) return;
+      this.eng.filterTo(18000, 0.05);
+      this.eng.dropout(ac.currentTime, LAUNCH_LEAD);
+      this.alive = true;
+      this.restart(LAUNCH_LEAD);
+      this.slam = true;
+      this.launchedAt = ac.currentTime;
+    });
     bus.on('runStart', () => {
+      const launched = this.launching && this.eng.now - this.launchedAt < 0.6;
+      this.launching = false;
       this.inWarp = false;
       this.pendingMode = ctx.run.biome % MODES.length;
       this.eng.filterTo(18000, 0.05);
       this.alive = true;
-      this.restart(0.06);
+      // Run again from the game-over card: straight in.
+      if (!launched) this.restart(0.03);
+    });
+    bus.on('home', () => {
+      this.launching = false;
+      this.pendingMode = ctx.run.biome % MODES.length;
+      this.eng.filterTo(18000, 0.4);
     });
     bus.on('stumble', () => {
       this.eng.duck(0.5, 0.5);
@@ -334,6 +362,9 @@ export class MusicEngine implements System {
     }
     this.nextT = ac.currentTime + 0.1;
     this.timer = window.setInterval(() => this.pump(), 25);
+    // First gesture on the home page: the warm pad fades in over ~600 ms (never a hard start).
+    this.refreshTargets();
+    this.applyMix(ac.currentTime, 0.2);
   }
 
   /** A fresh voice input for a stem, with the stem's reverb / echo sends. */
@@ -420,7 +451,7 @@ export class MusicEngine implements System {
   /** Stem levels for the current game state. */
   private refreshTargets(): void {
     const run = this.ctx.run;
-    const alive = run.phase === 'running' || run.phase === 'paused';
+    const alive = run.phase === 'running' || run.phase === 'paused' || this.launching;
     const boss = alive && (run.sentinel === 'warn' || run.sentinel === 'engaged');
     const L = !alive ? 0 : run.overdrive > 0 || run.flow >= 4 ? 3 : run.flow >= 2 ? 2 : 1;
     this.wantLevel = L;
@@ -589,7 +620,7 @@ export class MusicEngine implements System {
   frameUpdate(ctx: GameContext, _t: FrameTime): void {
     if (!this.eng.ac || !this.buses.size) return;
     const phase = ctx.run.phase;
-    const alive = phase === 'running' || phase === 'paused';
+    const alive = phase === 'running' || phase === 'paused' || this.launching;
     this.refreshTargets();
     if (alive !== this.alive) {
       this.alive = alive;

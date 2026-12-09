@@ -11,18 +11,20 @@
     <div id="app">
       <canvas id="game"></canvas>
       <div id="hud"></div>
-      <div id="overlay" class="overlay">
-        <div class="title">
-          <span class="v">VELOCITY</span><span class="s">SHIFT</span>
+      <!-- Home page: a UI layer over the live scene (never an opaque screen). Built by src/ui/Home.ts. -->
+      <div id="home" class="home off launching"></div>
+      <div id="pause" class="pause hidden">
+        <div class="pz-card">
+          <h2>PAUSED</h2>
+          <button class="hm-run" data-pz="resume"><b>RESUME</b></button>
+          <button class="pz-set" data-pz="settings">SETTINGS</button>
+          <p>any key or tap resumes</p>
         </div>
-        <div class="loadout"></div>
-        <div class="prompt">Press <kbd>Space</kbd> or tap to run</div>
-        <div class="controls">
-          <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> lanes</span>
-          <span><kbd>↑</kbd> / <kbd>W</kbd> jump</span>
-          <span><kbd>↓</kbd> / <kbd>S</kbd> roll · slam</span>
-          <span><kbd>Space</kbd> / <kbd>E</kbd> rig</span>
-        </div>
+      </div>
+      <div id="settings"></div>
+      <div id="boot" class="boot">
+        <div class="title"><span class="v">VELOCITY</span><span class="s">SHIFT</span></div>
+        <div class="boot-msg">Loading…</div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

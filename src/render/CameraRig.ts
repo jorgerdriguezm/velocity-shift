@@ -27,6 +27,13 @@ export class CameraRig {
   private fovTarget = 0;
   private rollTarget = 0;
   /** Train avoidance: signed lateral push (−1..1) and how boxed-in the view is (0..1). */
+  /** Camera-shake multiplier from Settings (1 full · 0.45 reduced · 0 off). */
+  shakeScale = 1;
+  /** The chase pose computed this frame, before any menu blend (the home camera arcs to / from it). */
+  readonly chasePos = new Vector3();
+  readonly chaseLook = new Vector3();
+  chaseRoll = 0;
+  chaseFov = 0;
   private avoid = 0;
   private avoidTarget = 0;
   private crowd = 0;
@@ -96,20 +103,24 @@ export class CameraRig {
 
     // Shake
     this.trauma = Math.max(0, this.trauma - c.shakeDecay * realDt);
-    const s = this.trauma * this.trauma;
+    const s = this.trauma * this.trauma * this.shakeScale;
     const n1 = Math.sin(this.t * 37.1) * 0.5 + Math.sin(this.t * 61.7 + 1.3) * 0.3 + Math.sin(this.t * 89.3 + 2.1) * 0.2;
     const n2 = Math.sin(this.t * 41.9 + 0.7) * 0.5 + Math.sin(this.t * 73.1 + 2.9) * 0.3 + Math.sin(this.t * 97.7 + 0.2) * 0.2;
     const n3 = Math.sin(this.t * 29.3 + 1.9) * 0.6 + Math.sin(this.t * 53.9 + 0.4) * 0.4;
 
     const px = this.x + shift + n1 * s * c.shakeMaxOffset;
     const py = this.y + n2 * s * c.shakeMaxOffset - this.dip;
-    this.cam.position.set(px, py, c.distance);
+    this.chasePos.set(px, py, c.distance);
+    this.cam.position.copy(this.chasePos);
     this.look.set(this.x * 0.9 + playerX * 0.08 + shift * 0.3, c.lookHeight + this.base + Math.max(0, playerY - this.base) * 0.35 - this.dip * 0.4, -c.lookAhead);
+    this.chaseLook.copy(this.look);
+    this.chaseRoll = this.roll + n3 * s * c.shakeMaxRoll;
     this.cam.lookAt(this.look);
-    this.cam.rotateZ(this.roll + n3 * s * c.shakeMaxRoll);
+    this.cam.rotateZ(this.chaseRoll);
 
     this.fovKick = damp(this.fovKick, 0, 0.18, realDt);
     const fov = this.rc.verticalFovFor(c.fov + c.fovSpeedBonus * Math.min(1, speedNorm) + this.extraFov + this.fovKick + this.crowd * c.avoidFov);
+    this.chaseFov = fov;
     if (Math.abs(fov - this.cam.fov) > 0.01) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();

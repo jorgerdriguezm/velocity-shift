@@ -36,6 +36,9 @@ export interface NoiseSpec {
   wet?: number;
 }
 
+/** Headroom on the master bus; Settings' master volume scales it. */
+const MASTER_GAIN = 0.9;
+
 /**
  * Web Audio core. Created lazily on the first user gesture (autoplay policy); until then every
  * call is a no-op so gameplay code never has to care.
@@ -117,7 +120,7 @@ export class AudioEngine {
     comp.release.value = 0.18;
     comp.connect(ac.destination);
     this.master = ac.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = MASTER_GAIN * this.settings.master;
     this.master.connect(comp);
 
     this.musicVol = ac.createGain();
@@ -193,6 +196,7 @@ export class AudioEngine {
     this.settings = s;
     if (!this.ac) return;
     const t = this.ac.currentTime;
+    this.master.gain.setTargetAtTime(s.master * MASTER_GAIN, t, 0.05);
     this.musicVol.gain.setTargetAtTime(s.muted ? 0 : s.music, t, 0.05);
     this.sfxVol.gain.setTargetAtTime(s.muted ? 0 : s.sfx, t, 0.05);
   }

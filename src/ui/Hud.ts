@@ -4,7 +4,7 @@ import { RunRules } from '../gameplay/RunRules';
 import { RIGS } from '../gameplay/RigSystem';
 import { Tuning } from '../config/Tuning';
 import type { GameEvents } from '../core/EventBus';
-import { missionRow } from './Loadout';
+import { missionRow } from './Home';
 
 /** Rig chips (title + game-over card). Clicking one selects it without starting a run. */
 export function rigPickerHtml(current: RigId): string {
@@ -112,8 +112,13 @@ export class Hud implements System {
   private flowPulse = 0;
   /** Called when the player picks a rig on the game-over card. */
   onPickRig: ((id: RigId) => void) | null = null;
-  /** Game-over card → title loadout. */
-  onLoadout: (() => void) | null = null;
+  /** Game-over card: PLAY AGAIN (primary) and HOME (secondary). */
+  onAgain: (() => void) | null = null;
+  onHome: (() => void) | null = null;
+  private readonly fps: HTMLDivElement;
+  private fpsOn = false;
+  private fpsFrames = 0;
+  private fpsTime = 0;
 
   constructor(ctx: GameContext) {
     const hud = document.getElementById('hud')!;
@@ -189,12 +194,20 @@ export class Hud implements System {
       this.onPickRig?.(id);
       syncRigPicker(this.over, id);
     });
-    this.over.addEventListener('pointerdown', (e) => {
-      if (!(e.target as HTMLElement).closest('[data-loadout]')) return;
+    const act = (e: Event): void => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
+      if (!el) return;
       e.stopPropagation();
       e.preventDefault();
-      this.onLoadout?.();
-    });
+      if (el.dataset.go === 'home') this.onHome?.();
+      else this.onAgain?.();
+    };
+    this.over.addEventListener('pointerdown', act);
+    // Keyboard activation (Tab + Enter) arrives as a click with no pointer behind it.
+    this.over.addEventListener('click', (e) => e.detail === 0 && act(e));
+    this.fps = document.createElement('div');
+    this.fps.className = 'hud-fps';
+    hud.appendChild(this.fps);
 
     const bus = ctx.bus;
     bus.on('coin', () => (this.coinPulse = 1));
@@ -396,8 +409,17 @@ export class Hud implements System {
       </div>
       <div class="go-missions"><div class="k">missions progressed</div>${ms || '<div class="gm none">No mission progress this run.</div>'}</div>
       ${rigPickerHtml(ctx.run.rig)}
-      <div class="go-prompt">Press <kbd>Space</kbd> or tap to run again · <button class="go-loadout" data-loadout>Loadout <kbd>L</kbd></button></div>`;
+      <div class="go-actions">
+        <button class="go-again" data-go="again">PLAY AGAIN<span><kbd>Space</kbd> / <kbd>R</kbd></span></button>
+        <button class="go-home" data-go="home">HOME<span><kbd>H</kbd></span></button>
+      </div>`;
     this.over.classList.remove('hidden');
+  }
+
+  /** Settings → live FPS counter. */
+  showFps(on: boolean): void {
+    this.fpsOn = on;
+    this.fps.classList.toggle('on', on);
   }
 
   /** Re-highlight the chips (rig changed by keyboard on the game-over card). */
@@ -407,6 +429,15 @@ export class Hud implements System {
 
   frameUpdate(ctx: GameContext, t: FrameTime): void {
     const run = ctx.run;
+    if (this.fpsOn) {
+      this.fpsFrames++;
+      this.fpsTime += t.realDt;
+      if (this.fpsTime >= 0.5) {
+        this.fps.textContent = `${Math.round(this.fpsFrames / this.fpsTime)} FPS`;
+        this.fpsFrames = 0;
+        this.fpsTime = 0;
+      }
+    }
     const show = run.phase === 'running' || run.phase === 'dead' || run.phase === 'paused';
     this.root.style.display = show ? '' : 'none';
     if (!show) return;

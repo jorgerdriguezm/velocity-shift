@@ -1,5 +1,5 @@
 import { Color, type Texture } from 'three';
-import { biomeAt, districtAt, Tuning } from '../config/Tuning';
+import { biomeAt, biomeOfDistrict, districtAt, Tuning } from '../config/Tuning';
 import type { GameContext } from '../core/GameContext';
 import type { Rng } from '../core/MathUtil';
 import type { FrameTime, System } from '../core/System';
@@ -101,8 +101,8 @@ export class BiomeDirector implements System {
     let mixT: number;
     let bell = 0;
     if (inside) {
-      a = (k - 1) % B.count;
-      b = k % B.count;
+      a = biomeOfDistrict(k - 1);
+      b = biomeOfDistrict(k);
       const u = (D - (boundary - B.tunnelHalf)) / (2 * B.tunnelHalf);
       // The change happens deep inside, where only the self-lit tube is in view.
       mixT = smooth(0.2, 0.8, u);
@@ -150,8 +150,9 @@ export class BiomeDirector implements System {
     ctx.run.district = district;
     if (running && district !== this.shownDistrict && !inside) {
       this.shownDistrict = district;
-      const def = BIOMES[district % B.count];
-      ctx.bus.emit('district', { index: district, biome: district % B.count, name: def.name, tagline: def.tagline });
+      const biome = biomeOfDistrict(district);
+      const def = BIOMES[biome];
+      ctx.bus.emit('district', { index: district, biome, name: def.name, tagline: def.tagline });
     }
     this.flash = Math.max(0, this.flash - realDt * 2.5);
     // The tunnel is self-lit neon: a gentle swell, and a short flash on bursting out.

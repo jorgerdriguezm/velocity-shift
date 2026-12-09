@@ -14,6 +14,8 @@ export interface MissionState {
 export interface DailyState extends MissionState {
   /** Local date the challenge belongs to (YYYY-MM-DD). */
   day: string;
+  /** The reward for a finished challenge has been collected (one tap in the Missions drawer). */
+  claimed: boolean;
 }
 
 export interface RunRecord {
@@ -23,11 +25,28 @@ export interface RunRecord {
   at: number;
 }
 
+export type QualityMode = 'auto' | 'high' | 'performance';
+export type ShakeMode = 'full' | 'reduced' | 'off';
+
 export interface Settings {
+  master: number;
   music: number;
   sfx: number;
   muted: boolean;
+  quality: QualityMode;
+  bloom: boolean;
+  shake: ShakeMode;
+  /** Live FPS counter. */
+  fps: boolean;
+  /** Swipe sensitivity 0..1 (higher = shorter swipe needed). */
+  swipe: number;
+  haptics: boolean;
+  /** Tester switch: show the whole Stage 2 home page whatever the onboarding stage. */
+  showAllTabs: boolean;
 }
+
+/** Home-page disclosure: 0 = first launch (logo + RUN only), 1 = after run 1, 2 = everything. */
+export type MenuStage = 0 | 1 | 2;
 
 export interface LifetimeStats {
   runs: number;
@@ -59,6 +78,16 @@ export interface SaveData {
   shards: number;
   /** Cosmetics bought with shards, and what is worn. Rank-unlocked styles need no entry. */
   style: { owned: string[]; colorway: string; trail: string };
+  /** Runs finished on this save (drives the home page's progressive disclosure). */
+  runsCompleted: number;
+  /** Highest home-page stage reached; never goes back down. */
+  onboardingStage: MenuStage;
+  /** Biome (0..3) the last run ended in: the home diorama and the next run start there. */
+  lastBiome: number;
+  /** Daily streak: the local day it was last claimed and how many days in a row. */
+  streak: { day: string; count: number };
+  /** One-time hints already shown. */
+  seen: { missions: boolean };
 }
 
 const KEY = 'velocity-shift.save.v1';
@@ -77,11 +106,92 @@ function defaults(): SaveData {
     daily: null,
     rig: 'aegis',
     mods: { owned: [], equipped: {} },
-    settings: { music: 0.7, sfx: 0.85, muted: false },
+    settings: {
+      master: 1,
+      music: 0.7,
+      sfx: 0.85,
+      muted: false,
+      quality: 'auto',
+      bloom: true,
+      shake: 'full',
+      fps: false,
+      swipe: 0.5,
+      haptics: true,
+      showAllTabs: false,
+    },
     stats: { runs: 0, distance: 0, coins: 0, closeCalls: 0, sentinelsDown: 0 },
     shards: 0,
     style: { owned: [], colorway: 'signal', trail: 'neon' },
+    runsCompleted: 0,
+    onboardingStage: 0,
+    lastBiome: 0,
+    streak: { day: '', count: 0 },
+    seen: { missions: false },
   };
+}
+
+/** Local calendar day, YYYY-MM-DD. */
+export function localDay(at = new Date()): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+}
+
+/** Stage the numbers alone earn: run 1 → 1; run 2 or 200 banked coins → 2. */
+export function earnedStage(d: SaveData): MenuStage {
+  if (d.runsCompleted >= 2 || (d.runsCompleted >= 1 && d.bank >= 200)) return 2;
+  return d.runsCompleted >= 1 ? 1 : 0;
+}
+
+/** Stage the home page shows (the tester switch forces the full menu). */
+export function menuStage(d: SaveData): MenuStage {
+  return d.settings.showAllTabs ? 2 : d.onboardingStage;
+}
+
+/** Seven-day escalating streak reward; day 7 repeats the loop. */
+export const STREAK_REWARDS: readonly { coins: number; shards: number }[] = [
+  { coins: 50, shards: 0 },
+  { coins: 75, shards: 0 },
+  { coins: 100, shards: 1 },
+  { coins: 150, shards: 0 },
+  { coins: 200, shards: 2 },
+  { coins: 250, shards: 0 },
+  { coins: 400, shards: 5 },
+];
+
+export interface StreakInfo {
+  /** Today's reward has not been collected yet. */
+  ready: boolean;
+  /** 1..7: the day the pill shows (the one to claim, or the one just claimed). */
+  day: number;
+  reward: { coins: number; shards: number };
+}
+
+const DAY_MS = 86_400_000;
+const dayStamp = (day: string): number => {
+  const [y, m, dd] = day.split('-').map(Number);
+  return Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(dd) ? Math.round(new Date(y, m - 1, dd).getTime() / DAY_MS) : NaN;
+};
+
+export function streakInfo(d: SaveData, today = localDay()): StreakInfo {
+  const s = d.streak;
+  if (s.day === today) {
+    const day = ((Math.max(1, s.count) - 1) % 7) + 1;
+    return { ready: false, day, reward: STREAK_REWARDS[day - 1] };
+  }
+  // A missed day starts the week over.
+  const kept = dayStamp(today) - dayStamp(s.day) === 1 ? s.count : 0;
+  const day = (kept % 7) + 1;
+  return { ready: true, day, reward: STREAK_REWARDS[day - 1] };
+}
+
+/** Collect today's streak reward. Returns what was paid, or null if it was already claimed. */
+export function claimStreak(d: SaveData, today = localDay()): { coins: number; shards: number; day: number } | null {
+  const info = streakInfo(d, today);
+  if (!info.ready) return null;
+  const kept = dayStamp(today) - dayStamp(d.streak.day) === 1 ? d.streak.count : 0;
+  d.streak = { day: today, count: kept + 1 };
+  d.bank += info.reward.coins;
+  d.shards += info.reward.shards;
+  return { ...info.reward, day: info.day };
 }
 
 function storage(): Storage | null {
@@ -115,7 +225,9 @@ function sanitise(raw: unknown): SaveData {
   };
   d.missions = Array.isArray(r.missions) ? (r.missions.map(ms).filter(Boolean) as MissionState[]).slice(0, 3) : [];
   const dl = r.daily ? ms(r.daily) : null;
-  d.daily = dl && typeof (r.daily as DailyState).day === 'string' ? { ...dl, day: (r.daily as DailyState).day } : null;
+  // Saves from before rewards were claimable had already been paid on completion.
+  const rd = r.daily as Partial<DailyState> | null | undefined;
+  d.daily = dl && rd && typeof rd.day === 'string' ? { ...dl, day: rd.day, claimed: typeof rd.claimed === 'boolean' ? rd.claimed : dl.done } : null;
   d.rig = isRig(r.rig) ? r.rig : 'aegis';
   if (r.mods && typeof r.mods === 'object') {
     d.mods.owned = Array.isArray(r.mods.owned) ? r.mods.owned.filter((s) => typeof s === 'string') : [];
@@ -126,6 +238,15 @@ function sanitise(raw: unknown): SaveData {
     d.settings.music = Math.min(1, Math.max(0, num(r.settings.music, d.settings.music)));
     d.settings.sfx = Math.min(1, Math.max(0, num(r.settings.sfx, d.settings.sfx)));
     d.settings.muted = !!r.settings.muted;
+    const st = r.settings as Partial<Settings>;
+    d.settings.master = Math.min(1, Math.max(0, num(st.master, 1)));
+    if (st.quality === 'auto' || st.quality === 'high' || st.quality === 'performance') d.settings.quality = st.quality;
+    if (typeof st.bloom === 'boolean') d.settings.bloom = st.bloom;
+    if (st.shake === 'full' || st.shake === 'reduced' || st.shake === 'off') d.settings.shake = st.shake;
+    d.settings.fps = !!st.fps;
+    d.settings.swipe = Math.min(1, Math.max(0, num(st.swipe, 0.5)));
+    if (typeof st.haptics === 'boolean') d.settings.haptics = st.haptics;
+    d.settings.showAllTabs = !!st.showAllTabs;
   }
   if (r.stats && typeof r.stats === 'object') {
     for (const k of Object.keys(d.stats) as (keyof LifetimeStats)[]) d.stats[k] = Math.max(0, num(r.stats[k], 0));
@@ -136,6 +257,15 @@ function sanitise(raw: unknown): SaveData {
     if (typeof r.style.colorway === 'string') d.style.colorway = r.style.colorway;
     if (typeof r.style.trail === 'string') d.style.trail = r.style.trail;
   }
+  // Saves from before the home page: a save that has been played is not a first launch.
+  d.runsCompleted = Math.max(0, Math.floor(num(r.runsCompleted, Math.max(d.stats.runs, d.best > 0 ? 1 : 0))));
+  const stage = Math.floor(num(r.onboardingStage, 0));
+  d.onboardingStage = Math.max(earnedStage(d), stage === 1 || stage === 2 ? stage : 0) as MenuStage;
+  d.lastBiome = Math.min(3, Math.max(0, Math.floor(num(r.lastBiome, 0))));
+  if (r.streak && typeof r.streak === 'object' && typeof r.streak.day === 'string') {
+    d.streak = { day: r.streak.day, count: Math.max(0, Math.floor(num(r.streak.count, 0))) };
+  }
+  d.seen.missions = !!(r.seen && typeof r.seen === 'object' && r.seen.missions);
   return d;
 }
 
@@ -190,9 +320,11 @@ export class SaveSystem {
     return d.top.indexOf(rec);
   }
 
-  /** Wipe everything (debug / settings). */
+  /** Wipe progress (Settings → Reset Save). Audio / graphics / control settings are kept. */
   reset(): void {
-    this.data = defaults();
+    const settings = { ...this.data.settings, showAllTabs: false };
+    // In place: systems hold on to `data`.
+    Object.assign(this.data, defaults(), { settings });
     this.commit();
   }
 }

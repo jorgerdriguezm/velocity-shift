@@ -196,6 +196,7 @@ export class RenderContext {
    * ratio in 0.25 steps. Six seconds of healthy frames (≥ 58 FPS) steps back up, one level at a time.
    */
   adapt(realDt: number): void {
+    if (this.qualityMode !== 'auto') return;
     this.frameAvg += (realDt - this.frameAvg) * 0.05;
     if (this.frameAvg > 1 / 52) {
       this.slowTime += realDt;
@@ -213,6 +214,27 @@ export class RenderContext {
       if (this.pixelRatio < this.maxPixelRatio) this.setPixelRatio(Math.min(this.maxPixelRatio, this.pixelRatio + 0.25));
       else if (this.quality > 0) this.setQuality(this.quality - 1);
     }
+  }
+
+  /** Settings preset: `auto` adapts to the frame rate, the other two pin the level. */
+  qualityMode: 'auto' | 'high' | 'performance' = 'auto';
+
+  setQualityMode(mode: 'auto' | 'high' | 'performance'): void {
+    if (mode === this.qualityMode) return;
+    this.qualityMode = mode;
+    this.slowTime = this.fastTime = 0;
+    const pr = mode === 'performance' ? Math.min(this.maxPixelRatio, 1) : this.maxPixelRatio;
+    if (pr !== this.pixelRatio) this.setPixelRatio(pr);
+    const level = mode === 'performance' ? 2 : 0;
+    if (level !== this.quality) this.setQuality(level);
+  }
+
+  private bloomOn = true;
+
+  /** Settings toggle: bloom off leaves tone mapping and grading untouched. */
+  setBloom(on: boolean): void {
+    this.bloomOn = on;
+    this.refreshBloom();
   }
 
   /** 0: full · 1: half-res bloom + half-res shadows · 2: quarter-res shadows. */
@@ -268,7 +290,7 @@ export class RenderContext {
 
   /** Re-apply bloom when only the boost changed. */
   refreshBloom(): void {
-    this.post.strength = this.baseBloom + this.gradeAmount * 0.08 + this.bloomBoost;
+    this.post.strength = this.bloomOn ? this.baseBloom + this.gradeAmount * 0.08 + this.bloomBoost : 0;
   }
 
   /**

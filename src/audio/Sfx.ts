@@ -1,6 +1,6 @@
 import type { GameContext } from '../core/GameContext';
 import type { FrameTime, System } from '../core/System';
-import { DROP, type MusicEngine } from './MusicEngine';
+import { DROP, LAUNCH_LEAD, type MusicEngine } from './MusicEngine';
 import { mtof, type AudioEngine } from './Synth';
 
 const LANE_PAN = 0.55 / 2.6;
@@ -56,9 +56,31 @@ export class Sfx implements System {
     else e.tone(t, { type: 'square', f0: 180, f1: 120, dur: 0.14, gain: 0.08, filter: { type: 'lowpass', f0: 1200 } });
   }
 
+  /** Settings → Audio: a short in-key ping at the current levels. */
+  ping(): void {
+    const e = this.eng;
+    const t = this.t;
+    e.marimba(t, this.music.note(0) + 12, 0.2, 0, true);
+    e.marimba(t + 0.11, this.music.note(4) + 12, 0.2, 0, true);
+  }
+
   private wire(): void {
     const bus = this.ctx.bus;
     const e = this.eng;
+
+    // Launch: the menu pad is silent for LAUNCH_LEAD, so this riser is all there is until the
+    // downbeat, which lands with a kick-off thump and the Warden's two-tone pursuit cue.
+    bus.on('launch', () => {
+      const t = this.t;
+      const L = LAUNCH_LEAD;
+      e.tone(t, { type: 'sawtooth', f0: 180, f1: 1900, dur: L, gain: 0.1, attack: L * 0.7, filter: { type: 'lowpass', f0: 700, f1: 6000, q: 3 } });
+      e.noiseHit(t, { dur: L, gain: 0.16, attack: L * 0.85, filter: { type: 'bandpass', f0: 700, f1: 6000, q: 1.4 } });
+      e.noiseHit(t + L, { dur: 0.45, gain: 0.22, filter: { type: 'lowpass', f0: 5000, f1: 300 }, wet: 0.4 });
+      e.tone(t + L, { f0: 90, f1: 34, dur: 0.4, gain: 0.5 });
+      for (let i = 0; i < 4; i++) {
+        e.tone(t + L + 0.12 + i * 0.16, { type: 'square', f0: i & 1 ? 660 : 880, dur: 0.13, gain: 0.045, pan: 0.35, filter: { type: 'bandpass', f0: 1400, q: 2 }, wet: 0.35 });
+      }
+    });
 
     bus.on('jump', () => {
       e.tone(this.t, { type: 'square', f0: 260, f1: 620, dur: 0.09, gain: 0.06, filter: { type: 'lowpass', f0: 2400 } });

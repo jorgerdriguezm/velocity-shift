@@ -1,5 +1,5 @@
 import { MetroYardDusk } from '../config/Palettes';
-import { Tuning } from '../config/Tuning';
+import { Tuning, setBiomeShift } from '../config/Tuning';
 import { Chaser } from '../actors/Chaser';
 import { CollisionDebug } from '../debug/CollisionDebug';
 import { DebugOverlay } from '../debug/DebugOverlay';
@@ -12,11 +12,11 @@ import { SplitGates } from '../gameplay/SplitGates';
 import { ObstacleSystem } from '../gameplay/ObstacleSystem';
 import { RunRules } from '../gameplay/RunRules';
 import { Hud } from '../ui/Hud';
-import { SaveSystem } from '../meta/SaveSystem';
+import { SaveSystem, earnedStage, type Settings } from '../meta/SaveSystem';
 import { baseGear } from '../meta/Gear';
 import { MissionSystem } from '../meta/Missions';
 import { AudioEngine } from '../audio/Synth';
-import { MusicEngine } from '../audio/MusicEngine';
+import { LAUNCH_LEAD, MusicEngine } from '../audio/MusicEngine';
 import { Sfx } from '../audio/Sfx';
 import { Effects } from '../fx/Effects';
 import { FloatingText } from '../fx/FloatingText';
@@ -30,8 +30,10 @@ import { WorldAtlas } from '../render/WorldAtlas';
 import { InputManager } from '../input/InputManager';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerSystem } from '../player/PlayerSystem';
+import { RigShowcase } from '../player/RigShowcase';
 import { RunnerAnimator } from '../player/RunnerAnimator';
 import { CameraRig } from '../render/CameraRig';
+import { MenuCameraRig } from '../render/MenuCameraRig';
 import { RenderContext } from '../render/RenderContext';
 import { DebugPlatforms } from '../world/DebugPlatforms';
 import { SurfaceQuery } from '../world/SurfaceQuery';
@@ -73,10 +75,19 @@ export class Game {
   readonly sfx: Sfx;
   readonly effects: Effects;
   readonly floatingText: FloatingText;
-  /** Game-over card asked for the title loadout. */
-  onOpenLoadout: (() => void) | null = null;
-  /** Rig changed from the keyboard / chips (title screen listens). */
+  private readonly showcase: RigShowcase;
+  /** The home page's hero camera (a pose blended over the chase camera). */
+  readonly menuCam: MenuCameraRig;
+  /** Rig changed from the keyboard / chips (the home page listens). */
   onRigChange: ((id: RigId) => void) | null = null;
+  /** Settings changed (mute key, Settings overlay): the home page refreshes its indicators. */
+  onSettings: (() => void) | null = null;
+  /** Esc: the page gets first refusal (Settings overlay); false = not handled → pause. */
+  onEscape: (() => boolean) | null = null;
+  /** True while an overlay owns the keyboard (Settings): Space / Enter must not start a run. */
+  uiBlocked: (() => boolean) | null = null;
+  /** Seconds since RUN was pressed (−1 = not launching). Control begins at `LAUNCH_LEAD`. */
+  private launchT = -1;
   /** Real-time stamp when the game-over card appeared (restart is ignored for a moment). */
   private overAt = 0;
   /** Mission rank when the current run began. */
@@ -147,6 +158,7 @@ export class Game {
       scoreBoss: 0,
       scoreVault: 0,
       rank: save.data.rank,
+      menu: 1,
     };
     const textures = buildTextureLibrary(rc.maxAnisotropy);
     const atlas = new WorldAtlas(textures, rc.maxAnisotropy, rc.isTouch);
@@ -204,7 +216,10 @@ export class Game {
     this.systems.push(this.biomes);
     this.systems.push(new TrackSystem(this.ctx, this.biomes));
     if (debug.platforms) this.systems.push(new DebugPlatforms(this.ctx));
-    this.systems.push(new RunnerAnimator(this.ctx));
+    const animator = new RunnerAnimator(this.ctx);
+    this.systems.push(animator);
+    this.showcase = new RigShowcase(this.ctx, animator.rig);
+    this.systems.push(this.showcase);
     this.systems.push(new Chaser(this.ctx));
     this.systems.push(new SpeedParticles(this.ctx));
     this.systems.push(atmosphere);
@@ -220,6 +235,7 @@ export class Game {
     this.sfx = new Sfx(this.audio, music, this.ctx);
     this.systems.push(this.sfx);
     let odLook = 0;
+    this.menuCam = new MenuCameraRig(rc.camera, this.ctx.cameraRig);
     this.systems.push({
       name: 'camera',
       frameUpdate: (ctx, t) => {
@@ -253,6 +269,9 @@ export class Game {
         // Support height: what the runner stands on; while airborne only ever lower (drop off a roof).
         support = p.grounded ? p.y : Math.min(support, p.groundY);
         ctx.cameraRig.update(t.realDt, p.x, p.y, support, p.bank, ctx.run.speedNorm);
+        // Home diorama / launch arc: a pose layered over the chase camera that was just computed.
+        this.menuCam.update(t.realDt, p.x, support);
+        ctx.run.menu = this.menuCam.weight;
         ctx.rc.updateSun(p.x);
         ctx.rc.sky.update(ctx.rc.camera, t.simTime);
       },
@@ -267,7 +286,8 @@ export class Game {
     if (this.collisionDebug) this.systems.push(this.collisionDebug);
     this.hud = new Hud(this.ctx);
     this.hud.onPickRig = (id) => this.selectRig(id);
-    this.hud.onLoadout = () => this.onOpenLoadout?.();
+    this.hud.onHome = () => this.home();
+    this.hud.onAgain = () => this.primary();
     this.systems.push(this.hud);
     this.overlay = new DebugOverlay(this.ctx, this.playerSystem.buffer, () => {
       const o = this.obstacles;
@@ -288,6 +308,7 @@ export class Game {
 
     this.wireJuice();
     this.wireKeys();
+    this.applySettings();
     this.resetSystems();
     this.prewarm();
   }
@@ -306,7 +327,7 @@ export class Game {
     if (this.obstacles) objs.push(...this.obstacles.views.samples);
     if (this.sentinel) objs.push(...this.sentinel.objects);
     if (this.splitGates) objs.push(...this.splitGates.objects);
-    objs.push(...this.effects.objects, ...this.floatingText.objects);
+    objs.push(...this.effects.objects, ...this.floatingText.objects, ...this.showcase.objects);
     const ms = this.ctx.rc.prewarm(objs);
     console.info(`[gfx] pre-warmed ${temp.children.length} track meshes + effects in ${ms.toFixed(0)} ms`);
   }
@@ -333,6 +354,23 @@ export class Game {
       cameraRig.kickFov(1.5);
     });
     bus.on('blink', () => cameraRig.addDip(-0.1));
+    // Haptics (touch devices that support it; Settings can switch it off).
+    const buzz = (pattern: number | number[]): void => {
+      if (!this.save.data.settings.haptics) return;
+      // Browsers refuse (and log) a buzz before the first real tap.
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      try {
+        navigator.vibrate?.(pattern);
+      } catch {
+        /* unsupported */
+      }
+    };
+    bus.on('slam', () => buzz(14));
+    bus.on('closeCall', () => buzz(8));
+    bus.on('laneBlocked', () => buzz(18));
+    bus.on('stumble', () => buzz(35));
+    bus.on('death', () => buzz([45, 40, 90]));
+    bus.on('launch', () => buzz(12));
   }
 
   selectRig(id: RigId): void {
@@ -355,6 +393,10 @@ export class Game {
     d.stats.distance += Math.floor(run.distance - this.ctx.debug.startD);
     d.stats.coins += run.coins;
     d.stats.closeCalls += run.closeCalls;
+    // Home page: the next diorama (and run) starts where this one ended, and the menu grows a stage.
+    d.lastBiome = run.biome;
+    d.runsCompleted++;
+    d.onboardingStage = Math.max(d.onboardingStage, earnedStage(d)) as typeof d.onboardingStage;
     this.save.commit();
     this.setPhase('over');
     this.overAt = performance.now();
@@ -374,21 +416,41 @@ export class Game {
     });
   }
 
-  /** Music / SFX on-off from the loadout (persisted). */
-  setSound(kind: 'music' | 'sfx', on: boolean): void {
+  /** Push the saved settings into audio, renderer, camera and input. */
+  applySettings(): void {
     const s = this.save.data.settings;
-    s[kind] = on ? (kind === 'music' ? 0.7 : 0.85) : 0;
-    if (on) s.muted = false;
     this.audio.applySettings(s);
+    this.ctx.rc.setQualityMode(s.quality);
+    this.ctx.rc.setBloom(s.bloom);
+    this.ctx.cameraRig.shakeScale = s.shake === 'full' ? 1 : s.shake === 'reduced' ? 0.45 : 0;
+    // Sensitivity 0..1 → swipe deadzone 40..10 px (0.5 ≈ the tuned default).
+    this.ctx.input.deadzonePx = Math.round(40 - 30 * s.swipe);
+    this.hud.showFps(s.fps);
+  }
+
+  /** Change settings (Settings overlay / mute button), apply and persist. */
+  updateSettings(patch: Partial<Settings>): void {
+    Object.assign(this.save.data.settings, patch);
+    this.applySettings();
     this.save.commit();
+    this.onSettings?.();
   }
 
   toggleMute(): void {
-    const s = this.save.data.settings;
-    s.muted = !s.muted;
-    this.audio.applySettings(s);
-    this.save.commit();
-    this.hud.notice(s.muted ? 'SOUND OFF' : 'SOUND ON', 'M to toggle');
+    const muted = !this.save.data.settings.muted;
+    this.updateSettings({ muted });
+    if (this.ctx.run.phase === 'running') this.hud.notice(muted ? 'SOUND OFF' : 'SOUND ON', 'M to toggle');
+  }
+
+  /** Settings → Reset Save: wipe progress and rebuild the home page from a first launch. */
+  resetSave(): void {
+    this.save.reset();
+    this.ctx.run.rank = this.save.data.rank;
+    this.rigs.select(this.save.data.rig);
+    this.ctx.bus.emit('cosmetic');
+    this.applySettings();
+    this.home();
+    this.onSettings?.();
   }
 
   /** Audio runs unless the tab is hidden or the run is paused. */
@@ -398,18 +460,26 @@ export class Game {
 
   /** True once the game-over card has been up long enough that a press means "run again". */
   get canRestart(): boolean {
-    return this.ctx.run.phase === 'over' && performance.now() - this.overAt > 350;
+    return this.ctx.run.phase === 'over' && performance.now() - this.overAt > 180;
   }
 
   private wireKeys(): void {
     this.ctx.input.onKey = (code) => {
       if (code === 'F3' || code === 'Backquote') this.overlay.toggle(this.ctx);
       else if (code === 'F4') this.collisionDebug?.toggle(this.ctx);
-      else if (code === 'Escape' || code === 'KeyP') this.togglePause();
-      else if (code === 'KeyR' && this.ctx.debug.overlay) this.restart();
+      else if (code === 'Escape') {
+        if (!this.onEscape?.()) this.togglePause();
+      } else if (this.uiBlocked?.()) return;
       else if (code === 'KeyM') this.toggleMute();
-      else if (code === 'KeyL' && this.ctx.run.phase === 'over') this.onOpenLoadout?.();
+      // Paused: any other key resumes.
+      else if (this.ctx.run.phase === 'paused') this.resume();
+      else if (code === 'KeyP') this.togglePause();
+      else if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') this.primary();
+      else if (code === 'KeyR' && (this.ctx.run.phase === 'over' || this.ctx.debug.overlay)) {
+        if (this.ctx.run.phase !== 'over' || this.canRestart) this.restart();
+      } else if (code === 'KeyH' && this.ctx.run.phase === 'over') this.home();
       else if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') {
+        if (this.ctx.run.phase === 'running' || this.ctx.run.phase === 'dead') return;
         const ids: RigId[] = ['aegis', 'blink', 'pulse'];
         this.selectRig(ids[Number(code.slice(5)) - 1]);
       }
@@ -423,6 +493,9 @@ export class Game {
 
   private resetSystems(): void {
     const run = this.ctx.run;
+    // District 0 is the biome the last run ended in (Metro Yard on a fresh save).
+    setBiomeShift(this.save.data.lastBiome);
+    this.launchT = -1;
     run.distance = this.ctx.debug.startD;
     run.speed = 0;
     run.speedNorm = 0;
@@ -452,22 +525,64 @@ export class Game {
     this.syncAudioHold();
   }
 
-  start(): void {
+  /** The one "go" action (Space / Enter / the big button): launch, run again, or resume. */
+  primary(): void {
     const ph = this.ctx.run.phase;
-    if (ph === 'running' || ph === 'dead') return;
-    if (ph === 'paused') return this.resume();
-    if (ph === 'over') {
-      if (this.canRestart) this.restart();
-      return;
-    }
+    if (ph === 'ready') this.launch();
+    else if (ph === 'paused') this.resume();
+    else if (ph === 'over' && this.canRestart) this.restart();
+  }
+
+  /** Kept for callers that just want "start a run" (tests, debug). */
+  start(): void {
+    this.primary();
+  }
+
+  /**
+   * RUN from the home page. Nothing is reset and nothing cuts: the menu slides away, the camera
+   * arcs from the hero pose to the chase pose over 550 ms, the music drops out for `LAUNCH_LEAD`
+   * under a riser, and control (with the first downbeat) begins when that lead is up.
+   */
+  launch(): void {
+    if (this.ctx.run.phase !== 'ready' || this.launchT >= 0) return;
+    this.launchT = 0;
+    this.menuCam.launch();
+    this.ctx.bus.emit('launch');
+  }
+
+  /** True between pressing RUN and control beginning. */
+  get launching(): boolean {
+    return this.launchT >= 0;
+  }
+
+  private beginRun(): void {
+    this.launchT = -1;
     this.setPhase('running');
     this.ctx.bus.emit('runStart');
   }
 
+  /** Run again, at once: no menu, no arc (the game-over card's primary button). */
   restart(): void {
     this.resetSystems();
     this.ctx.run.phase = 'ready';
-    this.start();
+    this.menuCam.release();
+    this.ctx.run.menu = 0;
+    this.beginRun();
+  }
+
+  /**
+   * Back to the home diorama without reloading anything: the world resets to the start of the
+   * district the run ended in and the camera sweeps from the chase pose round to the hero pose.
+   */
+  home(): void {
+    const from = this.ctx.run.phase;
+    if (from === 'running' || from === 'dead') return;
+    this.resetSystems();
+    this.ctx.run.phase = from === 'ready' ? 'paused' : from; // force the phase change below
+    if (from === 'ready') this.menuCam.snapHome();
+    else this.menuCam.comeHome();
+    this.setPhase('ready');
+    this.ctx.bus.emit('home', { fromRun: from !== 'ready' });
   }
 
   pause(): void {
@@ -518,6 +633,10 @@ export class Game {
       if (this.hitstopLeft <= 0) this.hitstopScale = 1;
     }
     const simDt = paused ? 0 : realDt * scale;
+    if (this.launchT >= 0) {
+      this.launchT += realDt;
+      if (this.launchT >= LAUNCH_LEAD) this.beginRun();
+    }
 
     // --- fixed-step simulation
     const H = Tuning.sim.step;

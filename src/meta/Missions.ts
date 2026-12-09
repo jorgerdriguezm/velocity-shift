@@ -98,7 +98,17 @@ export function rollDaily(day: string, avoid: string[] = []): DailyState {
   const rng = new Rng(hash(`vs-daily-${day}`));
   const pool = MISSIONS.filter((m) => m.id !== 'districts' && !avoid.includes(m.id));
   const def = pool[Math.floor(rng.next() * pool.length)];
-  return { id: def.id, target: def.targets[3], progress: 0, done: false, day };
+  return { id: def.id, target: def.targets[3], progress: 0, done: false, day, claimed: false };
+}
+
+/** Collect a finished daily challenge's coins (one tap in the Missions drawer). */
+export function claimDaily(save: SaveSystem): number {
+  const dl = save.data.daily;
+  if (!dl || !dl.done || dl.claimed) return 0;
+  dl.claimed = true;
+  save.data.bank += DAILY_REWARD;
+  save.commit();
+  return DAILY_REWARD;
 }
 
 export interface MissionReport {
@@ -197,6 +207,8 @@ export class MissionSystem implements System {
     }
     const day = today();
     if (!d.daily || d.daily.day !== day || !missionDef(d.daily.id)) {
+      // A finished challenge nobody collected still pays out when the day rolls over.
+      if (d.daily?.done && !d.daily.claimed) d.bank += DAILY_REWARD;
       d.daily = rollDaily(day, d.missions.map((m) => m.id));
       changed = true;
     }
@@ -266,7 +278,6 @@ export class MissionSystem implements System {
         m.done = true;
         sl.fresh = true;
         completed = true;
-        if (sl.daily) this.save.data.bank += DAILY_REWARD;
         const idx = sl.daily ? -1 : this.save.data.missions.indexOf(m);
         this.ctx.bus.emit('mission', { slot: idx, text: def.text(m.target), daily: sl.daily });
       }

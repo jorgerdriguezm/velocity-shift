@@ -126,7 +126,8 @@ export class TrackSystem implements System {
       const z = -(s.startD - distance);
       s.group.position.z = z;
       // Fully behind the camera → skip drawing (kept pooled for the recycle margin).
-      const visible = s.startD + L > distance - Tuning.camera.distance - 2;
+      // (The home camera looks back up the line, so nothing is "behind" it there.)
+      const visible = this.ctx.run.menu > 0 || s.startD + L > distance - Tuning.camera.distance - 2;
       s.group.visible = visible;
       if (!visible) continue;
       // Shadow frustum spans roughly 20 m behind to 35 m ahead of the runner.
