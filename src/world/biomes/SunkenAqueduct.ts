@@ -44,7 +44,7 @@ function crown(k: Kit): void {
     // Inner kerb, channel bed, water, outer parapet with cap stones.
     near.box('brick', 0.5, 0.9, L, sx * 6.0, 0.05, -L / 2, { tint: p.c.stoneLight, ao: 0.3, uv: { mode: 'world', su: 0.3, sv: 0.3 } });
     near.box('brick', 2.6, 0.4, L, sx * 7.55, -0.75, -L / 2, { tint: p.c.stoneDark, ao: 0 });
-    near.box('water', 2.5, 0.05, L, sx * 7.55, -0.18, -L / 2, { tint: p.c.water, ao: 0 });
+    near.box('water', 2.5, 0.05, L, sx * 7.55, -0.18, -L / 2, { tint: tint(p.c.water, 0.8), ao: 0 });
     near.box('brick', 0.8, 1.6, L, sx * 9.25, 0.05, -L / 2, { tint: p.c.stone, ao: 0.35, uv: { mode: 'world', su: 0.3, sv: 0.3 } });
     for (let z = 1; z < L; z += 2) near.rbox('concrete', 0.95, 0.22, 1.85, 0.06, sx * 9.25, 0.95, -z - 0.5, { tint: p.c.stoneLight, ao: 0 });
     // Moss creeping along the kerb line.
@@ -97,7 +97,7 @@ function pipes(k: Kit, side: number, x: number): void {
       Array.from({ length: 13 }, (_, i) => new Vector3(x + Math.cos((i / 12) * Math.PI * 2) * 0.45, y + 1.35, -z + Math.sin((i / 12) * Math.PI * 2) * 0.45)),
     );
     near.tube('paint', wheel, 0.05, 24, 5, { tint: Glow.signal, ao: 0 });
-    fx.sphere('glow', 0.1, x - side * 0.45, y + 0.2, -z + 0.9, { tint: AMBER, intensity: 4, ao: 0 }, 8, 6);
+    fx.sphere('glow', 0.1, x - side * 0.45, y + 0.2, -z + 0.9, { tint: AMBER, intensity: 2.4, ao: 0 }, 8, 6);
   }
 }
 
@@ -143,8 +143,8 @@ function stoneArch(k: Kit, z: number): void {
     const lx = sx * 4.6;
     near.cyl('steel', 0.015, 0.015, 2.2, lx, 10.0, -z + 0.9, 3, { ao: 0 });
     near.rbox('metal', 0.35, 0.5, 0.35, 0.05, lx, 8.75, -z + 0.9, { tint: p.c.copper, ao: 0 });
-    fx.sphere('glow', 0.16, lx, 8.7, -z + 0.9, { tint: AMBER, intensity: 4.5, ao: 0 }, 8, 6);
-    fx.glowDisc(0.9, lx, 8.7, -z + 1.2, AMBER, { intensity: 0.3 });
+    fx.sphere('glow', 0.16, lx, 8.7, -z + 0.9, { tint: AMBER, intensity: 2.6, ao: 0 }, 8, 6);
+    fx.glowDisc(0.9, lx, 8.7, -z + 1.2, AMBER, { intensity: 0.18 });
   }
 }
 
@@ -198,7 +198,7 @@ function ruins(k: Kit): void {
   near.rbox('brick', 4, 3.4, 5, 0.1, x, 1.0, -zc, { tint: p.c.stoneLight, ao: 0.3 });
   near.rbox('metal', 4.6, 0.5, 5.6, 0.1, x, 2.95, -zc, { tint: p.c.copper, ao: 0 });
   near.cyl('metal', 0.55, 0.55, 3.6, x - side * 2.6, 1.6, -zc, 14, { rz: Math.PI / 2, tint: p.c.copper, ao: 0 });
-  fx.glowBox(0.06, 0.6, 1.4, x - side * 2.03, 1.6, -zc + 1.2, AMBER, 3);
+  fx.glowBox(0.06, 0.6, 1.4, x - side * 2.03, 1.6, -zc + 1.2, AMBER, 2);
   pipes(k, -side, -side * 10.3);
   stoneArch(k, 1);
 }

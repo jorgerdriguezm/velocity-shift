@@ -1,5 +1,6 @@
 import type { RigId } from '../core/GameContext';
 import { RIGS } from '../gameplay/RigSystem';
+import { COLORWAYS, TRAILS, cosmeticOwned, colorwayOf, trailOf, useCosmetic, type CosmeticKind } from '../meta/Cosmetics';
 import { GEAR, useGear } from '../meta/Gear';
 import { DAILY_REWARD, MAX_RANK, missionDef, missionText } from '../meta/Missions';
 import type { MissionState, SaveSystem } from '../meta/SaveSystem';
@@ -10,6 +11,8 @@ export interface LoadoutHost {
   rig(): RigId;
   selectRig(id: RigId): void;
   setSound(kind: 'music' | 'sfx', on: boolean): void;
+  /** A colourway / trail was equipped: repaint the runner. */
+  restyle(): void;
   ui(kind: 'tick' | 'buy' | 'deny'): void;
 }
 
@@ -41,7 +44,7 @@ export class Loadout {
     private readonly host: LoadoutHost,
   ) {
     root.addEventListener('pointerdown', (e) => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-rig],[data-mod],[data-snd]');
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-rig],[data-mod],[data-snd],[data-style]');
       if (!el) return;
       e.stopPropagation();
       e.preventDefault();
@@ -59,6 +62,17 @@ export class Loadout {
         }
         // Re-apply gear to the selected rig.
         host.selectRig(host.rig());
+      } else if (el.dataset.style) {
+        const [kind, id] = el.dataset.style.split(':') as [CosmeticKind, string];
+        const r = useCosmetic(host.save, kind, id);
+        host.ui(r === 'bought' ? 'buy' : r === 'equipped' ? 'tick' : 'deny');
+        if (r === 'poor' || r === 'locked') {
+          el.classList.remove('shake');
+          void el.offsetWidth;
+          el.classList.add('shake');
+          return;
+        }
+        host.restyle();
       } else if (el.dataset.snd) {
         const s = host.save.data.settings;
         const kind = el.dataset.snd as 'music' | 'sfx';
@@ -87,6 +101,17 @@ export class Loadout {
         return `<button class="lo-mod ${state}" data-mod="${m.id}"><b>${m.name}</b><span>${m.desc}</span><em>${tag}</em></button>`;
       })
       .join('');
+    const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+    const wornC = colorwayOf(this.host.save).id;
+    const wornT = trailOf(this.host.save).id;
+    const chip = (kind: CosmeticKind, it: { id: string; name: string; cost: number; rank: number }, sw: string, worn: boolean): string => {
+      const owned = cosmeticOwned(this.host.save, it);
+      const state = worn ? 'eq' : owned ? 'own' : it.rank > 0 ? 'locked' : d.shards >= it.cost ? 'buy' : 'locked';
+      const tag = worn ? 'ON' : owned ? '' : it.rank > 0 ? `RANK ×${it.rank}` : `<i class="shard"></i>${it.cost}`;
+      return `<button class="lo-style ${state}" data-style="${kind}:${it.id}" title="${it.name}"><i class="sw" style="background:${sw}"></i><b>${it.name}</b><em>${tag}</em></button>`;
+    };
+    const ways = COLORWAYS.map((c) => chip('colorway', c, `linear-gradient(135deg, ${hex(c.colors.hoodie)} 0 50%, ${hex(c.colors.trim)} 50% 75%, ${hex(c.colors.pants)} 75%)`, c.id === wornC)).join('');
+    const trails = TRAILS.map((t) => chip('trail', t, `linear-gradient(90deg, ${hex(t.a)}, ${hex(t.b)})`, t.id === wornT)).join('');
     const charge = Tuning.rigs.chargeMetres[rig];
     const sets = d.missions.map((m) => missionRow(m)).join('');
     const music = d.settings.music > 0;
@@ -98,6 +123,9 @@ export class Loadout {
         <div class="lo-blurb">${info.blurb} <span>· charges every ${charge} m</span></div>
         <div class="lo-h sm">GEAR MOD <span>one per rig · bought with banked coins</span></div>
         <div class="lo-mods">${mods}</div>
+        <div class="lo-h sm">STYLE <span>vault shards &amp; mission rank · <i class="shard"></i><b>${fmt(d.shards)}</b></span></div>
+        <div class="lo-styles">${ways}</div>
+        <div class="lo-styles trails">${trails}</div>
       </div>
       <div class="lo-panel lo-missions">
         <div class="lo-h">MISSIONS <span class="rank">SCORE ×${d.rank}${d.rank >= MAX_RANK ? ' MAX' : ''}</span></div>

@@ -1,4 +1,4 @@
-import { Group, Mesh, type Material, type Object3D } from 'three';
+import { Group, Mesh, type Material } from 'three';
 import { Tuning } from '../config/Tuning';
 import type { GameContext } from '../core/GameContext';
 import { ObjectPool } from '../core/ObjectPool';
@@ -8,88 +8,56 @@ import type { WorldMaterials } from '../render/Materials';
 import type { BiomeDirector } from './BiomeDirector';
 import type { BuiltMesh, SegmentTemplate } from './SegmentTemplates';
 
-const MAX_CARS_PER_SEGMENT = 6;
+/** Glass / additive light pools are only drawn this far ahead (bloom carries the glow beyond). */
+const FX_RANGE = 130;
 
 function materialsFor(b: BuiltMesh, mats: WorldMaterials): Material[] {
   return b.keys.map((k) => mats[k]);
 }
 
+/** One pooled stretch of track: a single atlas mesh (+ a small see-through fx mesh up close). */
 class Segment {
   readonly group = new Group();
-  readonly near: Mesh;
-  readonly far: Mesh;
+  readonly main: Mesh;
   readonly fx: Mesh;
-  readonly cars: Object3D[] = [];
   startD = 0;
-  template: SegmentTemplate | null = null;
+  template: SegmentTemplate;
+  hasFx = false;
 
   constructor(
     t: SegmentTemplate,
     private readonly mats: WorldMaterials,
-    createCar: () => Object3D,
   ) {
-    this.near = new Mesh(t.near.geometry, materialsFor(t.near, mats));
-    this.far = new Mesh(t.far.geometry, materialsFor(t.far, mats));
+    this.template = t;
+    this.main = new Mesh(t.main.geometry, mats.world);
     this.fx = new Mesh(t.fx.geometry, materialsFor(t.fx, mats));
-    this.near.receiveShadow = true;
-    this.far.receiveShadow = true;
+    this.main.receiveShadow = true;
     this.fx.renderOrder = 10;
     // Curved-world displacement happens on the GPU, so CPU bounds are wrong far away.
-    for (const m of [this.near, this.far, this.fx]) {
+    for (const m of [this.main, this.fx]) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       this.group.add(m);
     }
-    for (let i = 0; i < MAX_CARS_PER_SEGMENT; i++) {
-      const c = createCar();
-      c.visible = false;
-      this.cars.push(c);
-      this.group.add(c);
-    }
     this.group.visible = false;
+    this.setTemplate(t);
   }
 
   setTemplate(t: SegmentTemplate): void {
     this.template = t;
-    this.near.geometry = t.near.geometry;
-    this.near.material = materialsFor(t.near, this.mats);
-    this.far.geometry = t.far.geometry;
-    this.far.material = materialsFor(t.far, this.mats);
+    this.main.geometry = t.main.geometry;
     this.fx.geometry = t.fx.geometry;
     this.fx.material = materialsFor(t.fx, this.mats);
-    let ci = 0;
-    for (const slot of t.trains) {
-      for (let k = 0; k < slot.cars && ci < this.cars.length; k++, ci++) {
-        const car = this.cars[ci];
-        car.visible = true;
-        car.position.set(slot.x, 0, -(slot.z + k * (CAR_LENGTH + CAR_GAP) + CAR_LENGTH / 2));
-      }
-    }
-    for (; ci < this.cars.length; ci++) this.cars[ci].visible = false;
-  }
-
-  private shadowState: boolean | null = null;
-
-  setCastShadow(on: boolean): void {
-    if (this.shadowState === on) return;
-    this.shadowState = on;
-    this.near.castShadow = on;
-    for (const c of this.cars) {
-      c.traverse((o) => {
-        const m = o as Mesh;
-        if (!m.isMesh) return;
-        if (m.userData.castsShadow === undefined) m.userData.castsShadow = m.castShadow;
-        m.castShadow = on && m.userData.castsShadow;
-      });
-    }
+    this.hasFx = t.fx.keys.length > 0;
   }
 }
 
 /**
  * Endless scrolling track. Segments are pooled; a recycled segment swaps to the template the
  * BiomeDirector picks for its distance (district look, or a warp-tunnel half; never the same variant
- * twice in a row). Only segments inside the sun's shadow frustum cast shadows.
+ * twice in a row). Only segments inside the sun's shadow frustum cast shadows. Parked trains are
+ * pushed into the shared instanced car batch every frame.
  */
 export class TrackSystem implements System {
   readonly name = 'track';
@@ -103,10 +71,9 @@ export class TrackSystem implements System {
   ) {
     const first = director.templates[0][0];
     const cap = Tuning.world.segmentsAhead + Tuning.world.segmentsBehind + 2;
-    const createCar = (): Object3D => ctx.gfx.trains.createCar();
     this.pool = new ObjectPool<Segment>(
       () => {
-        const s = new Segment(first, ctx.gfx.materials, createCar);
+        const s = new Segment(first, ctx.gfx.materials);
         ctx.rc.scene.add(s.group);
         return s;
       },
@@ -153,13 +120,26 @@ export class TrackSystem implements System {
   private place(distance: number): void {
     const L = Tuning.world.segmentLength;
     const active = this.pool.active;
+    const trains = this.ctx.gfx.trains;
     for (let i = 0; i < active.length; i++) {
       const s = active[i];
-      s.group.position.z = -(s.startD - distance);
+      const z = -(s.startD - distance);
+      s.group.position.z = z;
       // Fully behind the camera → skip drawing (kept pooled for the recycle margin).
-      s.group.visible = s.startD + L > distance - Tuning.camera.distance - 2;
+      const visible = s.startD + L > distance - Tuning.camera.distance - 2;
+      s.group.visible = visible;
+      if (!visible) continue;
       // Shadow frustum spans roughly 20 m behind to 35 m ahead of the runner.
-      s.setCastShadow(s.startD < distance + 38 && s.startD + L > distance - 22);
+      const shadow = s.startD < distance + 38 && s.startD + L > distance - 22;
+      s.main.castShadow = shadow;
+      s.fx.visible = s.hasFx && s.startD < distance + FX_RANGE;
+      const slots = s.template.trains;
+      for (let j = 0; j < slots.length; j++) {
+        const slot = slots[j];
+        for (let k = 0; k < slot.cars; k++) {
+          trains.pushCar(slot.x, 0, z - (slot.z + k * (CAR_LENGTH + CAR_GAP) + CAR_LENGTH / 2), 0, 0, 0, shadow);
+        }
+      }
     }
   }
 

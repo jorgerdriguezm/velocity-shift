@@ -44,7 +44,7 @@ export class DebugOverlay implements System {
     const la = p.lastAction;
     this.el.textContent =
       `fps ${this.fps.toFixed(0)}  worst ${(this.worstShown * 1000).toFixed(1)}ms  pr ${ctx.rc.currentPixelRatio.toFixed(2)}\n` +
-      `draws ${info.render.calls}  tris ${(info.render.triangles / 1000).toFixed(1)}k  geo ${info.memory.geometries}\n` +
+      `draws ${ctx.rc.stats.calls} (scene ${ctx.rc.stats.sceneCalls})  tris ${(ctx.rc.stats.triangles / 1000).toFixed(1)}k  geo ${info.memory.geometries}  q${ctx.rc.quality}\n` +
       `phase ${ctx.run.phase}  d ${ctx.run.distance.toFixed(1)}m  v ${ctx.run.speed.toFixed(2)}m/s\n` +
       `lane ${p.lane}  x ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  vy ${p.vy.toFixed(2)}\n` +
       `air ${p.air}  roll ${p.rolling ? p.rollProgress.toFixed(2) : '-'}  bank ${p.bank.toFixed(2)}\n` +

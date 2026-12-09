@@ -97,8 +97,19 @@ export class Sparks implements System {
       this.burst(10, x, y, -0.3, away * 3, 1.5, 9, 1.5, C_WHITE, 0.3);
     });
     bus.on('smash', ({ x, y }) => {
-      this.burst(34, x, y, -0.6, 0, 4, -6, 5, C_PINK, 0.6, 1.8);
-      this.burst(18, x, y, -0.6, 0, 3, -4, 4, C_HOT, 0.45, 1.8);
+      // Barrier smash: debris fans forward and outward to both sides from the point of impact.
+      for (const sd of [-1, 1]) {
+        this.burst(18, x + sd * 0.4, y, -0.6, sd * 6.5, 3.5, -9, 2.6, C_PINK, 0.55, 1.8);
+        this.burst(8, x + sd * 0.3, y, -0.6, sd * 4, 2.5, -6, 2, C_HOT, 0.4, 1.8);
+      }
+      this.burst(12, x, y + 0.3, -0.6, 0, 6, -5, 2.4, C_WHITE, 0.35, 2);
+    });
+    bus.on('slam', ({ impact }) => {
+      // Slam cancel: two flat sheets of sparks skid out sideways along the ground, plus a kick-back.
+      const p = this.ctx.player;
+      const v = 7 + Math.min(impact, 40) * 0.12;
+      for (const sd of [-1, 1]) this.burst(16, p.x + sd * 0.35, p.y + 0.08, 0, sd * v, 1.1, 2, 1.6, C_CYAN, 0.38, 3.2);
+      this.burst(10, p.x, p.y + 0.1, 0.2, 0, 2.2, 8, 2, C_WHITE, 0.3, 3);
     });
     bus.on('shockwave', ({ x, y, source }) => {
       this.ring(64, x, y + 0.6, 16, source === 'aegis' ? C_CYAN : C_PINK);
@@ -133,7 +144,7 @@ export class Sparks implements System {
     });
     bus.on('wallRun', ({ side }) => {
       const p = this.ctx.player;
-      this.burst(18, p.x + side * 0.4, p.y + 0.2, 0, -side * 2, 2, 7, 2, C_HOT, 0.4);
+      this.burst(18, p.x + side * 0.4, p.y + 0.2, 0, -side * 2, 2, 7, 2, C_CYAN, 0.4);
     });
     bus.on('grindStart', () => {
       const p = this.ctx.player;
@@ -164,7 +175,7 @@ export class Sparks implements System {
         this.trickle -= n;
         if (n > 0) {
           const sx = walling ? p.x + p.wallSide * 0.42 : p.x;
-          this.burst(n, sx, p.y + 0.06, 0.15, walling ? -p.wallSide * 1.5 : 0, 2.6, 6, 1.6, C_HOT, 0.32, 3);
+          this.burst(n, sx, p.y + (walling ? 0.35 : 0.06), 0.15, walling ? -p.wallSide * 2.2 : 0, walling ? 1.2 : 2.6, 6, 1.6, walling && n % 2 ? C_CYAN : C_HOT, 0.32, 3);
         }
       }
     }

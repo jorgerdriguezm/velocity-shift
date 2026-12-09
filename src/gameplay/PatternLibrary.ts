@@ -292,7 +292,7 @@ const oncoming: Pattern = {
 
 const roofRun: Pattern = {
   name: 'roofRun',
-  weights: [0, 0, 0, 1.2, 1.5, 1.6],
+  weights: [0, 0, 1.1, 1.5, 1.7, 1.8],
   build(c) {
     const b = new PB(c);
     const O = Tuning.obstacles;
@@ -315,7 +315,7 @@ const roofRun: Pattern = {
 
 const wallRun: Pattern = {
   name: 'wallRun',
-  weights: [0, 1.3, 1.4, 1.4, 1.4, 1.4],
+  weights: [0, 1.6, 1.7, 1.7, 1.7, 1.7],
   build(c) {
     const b = new PB(c);
     const side = c.rng.chance(0.5) ? -1 : 1;
@@ -344,7 +344,7 @@ const wallRun: Pattern = {
 
 const railBridge: Pattern = {
   name: 'railBridge',
-  weights: [0, 1.1, 1.3, 1.3, 1.3, 1.3],
+  weights: [0, 1.5, 1.7, 1.7, 1.7, 1.7],
   build(c) {
     const b = new PB(c);
     const O = Tuning.obstacles;
@@ -360,7 +360,129 @@ const railBridge: Pattern = {
   },
 };
 
-export const PATTERNS: readonly Pattern[] = [gates, trainWall, duckJump, rampClimb, slalom, oncoming, roofRun, wallRun, railBridge];
+/**
+ * HIGH LINE — the signature parkour chain laid out end to end in one lane:
+ * wall-run panel → ramp → roof → mag-rail grind → roof → drop. Taking the whole line links
+ * WALL RUN ▸ GRIND ▸ ROOF DROP, which walks the Flow multiplier ×2 → ×4 → ×8.
+ * The ground under it stays a (provably) runnable gauntlet.
+ */
+const highLine: Pattern = {
+  name: 'highLine',
+  weights: [0, 1.7, 2, 2, 2, 2],
+  build(c) {
+    const b = new PB(c);
+    const O = Tuning.obstacles;
+    const side = c.rng.chance(0.5) ? -1 : 1;
+    const outer = side < 0 ? 0 : 2;
+    const far = 2 - outer;
+    const d0 = c.lead;
+    const len = WALL_LENGTHS[0];
+    b.wall(side, d0 - 6, len);
+    // Under the panel: a barrier pair that the wall line sails over.
+    b.add('hurdle', outer, d0 + 5);
+    b.add('overhead', outer, d0 + 5 + Math.max(c.gap * 0.75, c.v * 0.7));
+    // Off the panel, straight up the ramp onto the rail-linked roofs.
+    const ramp = d0 - 6 + len + Math.max(6, c.v * 0.35);
+    const end = b.railLink(outer, ramp + O.rampLen, 1, c.rng.pick(RAIL_GAPS), c.rng.int(1, 2), true);
+    // Centre: a train wall alongside the roofs. Far lane: its own reading problem.
+    b.add('train', 1, ramp + c.rng.range(2, 10), { cars: c.rng.int(2, 3) });
+    for (let d = d0 + c.gap * 0.6; d < end - 6; d += c.gap * c.rng.range(1.2, 1.6)) {
+      const r = c.rng.next();
+      if (r < 0.4) b.add('hurdle', far, d);
+      else if (r < 0.8) b.add('overhead', far, d);
+      else if (c.tier >= 2) b.add('train', far, d, { cars: 1 });
+    }
+    return b.out();
+  },
+};
+
+export const PATTERNS: readonly Pattern[] = [gates, trainWall, duckJump, rampClimb, slalom, oncoming, roofRun, wallRun, railBridge, highLine];
+
+// ------------------------------------------------------------------ Split Gate (Express Line / Flux Vault)
+
+/**
+ * The stretch behind a Split Gate, chunk-relative. `gate` = distance from the chunk start to the
+ * gate; the divider runs for `vault` metres after it.
+ *
+ * - FLUX VAULT (right lane, sealed): a gauntlet built from the four vault pieces — laser barriers,
+ *   a wall-run panel over a train, an elevated mag-rail link between two roofs, and (tier 2+) an
+ *   oncoming train you have to be on the wall for.
+ * - EXPRESS LINE (left + centre): ordinary two-lane reading at standard density.
+ *
+ * `level` degrades the layout when the fairness proof fails: 0 full · 1 no moving train ·
+ * 2 lasers only · 3 empty (always fair).
+ */
+export function buildSplit(c: PatternContext, gate: number, vault: number, exit: number, level: number): PatternOut {
+  const b = new PB(c);
+  const O = Tuning.obstacles;
+  const V = Tuning.split.lane;
+  const rng = c.rng;
+  const end = gate + vault;
+  const laser = (lane: number, d: number, k: number): boolean => b.add(k % 2 ? 'overhead' : 'hurdle', lane, d);
+  const step = Math.max(c.gap * 0.8, c.v * 0.72);
+
+  if (level <= 1) {
+    let d = gate + Math.max(12, c.v * 0.55);
+    const railFirst = rng.chance(0.5);
+    for (let part = 0; part < 2; part++) {
+      const rail = (part === 0) === railFirst;
+      if (rail) {
+        // Elevated mag-rail: ramp → roof → grind → roof → drop.
+        const far = b.railLink(V, d + O.rampLen, 1, RAIL_GAPS[0], 1, true);
+        d = far > 0 ? far : d + 45;
+      } else {
+        const moving = level === 0 && c.tier >= 2;
+        const len = WALL_LENGTHS[0];
+        b.wall(1, d, len);
+        if (moving) {
+          // Oncoming train: it meets the runner mid-panel, so the wall is the only way past.
+          const ratio = 0.5;
+          const meet = d + 17;
+          const act = Math.max(0, d - 10);
+          b.add('train', V, meet + ratio * (meet - act) + Tuning.player.halfDepth, { cars: 1, closeRatio: ratio, activateD: act });
+          b.reach(d + len + 8);
+        } else {
+          b.add('train', V, d + 9, { cars: 1 });
+        }
+        d += len;
+      }
+      // A laser barrier between the two set pieces (and after the last, if there is room).
+      d += Math.max(8, c.v * 0.4);
+      if (d + step * 0.5 < end - 10 && (part === 0 || end - d > step * 1.4)) {
+        laser(V, d, rng.int(0, 1));
+        d += step * 0.7;
+      }
+    }
+  } else if (level === 2) {
+    let k = rng.int(0, 1);
+    for (let d = gate + Math.max(14, c.v * 0.7); d < end - 12; d += Math.max(c.gap, c.v * 0.9)) laser(V, d, k++);
+  }
+
+  // Express: rows across the two open lanes.
+  if (level <= 2) {
+    let d = gate + c.lead * 0.7;
+    let lastTrain = -1;
+    while (d < end - 14) {
+      const r = rng.next();
+      if (level <= 1 && r < 0.45) {
+        const lane = lastTrain === 0 ? 1 : lastTrain === 1 ? 0 : rng.int(0, 1);
+        b.add('train', lane, d, { cars: rng.int(1, 2) });
+        lastTrain = lane;
+        if (rng.chance(0.5)) laser(1 - lane, d + rng.range(2, 8), rng.int(0, 1));
+      } else if (r < 0.75) {
+        const k = rng.int(0, 1);
+        laser(0, d, k);
+        laser(1, d, rng.chance(0.5) ? k : k + 1);
+        lastTrain = -1;
+      } else {
+        laser(rng.int(0, 1), d, rng.int(0, 1));
+        lastTrain = -1;
+      }
+      d += c.gap * rng.range(1.3, 1.7);
+    }
+  }
+  return { obstacles: b.list, length: gate + vault + exit };
+}
 
 // ------------------------------------------------------------------ Sentinel encounter patterns
 // Only shock barriers (hurdles / overheads): every lane stays passable by jump or roll, so the
@@ -420,9 +542,9 @@ export const ENCOUNTER_PATTERNS: readonly Pattern[] = [shockRows, shockGate, sho
 /** Per-district pattern weight multipliers (Metro, Skyline, Aqueduct, Maglev). */
 export const BIOME_BIAS: readonly Readonly<Record<string, number>>[] = [
   {},
-  { wallRun: 2.2, railBridge: 1.3, roofRun: 1.25 },
+  { wallRun: 2.2, railBridge: 1.3, roofRun: 1.25, highLine: 1.4 },
   { duckJump: 1.5, gates: 1.3, rampClimb: 1.2, trainWall: 0.8 },
-  { oncoming: 1.8, slalom: 1.4, roofRun: 1.3, railBridge: 1.25 },
+  { oncoming: 1.8, slalom: 1.4, roofRun: 1.3, railBridge: 1.25, highLine: 1.2 },
 ];
 
 /** A short obstacle-free stretch (always fair) — used as a breather and as the generator's fallback. */

@@ -20,9 +20,9 @@ import {
   type Scene,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyCurvedWorld } from '../render/CurvedWorld';
 import { characterMaterial, glowMaterial } from '../render/Materials';
+import { bakeSkinned, type SkinBake } from '../render/SkinBake';
 
 /** Vibrant, high-contrast against the violet dusk: hot orange hoodie, teal cap, white kicks. */
 export const RigColors = {
@@ -54,32 +54,6 @@ function mesh(geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0): Mesh {
   return m;
 }
 
-/**
- * Bake every direct Mesh child of a joint into one mesh per material (transforms baked into
- * geometry). Joints stay separate so animation is unchanged; draw calls drop ~2×.
- */
-function mergeStaticChildren(group: Group): void {
-  const byMat = new Map<Material, BufferGeometry[]>();
-  const meshes = group.children.filter((c): c is Mesh => (c as Mesh).isMesh);
-  for (const m of meshes) {
-    m.updateMatrix();
-    let g = m.geometry.clone();
-    if (g.index) g = g.toNonIndexed();
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
-    g.applyMatrix4(m.matrix);
-    const mat = m.material as Material;
-    let list = byMat.get(mat);
-    if (!list) byMat.set(mat, (list = []));
-    list.push(g);
-    group.remove(m);
-  }
-  for (const [mat, list] of byMat) {
-    const merged = mergeGeometries(list, false);
-    if (!merged) continue;
-    group.add(mesh(merged, mat));
-  }
-}
-
 const rbox = (w: number, h: number, d: number, r: number): RoundedBoxGeometry => new RoundedBoxGeometry(w, h, d, 3, r);
 
 /** Tapered hoodie torso: lathe profile (radius by height), squashed front-to-back. */
@@ -99,6 +73,17 @@ function torsoGeometry(): BufferGeometry {
   g.scale(1, 1, 0.68);
   return g;
 }
+
+/** Repaintable parts of the outfit. */
+export type ColorSlot = 'hoodie' | 'hoodieDark' | 'trim' | 'pants' | 'accent' | 'glow';
+
+/** The runner's own rim light: district rim normally, pushed to hot cyan / magenta in Overdrive. */
+export const RunnerRim = {
+  uRimColor: { value: new Color(0xffc9a8) },
+  uRimStrength: { value: 0.9 },
+};
+
+const _paint = new Color();
 
 /**
  * Chunky stylised runner (procedural fallback until a GLB is dropped in):
@@ -126,6 +111,10 @@ export class RunnerRig {
   readonly scarfAnchor = new Group();
   readonly scarf: Scarf;
   readonly shadow: Mesh;
+  /** The whole body as one skinned mesh. */
+  readonly skin: SkinBake;
+  /** Source materials behind each repaintable colour slot (see `applyColorway`). */
+  private readonly paint: Record<ColorSlot, Material[]>;
 
   static readonly SPIN_PIVOT = 0.5;
   static readonly PELVIS_Y = 0.98;
@@ -254,13 +243,29 @@ export class RunnerRig {
       knee.add(mesh(heel, glowSoft, 0, -0.44, 0.155));
     }
 
-    for (const g of [this.pelvis, this.torso, this.head, this.lShoulder, this.rShoulder, this.lElbow, this.rElbow, this.lHip, this.rHip, this.lKnee, this.rKnee]) {
-      mergeStaticChildren(g);
-    }
     scene.add(this.root);
+    // ~60 little meshes → one skinned mesh (1 draw + 1 shadow draw); joints stay as the skeleton.
+    this.skin = bakeSkinned(this.body, this.body, { rimUniforms: RunnerRim });
+    this.paint = {
+      hoodie: [hoodie],
+      hoodieDark: [hoodieDark],
+      trim: [trim, cap, sole],
+      pants: [pants],
+      accent: [phones, shoeAccent],
+      glow: [glow, visor, glowSoft],
+    };
     this.scarf = new Scarf(scene);
     this.shadow = makeBlobShadow();
     scene.add(this.shadow);
+  }
+
+  /** Repaint the outfit (and scarf) — unlockable colourways. Glow slot is HDR. */
+  applyColorway(c: Record<ColorSlot, number> & { scarfA: number; scarfB: number }): void {
+    for (const slot of Object.keys(this.paint) as ColorSlot[]) {
+      _paint.set(c[slot]);
+      for (const m of this.paint[slot]) this.skin.recolor(m, _paint, slot === 'glow' ? 2.4 : 1);
+    }
+    this.scarf.setColors(c.scarfA, c.scarfB);
   }
 }
 
@@ -286,19 +291,28 @@ function makeBlobShadow(): Mesh {
   return m;
 }
 
-const N = 18;
-const SEG = 0.1;
+const N = 20;
+const SEG = 0.09;
+/** Scarf simulation step — fixed, so the cloth behaves the same at any frame rate. */
+const SCARF_H = 1 / 120;
 
 /**
- * Neon scarf: a verlet rope in world space rendered as a tapered, double-sided ribbon.
- * Relative airflow (the run speed) streams it back and up; flutter is procedural.
+ * Neon scarf: a multi-segment verlet ribbon in world space with distance + bending constraints,
+ * stepped at a fixed 120 Hz. It is driven by the *apparent wind*: run speed streams it back, lane
+ * switches whip it sideways (and twist the ribbon), jumps and slams throw it up or down, and the
+ * root is stiff while the tip is loose, so it reads like weighted cloth instead of a noisy rope.
  */
 export class Scarf {
   private readonly pts: Vector3[] = [];
   private readonly prev: Vector3[] = [];
   private readonly geo: BufferGeometry;
   private readonly pos: Float32Array;
+  private readonly col: Float32Array;
+  private readonly last = new Vector3();
+  private readonly cur = new Vector3();
+  private acc = 0;
   private t = 0;
+  private side = 0;
   readonly mesh: Mesh;
 
   constructor(scene: Scene) {
@@ -311,15 +325,9 @@ export class Scarf {
     const posAttr = new BufferAttribute(this.pos, 3);
     posAttr.setUsage(DynamicDrawUsage);
     this.geo.setAttribute('position', posAttr);
-    const col = new Float32Array(N * 2 * 3);
-    const a = new Color(RigColors.scarfA).multiplyScalar(1.25);
-    const b = new Color(RigColors.scarfB).multiplyScalar(1.1);
-    const c = new Color();
-    for (let i = 0; i < N; i++) {
-      c.copy(a).lerp(b, i / (N - 1));
-      for (let k = 0; k < 2; k++) col.set([c.r, c.g, c.b], (i * 2 + k) * 3);
-    }
-    this.geo.setAttribute('color', new BufferAttribute(col, 3));
+    this.col = new Float32Array(N * 2 * 3);
+    this.geo.setAttribute('color', new BufferAttribute(this.col, 3));
+    this.setColors(RigColors.scarfA, RigColors.scarfB);
     const idx: number[] = [];
     for (let i = 0; i < N - 1; i++) {
       const v = i * 2;
@@ -328,8 +336,19 @@ export class Scarf {
     this.geo.setIndex(idx);
     this.mesh = new Mesh(this.geo, applyCurvedWorld(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })));
     this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
     scene.add(this.mesh);
+  }
+
+  /** Root → tip gradient (trail colourways). */
+  setColors(rootHex: number, tipHex: number): void {
+    const a = new Color(rootHex).multiplyScalar(1.25);
+    const b = new Color(tipHex).multiplyScalar(1.1);
+    const c = new Color();
+    for (let i = 0; i < N; i++) {
+      c.copy(a).lerp(b, i / (N - 1));
+      for (let k = 0; k < 2; k++) this.col.set([c.r, c.g, c.b], (i * 2 + k) * 3);
+    }
+    (this.geo.attributes.color as BufferAttribute).needsUpdate = true;
   }
 
   setVisible(v: boolean): void {
@@ -341,33 +360,65 @@ export class Scarf {
       this.pts[i].set(anchor.x, anchor.y + i * 0.02, anchor.z + i * SEG);
       this.prev[i].copy(this.pts[i]);
     }
+    this.last.copy(anchor);
+    this.acc = 0;
+    this.side = 0;
   }
 
-  update(dt: number, anchor: Vector3, airSpeed: number, vy: number): void {
+  /**
+   * @param airSpeed run speed (m/s) — the head-wind
+   * @param vy       runner's vertical velocity
+   * @param vx       runner's lateral velocity (lane switches)
+   */
+  update(dt: number, anchor: Vector3, airSpeed: number, vy: number, vx = 0): void {
     if (dt <= 0) return;
     this.t += dt;
-    const h = Math.min(dt, 1 / 30);
+    this.acc += Math.min(dt, 0.05);
+    const steps = Math.min(6, Math.floor(this.acc / SCARF_H));
+    this.acc -= steps * SCARF_H;
+    this.side += (vx - this.side) * Math.min(1, dt * 14);
+    for (let s = 1; s <= steps; s++) {
+      this.cur.copy(this.last).lerp(anchor, s / steps);
+      this.step(this.cur, airSpeed, vy, vx);
+    }
+    if (steps > 0) this.last.copy(anchor);
+    this.pts[0].copy(anchor);
+    this.ribbon();
+  }
+
+  private step(anchor: Vector3, airSpeed: number, vy: number, vx: number): void {
+    const h2 = SCARF_H * SCARF_H;
     const wind = 8 + airSpeed * 2.2;
     const lift = 1 + airSpeed * 0.25;
+    const gust = 0.5 + airSpeed * 0.1;
     const p = this.pts;
     const q = this.prev;
     p[0].copy(anchor);
     q[0].copy(anchor);
     for (let i = 1; i < N; i++) {
       const u = i / (N - 1);
-      const vx = (p[i].x - q[i].x) * 0.9;
-      const vyy = (p[i].y - q[i].y) * 0.9;
-      const vz = (p[i].z - q[i].z) * 0.9;
+      const dx = (p[i].x - q[i].x) * 0.972;
+      const dy = (p[i].y - q[i].y) * 0.972;
+      const dz = (p[i].z - q[i].z) * 0.972;
       q[i].copy(p[i]);
-      const flutter = Math.sin(this.t * 15 - i * 0.85) * (0.5 + airSpeed * 0.1) * u;
-      p[i].x += vx + flutter * h * h * 16;
-      p[i].y += vyy + (-6 + lift - vy * 0.6 + Math.cos(this.t * 11 - i * 0.7) * 7 * u) * h * h;
-      p[i].z += vz + wind * h * h;
+      const flutter = Math.sin(this.t * 15 - i * 0.85) * gust * u * 16;
+      // Apparent wind: moving right blows the cloth left; rising throws it down, falling lifts it.
+      p[i].x += dx + (flutter - vx * 3.2 * u) * h2;
+      p[i].y += dy + (-6 + lift - vy * 0.75 + Math.cos(this.t * 11 - i * 0.7) * 7 * u) * h2;
+      p[i].z += dz + wind * h2;
     }
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 3; it++) {
       for (let i = 1; i < N; i++) {
         const a = p[i - 1];
         const b = p[i];
+        // Bending: pull toward the continuation of the previous link (stiff root, loose tip).
+        if (i > 1) {
+          const k = 0.1 * (1 - i / N);
+          const c = p[i - 2];
+          b.x += (2 * a.x - c.x - b.x) * k;
+          b.y += (2 * a.y - c.y - b.y) * k;
+          b.z += (2 * a.z - c.z - b.z) * k;
+        }
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dz = b.z - a.z;
@@ -376,10 +427,15 @@ export class Scarf {
         b.set(a.x + dx * k, a.y + dy * k, a.z + dz * k);
       }
     }
+  }
+
+  private ribbon(): void {
+    const p = this.pts;
+    const twistBias = Math.max(-1.2, Math.min(1.2, this.side * 0.22));
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1);
-      const w = 0.09 * (1 - u * 0.6);
-      const tw = Math.sin(this.t * 8 - i * 0.55) * 0.7 * u;
+      const w = 0.1 * (1 - u * 0.55);
+      const tw = Math.sin(this.t * 8 - i * 0.55) * 0.7 * u + twistBias * u;
       const ox = Math.cos(tw) * w;
       const oy = Math.sin(tw) * w;
       const o = i * 6;

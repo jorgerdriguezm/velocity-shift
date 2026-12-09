@@ -55,6 +55,10 @@ export interface SaveData {
   mods: { owned: string[]; equipped: Partial<Record<RigId, string>> };
   settings: Settings;
   stats: LifetimeStats;
+  /** Vault Shards banked across runs (spent on colourways and trails). */
+  shards: number;
+  /** Cosmetics bought with shards, and what is worn. Rank-unlocked styles need no entry. */
+  style: { owned: string[]; colorway: string; trail: string };
 }
 
 const KEY = 'velocity-shift.save.v1';
@@ -75,6 +79,8 @@ function defaults(): SaveData {
     mods: { owned: [], equipped: {} },
     settings: { music: 0.7, sfx: 0.85, muted: false },
     stats: { runs: 0, distance: 0, coins: 0, closeCalls: 0, sentinelsDown: 0 },
+    shards: 0,
+    style: { owned: [], colorway: 'signal', trail: 'neon' },
   };
 }
 
@@ -123,6 +129,12 @@ function sanitise(raw: unknown): SaveData {
   }
   if (r.stats && typeof r.stats === 'object') {
     for (const k of Object.keys(d.stats) as (keyof LifetimeStats)[]) d.stats[k] = Math.max(0, num(r.stats[k], 0));
+  }
+  d.shards = Math.max(0, Math.floor(num(r.shards, 0)));
+  if (r.style && typeof r.style === 'object') {
+    d.style.owned = Array.isArray(r.style.owned) ? r.style.owned.filter((s) => typeof s === 'string').slice(0, 64) : [];
+    if (typeof r.style.colorway === 'string') d.style.colorway = r.style.colorway;
+    if (typeof r.style.trail === 'string') d.style.trail = r.style.trail;
   }
   return d;
 }

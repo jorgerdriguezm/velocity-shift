@@ -27,7 +27,11 @@ async function boot(): Promise<void> {
   prompt.textContent = 'Loading…';
   const assets = await new AssetManager().loadAll();
   const game = new Game(canvas, { overlay: dbg !== null, platforms: dbg === 'platforms', collision: dbg === 'collision', startD: Math.max(0, Number(params.get('from')) || 0) }, assets);
-  prompt.innerHTML = promptText;
+  // Browsers only allow audio after a gesture, so the title asks for one: the first tap / key
+  // "ignites" the game (audio context + the menu's ambient pad) and the next one starts the run.
+  let ignitedAt = -1;
+  prompt.innerHTML = 'Tap / Press to Ignite';
+  prompt.classList.add('ignite');
 
   // Title-screen loadout: rig, gear mods, missions, sound.
   const loadout = new Loadout(overlay.querySelector('.loadout') as HTMLDivElement, {
@@ -35,6 +39,7 @@ async function boot(): Promise<void> {
     rig: () => game.ctx.run.rig,
     selectRig: (id) => game.selectRig(id),
     setSound: (kind, on) => game.setSound(kind, on),
+    restyle: () => game.ctx.bus.emit('cosmetic'),
     ui: (kind) => game.sfx.ui(kind),
   });
   loadout.render();
@@ -55,19 +60,29 @@ async function boot(): Promise<void> {
     if (phase === 'paused') prompt.textContent = 'Paused — press any key or tap to resume';
     if (phase === 'ready') loadout.render();
   };
-  // Browsers only allow audio after a gesture: the first press anywhere unlocks it.
-  const unlock = (): void => game.audio.unlock();
+  const unlock = (): void => {
+    game.audio.unlock();
+    if (ignitedAt >= 0) return;
+    ignitedAt = performance.now();
+    prompt.classList.remove('ignite');
+    if (game.ctx.run.phase === 'ready') prompt.innerHTML = promptText;
+  };
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });
   window.addEventListener('touchend', unlock, { capture: true });
   window.addEventListener('pointerup', unlock, { capture: true });
+  /** The igniting gesture itself doesn't also start the run. */
+  const start = (): void => {
+    if (ignitedAt < 0 || performance.now() - ignitedAt < 250) return;
+    game.start();
+  };
   game.ctx.input.onAnyPress = () => {
-    if (game.ctx.run.phase !== 'running') game.start();
+    if (game.ctx.run.phase !== 'running') start();
   };
 
   overlay.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    game.start();
+    start();
   });
 
   game.run();

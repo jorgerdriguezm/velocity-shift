@@ -11,20 +11,18 @@ import {
   PMREMGenerator,
   SRGBColorSpace,
   Scene,
-  Vector2,
   Vector3,
   WebGLRenderTarget,
   WebGLRenderer,
+  type InstancedMesh,
   type Object3D,
   type Texture,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Tuning } from '../config/Tuning';
 import type { BiomePalette } from '../config/Palettes';
+import { PostPass } from './PostFX';
 import { Sky } from './Sky';
 
 interface ShaderMaterialLike {
@@ -50,11 +48,16 @@ export class RenderContext {
   readonly fog: Fog;
   readonly sky: Sky;
   readonly composer: EffectComposer;
-  readonly bloom: UnrealBloomPass;
-  /** Overdrive neon grade (HDR, before tone mapping); disabled while amount is 0. */
-  readonly grade: ShaderPass;
+  /** Bloom + Overdrive grade + tone mapping, all in one pass (see PostFX). */
+  readonly post: PostPass;
   private gradeAmount = 0;
-  private readonly baseBloom = 0.35;
+  /** Calm, readable bloom: only HDR neon / lamps / telegraphs cross the 0.90 threshold. */
+  private readonly baseBloom = 0.26;
+  /** Draw calls of the last frame: whole frame, and the scene alone (main + shadow passes). */
+  readonly stats = { calls: 0, sceneCalls: 0, triangles: 0 };
+  /** 0 = full quality; each level steps bloom / shadow resolution (then pixel ratio) down. */
+  quality = 0;
+  private readonly shadowSize: number;
   readonly isTouch: boolean;
   readonly maxAnisotropy: number;
   private envMap: Texture | null = null;
@@ -95,6 +98,7 @@ export class RenderContext {
     this.sun = new DirectionalLight(palette.key, palette.keyIntensity);
     this.sun.castShadow = true;
     const sm = this.isTouch ? 1024 : 2048;
+    this.shadowSize = sm;
     this.sun.shadow.mapSize.set(sm, sm);
     const cam = this.sun.shadow.camera;
     cam.left = -16;
@@ -117,16 +121,17 @@ export class RenderContext {
     this.scene.environment = this.envMap = this.bakeEnvironment(palette);
     this.scene.environmentIntensity = 0.45;
 
-    // Post: MSAA HDR target → bloom (bright HDR only) → tone map + sRGB.
+    // Post: MSAA HDR target → one pass doing bloom (bright HDR only), Overdrive grade, tone map + sRGB.
     const rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: this.isTouch ? 2 : 4 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.35, 0.45, 0.85);
-    this.composer.addPass(this.bloom);
-    this.grade = new ShaderPass(NeonGradeShader);
-    this.grade.enabled = false;
-    this.composer.addPass(this.grade);
-    this.composer.addPass(new OutputPass());
+    this.post = new PostPass();
+    this.post.strength = this.baseBloom;
+    this.composer.addPass(this.post);
+    // The scene pass renders first each frame, so the counter here is "main + shadow" draws.
+    this.scene.onAfterRender = () => {
+      this.stats.sceneCalls = this.renderer.info.render.calls;
+    };
 
     this.resize();
     window.addEventListener('resize', this.resize);
@@ -185,7 +190,11 @@ export class RenderContext {
     this.sun.position.copy(this.sun.target.position).add(this.sunOffset);
   }
 
-  /** Adaptive resolution with hysteresis (unscaled dt). */
+  /**
+   * Quality guard (unscaled dt). If the rolling frame rate stays under 52 FPS for more than 2 s,
+   * step down — first bloom and shadow-map resolution, then shadow resolution again, then the pixel
+   * ratio in 0.25 steps. Six seconds of healthy frames (≥ 58 FPS) steps back up, one level at a time.
+   */
   adapt(realDt: number): void {
     this.frameAvg += (realDt - this.frameAvg) * 0.05;
     if (this.frameAvg > 1 / 52) {
@@ -195,13 +204,29 @@ export class RenderContext {
       this.fastTime += realDt;
       this.slowTime = 0;
     }
-    if (this.slowTime > 1.5 && this.pixelRatio > 0.75) {
-      this.setPixelRatio(Math.max(0.75, this.pixelRatio - 0.25));
+    if (this.slowTime > 2) {
       this.slowTime = 0;
-    } else if (this.fastTime > 5 && this.pixelRatio < this.maxPixelRatio) {
-      this.setPixelRatio(Math.min(this.maxPixelRatio, this.pixelRatio + 0.25));
+      if (this.quality < 2) this.setQuality(this.quality + 1);
+      else if (this.pixelRatio > 0.75) this.setPixelRatio(Math.max(0.75, this.pixelRatio - 0.25));
+    } else if (this.fastTime > 6) {
       this.fastTime = 0;
+      if (this.pixelRatio < this.maxPixelRatio) this.setPixelRatio(Math.min(this.maxPixelRatio, this.pixelRatio + 0.25));
+      else if (this.quality > 0) this.setQuality(this.quality - 1);
     }
+  }
+
+  /** 0: full · 1: half-res bloom + half-res shadows · 2: quarter-res shadows. */
+  setQuality(level: number): void {
+    this.quality = Math.max(0, Math.min(2, level));
+    this.post.setBloomScale(this.quality === 0 ? 1 : 0.5);
+    const size = Math.max(512, this.shadowSize >> this.quality);
+    const sh = this.sun.shadow;
+    if (sh.mapSize.x !== size) {
+      sh.mapSize.set(size, size);
+      sh.map?.dispose();
+      sh.map = null;
+    }
+    console.info(`[gfx] quality level ${this.quality} (shadow ${size}², bloom ×${this.quality === 0 ? 1 : 0.5})`);
   }
 
   private setPixelRatio(pr: number): void {
@@ -230,22 +255,20 @@ export class RenderContext {
     this.sky.blend(a, b, t);
   }
 
-  /** Extra bloom on top of the base (warp tunnel flash); Overdrive adds its own. */
+  /** Extra bloom on top of the base (warp tunnel flash); Overdrive adds a little of its own. */
   bloomBoost = 0;
 
-  /** Overdrive look, 0..1: neon grade + stronger bloom. */
+  /** Overdrive look, 0..1: speed-lines, chromatic edge accent, slightly stronger bloom. */
   setOverdrive(amount: number, time: number): void {
-    if (Math.abs(amount - this.gradeAmount) < 0.001 && amount === 0) return;
     this.gradeAmount = amount;
-    this.grade.enabled = amount > 0.002;
-    this.grade.uniforms.amount.value = amount;
-    this.grade.uniforms.time.value = time;
-    this.bloom.strength = this.baseBloom + amount * 0.45 + this.bloomBoost;
+    this.post.overdrive = amount;
+    this.post.time = time;
+    this.refreshBloom();
   }
 
   /** Re-apply bloom when only the boost changed. */
   refreshBloom(): void {
-    this.bloom.strength = this.baseBloom + this.gradeAmount * 0.45 + this.bloomBoost;
+    this.post.strength = this.baseBloom + this.gradeAmount * 0.08 + this.bloomBoost;
   }
 
   /**
@@ -265,9 +288,14 @@ export class RenderContext {
         const fc = o.frustumCulled;
         o.visible = true;
         o.frustumCulled = false;
+        // An instanced mesh with no copies draws nothing — give it one so its program compiles.
+        const inst = o as InstancedMesh;
+        const n = inst.isInstancedMesh ? inst.count : -1;
+        if (n === 0) inst.count = 1;
         restore.push(() => {
           o.visible = v;
           o.frustumCulled = fc;
+          if (n === 0) inst.count = 0;
         });
       });
     }
@@ -282,43 +310,10 @@ export class RenderContext {
 
   render(): void {
     // Composer issues several renderer.render() calls; reset stats once per frame instead.
-    this.renderer.info.reset();
+    const info = this.renderer.info;
+    info.reset();
     this.composer.render();
+    this.stats.calls = info.render.calls;
+    this.stats.triangles = info.render.triangles;
   }
 }
-
-/**
- * Overdrive grade (linear HDR in, before ACES): saturation + contrast push, shadows dragged toward
- * deep violet and highlights toward cyan/magenta split by screen side, plus a pulsing magenta edge.
- */
-const NeonGradeShader = {
-  name: 'NeonGrade',
-  uniforms: {
-    tDiffuse: { value: null },
-    amount: { value: 0 },
-    time: { value: 0 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float amount;
-    uniform float time;
-    varying vec2 vUv;
-    void main() {
-      vec4 src = texture2D(tDiffuse, vUv);
-      vec3 c = src.rgb;
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      vec3 sat = max(mix(vec3(l), c, 1.0 + 0.9 * amount), 0.0);
-      vec3 hiTint = mix(vec3(0.35, 1.25, 1.35), vec3(1.4, 0.35, 1.1), smoothstep(0.2, 0.8, vUv.x));
-      vec3 loTint = vec3(0.55, 0.25, 1.15);
-      float hl = smoothstep(0.08, 0.9, l);
-      vec3 neon = sat * mix(loTint, hiTint, hl);
-      neon = pow(neon, vec3(1.0 + 0.3 * amount)) * (1.0 + 0.15 * amount);
-      vec2 d = vUv - 0.5;
-      float edge = smoothstep(0.12, 0.5, dot(d, d) * 2.0);
-      neon += vec3(1.0, 0.12, 0.7) * edge * (0.18 + 0.08 * sin(time * 9.0));
-      gl_FragColor = vec4(mix(c, neon, amount), src.a);
-    }`,
-};

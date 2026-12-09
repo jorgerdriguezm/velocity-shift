@@ -1,4 +1,4 @@
-import type { Material, WebGLProgramParametersWithUniforms } from 'three';
+import type { IUniform, Material, WebGLProgramParametersWithUniforms } from 'three';
 import { Color } from 'three';
 
 /**
@@ -62,6 +62,12 @@ const RIM_APPLY = /* glsl */ `
 
 export interface CurveOptions {
   rim?: boolean;
+  /** Private rim uniforms instead of the shared district rim (hero characters). */
+  rimUniforms?: { uRimColor: IUniform<Color>; uRimStrength: IUniform<number> };
+  /** Extra shader surgery applied after the curve patch (world atlas, skinned palettes…). */
+  patch?: (shader: WebGLProgramParametersWithUniforms) => void;
+  /** Program-cache suffix; required with `patch` so differently patched materials never share a program. */
+  key?: string;
 }
 
 /** Patch a built-in material (Toon / Basic / Lambert…) to use the curved-world projection. */
@@ -72,11 +78,13 @@ export function applyCurvedWorld<M extends Material>(mat: M, opts: CurveOptions 
     shader.uniforms.uCurveSwayX = CurveUniforms.uCurveSwayX;
     shader.vertexShader = CURVE_PARS + shader.vertexShader.replace('#include <project_vertex>', CURVE_PROJECT);
     if (rim) {
-      shader.uniforms.uRimColor = CurveUniforms.uRimColor;
-      shader.uniforms.uRimStrength = CurveUniforms.uRimStrength;
+      shader.uniforms.uRimColor = opts.rimUniforms?.uRimColor ?? CurveUniforms.uRimColor;
+      shader.uniforms.uRimStrength = opts.rimUniforms?.uRimStrength ?? CurveUniforms.uRimStrength;
       shader.fragmentShader = RIM_PARS + shader.fragmentShader.replace('#include <opaque_fragment>', RIM_APPLY);
     }
+    opts.patch?.(shader);
   };
-  mat.customProgramCacheKey = () => (rim ? 'curved-rim-v2' : 'curved-v2');
+  const key = (rim ? 'curved-rim-v2' : 'curved-v2') + (opts.key ? `-${opts.key}` : '');
+  mat.customProgramCacheKey = () => key;
   return mat;
 }

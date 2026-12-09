@@ -50,8 +50,8 @@ export const BIOMES: readonly BiomeDef[] = [
     name: 'Sunken Aqueduct',
     tagline: 'golden hour · stone & hydro-pipes',
     palette: AqueductGold,
-    bend: 0.0009,
-    sway: 0.0007,
+    bend: 0.001,
+    sway: 0.00075,
     atmos: { rain: 0, mist: 1, motes: 0 },
     build: buildAqueductTemplates,
   },
@@ -60,8 +60,10 @@ export const BIOMES: readonly BiomeDef[] = [
     name: 'Maglev Core',
     tagline: 'cyber dawn · suspended guideways',
     palette: MaglevDawn,
-    bend: 0.0015,
-    sway: 0.0008,
+    // A gentler dip than before plus more snake: the guideway visibly curves away instead of
+    // reading as a flat tube to a white vanishing point.
+    bend: 0.00122,
+    sway: 0.00105,
     atmos: { rain: 0, mist: 0, motes: 1 },
     build: buildMaglevTemplates,
   },

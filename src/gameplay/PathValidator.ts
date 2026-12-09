@@ -160,10 +160,21 @@ export class PathValidator {
     return true;
   }
 
-  *solve(obstacles: readonly Obstacle[], startD: number, endD: number, prefLane = 1): Generator<void, SolveResult, void> {
+  /**
+   * `mode` restricts the proof to one side of a Split Gate:
+   * 0 = whole track (every start lane must survive); 1 = EXPRESS (start in lanes 0–1, never enter
+   * lane 2); 2 = FLUX VAULT (start in lane 2 and never leave it except onto the right-hand wall).
+   */
+  *solve(obstacles: readonly Obstacle[], startD: number, endD: number, prefLane = 1, mode: 0 | 1 | 2 = 0): Generator<void, SolveResult, void> {
     this.load(obstacles, startD, endD);
     const inflate = Tuning.obstacles.validatorInflate;
-    let layer: Node[] = [this.startNode(0, prefLane), this.startNode(1, prefLane), this.startNode(2, prefLane)];
+    let layer: Node[] =
+      mode === 1
+        ? [this.startNode(0, prefLane), this.startNode(1, prefLane)]
+        : mode === 2
+          ? [this.startNode(2, 2)]
+          : [this.startNode(0, prefLane), this.startNode(1, prefLane), this.startNode(2, prefLane)];
+    const goal = mode === 1 ? 0b011 : mode === 2 ? 0b100 : ALL;
     const next = new Map<number, Node>();
     let expansions = 0;
     let layers = 0;
@@ -176,6 +187,8 @@ export class PathValidator {
       for (const node of layer) {
         for (const m of MOVES) {
           if (!this.canTry(m, node.s, this.dist[i0])) continue;
+          if (mode === 1 && m === 'right' && node.s.lane === 1 && node.s.air !== 'wall') continue;
+          if (mode === 2 && m === 'left' && node.s.air !== 'wall') continue;
           c.restore(node.s);
           c.setDistance(this.dist[i0]);
           if (m !== 'none') c.tryAction(m, 0, t0, v);
@@ -212,7 +225,7 @@ export class PathValidator {
         union |= n.mask;
         layer.push(n);
       }
-      if (union !== ALL) {
+      if (union !== goal) {
         this.expansionsTotal += expansions;
         return { fair: false, mask: union, moves: [], startLane: -1, layers, expansions };
       }
@@ -233,7 +246,7 @@ export class PathValidator {
     const moves: Move[] = [];
     for (let n: Node | null = best; n && n.parent; n = n.parent) moves.push(n.move);
     moves.reverse();
-    return { fair: union === ALL, mask: union, moves, startLane: best ? best.startLane : 1, layers, expansions };
+    return { fair: union === goal, mask: union, moves, startLane: best ? best.startLane : 1, layers, expansions };
   }
 
   /** Replay a solved move list and return the runner's trajectory (for coin placement). */

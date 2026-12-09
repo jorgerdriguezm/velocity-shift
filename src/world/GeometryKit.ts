@@ -44,8 +44,23 @@ export const MAT_KEYS = [
   'glass',
   'glow',
   'additive',
+  'train',
+  'flat',
+  'gloss',
 ] as const;
 export type MatKey = (typeof MAT_KEYS)[number];
+
+/** Material slot of each vertex (`aMat` attribute) → row in the world-atlas material table. */
+export const MAT_INDEX = Object.fromEntries(MAT_KEYS.map((k, i) => [k, i])) as Record<MatKey, number>;
+
+/**
+ * What a built mesh actually draws with. Every opaque surface shares the single atlas `world`
+ * material (texture array + per-vertex material slot), so a mesh is one draw call plus, rarely,
+ * one for see-through glass and one for additive light pools.
+ */
+export const DRAW_KEYS = ['world', 'glass', 'additive'] as const;
+export type DrawKey = (typeof DRAW_KEYS)[number];
+const drawKeyOf = (k: MatKey): DrawKey => (k === 'glass' ? 'glass' : k === 'additive' ? 'additive' : 'world');
 
 /**
  * UV modes:
@@ -96,8 +111,9 @@ const DEFAULT_UV: Partial<Record<MatKey, UVMode>> = {
 };
 
 /**
- * Accumulates primitives per material and merges them into ONE BufferGeometry with one group per
- * material actually used → one draw call per material per mesh. Long parts are Z-subdivided so the
+ * Accumulates primitives per material slot and merges them into ONE BufferGeometry. All opaque
+ * slots land in a single `world` group (the slot travels per vertex as `aMat`), so a mesh costs one
+ * draw call (+1 each for glass / additive when present). Long parts are Z-subdivided so the
  * curved-world shader can bend them smoothly.
  */
 export class MultiBuilder {
@@ -222,20 +238,42 @@ export class MultiBuilder {
     return this.parts.size === 0;
   }
 
-  /** Merge into one geometry with a group per material. Returns geometry + material keys by group index. */
-  build(): { geometry: BufferGeometry; keys: MatKey[] } {
-    const perKey: BufferGeometry[] = [];
-    const keys: MatKey[] = [];
+  /** Move another builder's parts (optionally only some material slots) into this one. */
+  absorb(from: MultiBuilder, only?: (k: MatKey) => boolean): this {
+    for (const [k, list] of from.parts) {
+      if (only && !only(k)) continue;
+      const mine = this.parts.get(k);
+      if (mine) mine.push(...list);
+      else this.parts.set(k, list);
+      from.parts.delete(k);
+    }
+    return this;
+  }
+
+  /** Merge into one geometry with a group per draw key. Returns geometry + draw key of each group. */
+  build(): { geometry: BufferGeometry; keys: DrawKey[] } {
+    const buckets: Record<DrawKey, BufferGeometry[]> = { world: [], glass: [], additive: [] };
     for (const k of MAT_KEYS) {
       const list = this.parts.get(k);
       if (!list || !list.length) continue;
+      const slot = MAT_INDEX[k];
+      for (const g of list) {
+        g.setAttribute('aMat', new Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(slot), 1));
+        buckets[drawKeyOf(k)].push(g);
+      }
+    }
+    this.parts.clear();
+    const perKey: BufferGeometry[] = [];
+    const keys: DrawKey[] = [];
+    for (const k of DRAW_KEYS) {
+      const list = buckets[k];
+      if (!list.length) continue;
       const merged = mergeGeometries(list, false);
       if (!merged) throw new Error(`MultiBuilder: merge failed for ${k}`);
       for (const p of list) p.dispose();
       perKey.push(merged);
       keys.push(k);
     }
-    this.parts.clear();
     if (!perKey.length) {
       const empty = new BufferGeometry();
       empty.setAttribute('position', new Float32BufferAttribute([], 3));
@@ -246,6 +284,25 @@ export class MultiBuilder {
     geometry.computeBoundingSphere();
     return { geometry, keys };
   }
+}
+
+/** Mirror a built geometry across X (flips winding + normals), for left-hand copies of sided props. */
+export function mirrorX(src: BufferGeometry): BufferGeometry {
+  const g = src.clone();
+  const pos = g.attributes.position as BufferAttribute;
+  const nor = g.attributes.normal as BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setX(i, -pos.getX(i));
+    nor.setX(i, -nor.getX(i));
+  }
+  const idx = g.index!;
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i);
+    idx.setX(i, idx.getX(i + 2));
+    idx.setX(i + 2, a);
+  }
+  g.computeBoundingSphere();
+  return g;
 }
 
 /** Indexed, and exactly position/normal/uv/color — so any primitive can merge with any other. */

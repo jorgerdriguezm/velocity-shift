@@ -28,6 +28,8 @@ import type { CoinSpec } from '../gameplay/PatternGenerator';
 import type { Sparks } from '../graphics/Sparks';
 import { applyCurvedWorld } from '../render/CurvedWorld';
 import { characterMaterial, glowMaterial } from '../render/Materials';
+import { bakeSkinned } from '../render/SkinBake';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type AttackKind = 'lanes' | 'low' | 'high';
 
@@ -49,12 +51,19 @@ interface LiveCell {
   x: number;
   y: number;
   taken: number;
-  mesh: Group;
+  mesh: Mesh;
 }
 
 const RED = new Color(0xff2a4a);
 const HOT = new Color(0xffd6e2);
-const CELL = new Color(0x6ffcff);
+/** EMP cells are MAGENTA (Overdrive / EMP / Flux Vault in the colour grammar). */
+const CELL = new Color(0xff3fd0);
+// Pre-multiplied spark colours (no per-event allocations).
+const CELL_SPARK = CELL.clone().multiplyScalar(3);
+const HOT_SPARK = HOT.clone().multiplyScalar(3);
+const RED_SPARK = RED.clone().multiplyScalar(3);
+/** Beacon height over a cell (m). */
+const BEACON = 9;
 const STRIPE_NEAR = 3;
 const STRIPE_FAR = -36;
 const STRIPE_LEN = STRIPE_NEAR - STRIPE_FAR;
@@ -116,7 +125,7 @@ function plasmaTexture(): CanvasTexture {
 
 function additive(map: CanvasTexture | null, color: Color): MeshBasicMaterial {
   return applyCurvedWorld(
-    new MeshBasicMaterial({ map, color, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false }),
+    new MeshBasicMaterial({ map, color, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false }),
   );
 }
 
@@ -196,23 +205,36 @@ function buildDrone(): { root: Group; rotors: Object3D[]; eye: Mesh; lens: Vecto
   under.rotation.x = Math.PI / 2;
   under.position.y = -0.7;
   root.add(under);
+  // One skinned mesh for the whole airframe (rotors stay animated as joints); the pulsing eye and
+  // the additive under-glow stay separate. ~35 draw calls → 3.
+  eye.userData.noBake = true;
+  under.userData.noBake = true;
+  bakeSkinned(root, root, { roughness: 0.4, metalness: 0.5 }).mesh.frustumCulled = false;
   root.visible = false;
   return { root, rotors, eye, lens: new Vector3(0, 0.05, 1.3) };
 }
 
-function buildCell(): Group {
-  const g = new Group();
-  const core = new Mesh(new IcosahedronGeometry(0.3, 0), glowMaterial(CELL, 3.2));
-  g.add(core);
-  const shell = new Mesh(new OctahedronGeometry(0.5, 0), applyCurvedWorld(new MeshBasicMaterial({ color: CELL.clone().multiplyScalar(1.4), wireframe: true })));
-  g.add(shell);
-  for (const r of [0, Math.PI / 2]) {
-    const ring = new Mesh(new TorusGeometry(0.62, 0.04, 6, 28), glowMaterial(HOT, 2.6));
-    ring.rotation.set(r, r * 0.5, 0);
-    g.add(ring);
-  }
-  g.visible = false;
-  return g;
+/**
+ * EMP cell: magenta core + gyro rings, with a thin beacon standing over it so it reads from far
+ * down the track. One mesh (one draw call) per cell.
+ */
+function buildCell(): Mesh {
+  const parts = [
+    new IcosahedronGeometry(0.34, 0),
+    new TorusGeometry(0.62, 0.045, 6, 28),
+    new TorusGeometry(0.62, 0.045, 6, 28).rotateX(Math.PI / 2),
+    new TorusGeometry(0.5, 0.03, 6, 24).rotateY(Math.PI / 2),
+    new CylinderGeometry(0.03, 0.05, BEACON, 6).translate(0, 0.9 + BEACON / 2, 0),
+    new OctahedronGeometry(0.22, 0).translate(0, 0.9 + BEACON, 0),
+  ].map((g) => {
+    const n = g.toNonIndexed();
+    n.deleteAttribute('uv');
+    return n;
+  });
+  const m = new Mesh(mergeGeometries(parts)!, glowMaterial(CELL, 2.6));
+  m.frustumCulled = false;
+  m.visible = false;
+  return m;
 }
 
 /**
@@ -246,7 +268,7 @@ export class SentinelDrone implements System {
   private readonly wallMat: MeshBasicMaterial[] = [];
   private readonly bandMat: MeshBasicMaterial;
   private readonly bladeMat: MeshBasicMaterial;
-  private readonly cellPool: Group[] = [];
+  private readonly cellPool: Mesh[] = [];
   private readonly cells: LiveCell[] = [];
   private readonly seen = new Set<CoinSpec>();
 
@@ -277,11 +299,19 @@ export class SentinelDrone implements System {
 
     const stripeTex = stripeTexture();
     const plasma = plasmaTexture();
-    const stripeGeo = new PlaneGeometry(2.3, STRIPE_LEN, 1, 24).rotateX(-Math.PI / 2);
+    // Lane-lock telegraph, diegetic: chevrons on the track bed between two raised crimson warning
+    // rails (their UVs sit on the texture's solid edge columns, so they pulse with the stripes).
+    const railBar = (x: number): BoxGeometry => {
+      const g = new BoxGeometry(0.1, 0.16, STRIPE_LEN, 1, 1, 24).translate(x, 0.08, 0);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, 0.02);
+      return g;
+    };
+    const stripeGeo = mergeGeometries([new PlaneGeometry(2.3, STRIPE_LEN, 1, 24).rotateX(-Math.PI / 2), railBar(-1.2), railBar(1.2)])!;
     const wallGeo = new BoxGeometry(2.2, Tuning.sentinel.wallTop, STRIPE_LEN, 1, 1, 24);
     const lockGeo = new CylinderGeometry(0.035, 0.035, 1, 6).translate(0, 0.5, 0);
     for (let i = 0; i < 3; i++) {
-      const sm = additive(stripeTex, RED.clone().multiplyScalar(1.6));
+      const sm = additive(stripeTex, RED.clone().multiplyScalar(1.9));
       const s = new Mesh(stripeGeo, sm);
       s.position.set(laneX(i), 0.04, (STRIPE_NEAR + STRIPE_FAR) / 2);
       s.visible = false;
@@ -356,9 +386,11 @@ export class SentinelDrone implements System {
   }
 
   private hideFx(): void {
-    for (const m of [...this.stripes, ...this.walls, ...this.locks]) m.visible = false;
+    for (let i = 0; i < 3; i++) {
+      this.stripes[i].visible = this.walls[i].visible = this.locks[i].visible = false;
+      this.wallFlash[i] = 0;
+    }
     this.band.visible = this.blade.visible = false;
-    this.wallFlash = [0, 0, 0];
   }
 
   private setPhase(p: SentinelPhase): void {
@@ -441,7 +473,7 @@ export class SentinelDrone implements System {
       if (!a.hit) ctx.bus.emit('sentinelStrike', { kind: a.kind, lanes: a.lanes, hit: false });
     }
     if (now > a.endAt) {
-      if (!a.hit && a.threatened) this.flux.stunt('DODGE', S.dodgePoints, 0.04);
+      if (!a.hit && a.threatened) run.scoreBoss += this.flux.stunt('DODGE', S.dodgePoints, 0.04);
       this.attack = null;
       this.nextAttackAt = now + ctx.rng.range(S.cooldown[0], S.cooldown[1]) * (this.k > 1 ? 0.85 : 1);
     }
@@ -513,14 +545,16 @@ export class SentinelDrone implements System {
     this.outro = 'down';
     for (const c of this.cells) if (c.taken < 0) c.taken = 0;
     const n = this.obstacles.clearShock(ctx.run.distance);
-    this.flux.stunt('SENTINEL DOWN', S.defeatPoints, 0.35);
+    // 3 / 3 cells: EMP OVERLOAD — a flow-multiplied burst, and Overdrive fires on the spot.
+    this.flux.award('EMP OVERLOAD', S.overloadPoints, { flow: true, chain: true, boss: true });
+    this.flux.forceOverdrive();
     ctx.hitstop(0.12, 0.1);
     ctx.cameraRig.addTrauma(0.55);
     ctx.cameraRig.kickFov(5);
     const p = ctx.player;
-    this.sparks.ring(72, p.x, p.y + 0.8, 18, CELL.clone().multiplyScalar(3));
-    this.sparks.burst(60, this.pos.x, this.pos.y, this.pos.z, 0, 4, -6, 7, HOT.clone().multiplyScalar(3), 0.9, 1.2);
-    this.sparks.burst(40, this.pos.x, this.pos.y, this.pos.z, 0, 2, -4, 5, RED.clone().multiplyScalar(3), 1.1, 1);
+    this.sparks.ring(72, p.x, p.y + 0.8, 18, CELL_SPARK);
+    this.sparks.burst(60, this.pos.x, this.pos.y, this.pos.z, 0, 4, -6, 7, HOT_SPARK, 0.9, 1.2);
+    this.sparks.burst(40, this.pos.x, this.pos.y, this.pos.z, 0, 2, -4, 5, RED_SPARK, 1.1, 1);
     this.vel.set(ctx.rng.range(-3, 3), 6, -6);
     ctx.bus.emit('sentinel', { state: 'down', k: this.k });
     if (n > 0) console.debug(`[sentinel] EMP cleared ${n} shock barriers`);
@@ -532,7 +566,8 @@ export class SentinelDrone implements System {
     this.hideFx();
     this.outroT = 0;
     this.outro = 'evade';
-    this.flux.stunt('SENTINEL EVADED', Tuning.sentinel.evadePoints, 0.2);
+    // Passive survival pays a flat bonus: never multiplied by Flow, and it doesn't extend the chain.
+    this.flux.award('SENTINEL EVADED', Tuning.sentinel.evadePoints, { boss: true, flux: 0.2 });
     this.vel.set(0, 9, -24);
     ctx.bus.emit('sentinel', { state: 'evaded', k: this.k });
   }
@@ -572,9 +607,9 @@ export class SentinelDrone implements System {
       c.taken = 0;
       if (this.phase === 'engaged' || this.phase === 'warn') {
         run.cells++;
-        this.flux.stunt('EMP CELL', S.cellPoints, 0.06);
+        run.scoreBoss += this.flux.stunt('EMP CELL', S.cellPoints, 0.08);
       }
-      this.sparks.burst(30, c.x, c.y, 0, 0, 2.5, 3, 4, CELL.clone().multiplyScalar(3), 0.5);
+      this.sparks.burst(30, c.x, c.y, 0, 0, 2.5, 3, 4, CELL_SPARK, 0.5);
       ctx.bus.emit('empCell', { count: run.cells, x: c.x, y: c.y });
     }
   }
@@ -601,9 +636,12 @@ export class SentinelDrone implements System {
       const k = c.taken >= 0 ? c.taken / 0.3 : 0;
       m.position.set(c.x, c.y + Math.sin(this.time * 3 + c.d) * 0.12 + k * 1.2, -(c.d - D));
       m.rotation.y = this.time * 2.2;
-      m.children[1].rotation.x = this.time * 1.3;
-      m.children[2].rotation.z = this.time * 3;
-      m.scale.setScalar(Math.max(0.01, 1 + k * 0.8 - k * k * 1.6 + Math.sin(this.time * 8) * 0.04));
+      // The beacon grows to full height by the time the cell is `cellVisible` seconds away, so
+      // there are always at least 2.2 s to read it and line up.
+      const eta = (c.d - D) / Math.max(8, ctx.run.speed);
+      const lit = Math.min(1, Math.max(0.12, (Tuning.sentinel.cellVisible + 1.6 - eta) / 1.6));
+      const sxz = Math.max(0.01, 1 + k * 0.8 - k * k * 1.6 + Math.sin(this.time * 8) * 0.05);
+      m.scale.set(sxz, sxz * (c.taken >= 0 ? 1 : 0.35 + 0.65 * lit), sxz);
     }
   }
 
@@ -623,7 +661,7 @@ export class SentinelDrone implements System {
       this.pos.addScaledVector(this.vel, realDt);
       root.rotation.x += realDt * (down ? 3.2 : -0.6);
       root.rotation.z += realDt * (down ? 2.1 : 0);
-      if (down && Math.random() < 0.5) this.sparks.burst(2, this.pos.x, this.pos.y, this.pos.z, 0, 1, 0, 1.5, RED.clone().multiplyScalar(3), 0.6, 1);
+      if (down && ctx.rng.chance(0.5)) this.sparks.burst(2, this.pos.x, this.pos.y, this.pos.z, 0, 1, 0, 1.5, RED_SPARK, 0.6, 1);
       if (this.outroT > 2.6) {
         this.outroT = -1;
         root.visible = false;
@@ -632,7 +670,11 @@ export class SentinelDrone implements System {
       // Swoop in over the camera, then hover ahead tracking the runner (and the lanes it locks).
       const swoop = Math.min(1, Math.max(0, (D - (this.start - SWOOP)) / SWOOP));
       let tx = p.x * 0.55 + Math.sin(this.time * 0.9) * 0.9;
-      if (a && a.kind === 'lanes') tx = a.lanes.reduce((s, l) => s + laneX(l), 0) / a.lanes.length;
+      if (a && a.kind === 'lanes') {
+        tx = 0;
+        for (let i = 0; i < a.lanes.length; i++) tx += laneX(a.lanes[i]);
+        tx /= a.lanes.length;
+      }
       const ty = HOVER_Y + Math.sin(this.time * 2.1) * 0.25 + (a && a.kind !== 'lanes' ? (a.kind === 'low' ? -1.2 : -0.3) : 0);
       this.target.set(tx, ty + (1 - swoop) * 9, HOVER_Z + (1 - swoop) * (Tuning.camera.distance + 12));
       root.visible = swoop > 0;
@@ -687,7 +729,7 @@ export class SentinelDrone implements System {
         for (const l of a.lanes) {
           const s = this.stripes[l];
           s.visible = true;
-          this.stripeMat[l].opacity = 0.35 + 0.65 * pulse * (0.4 + prog * 0.6);
+          this.stripeMat[l].opacity = 0.4 + 0.6 * pulse * (0.45 + prog * 0.55);
           this.stripeMat[l].map!.offset.y = -now * 2.5;
           const lk = this.locks[l];
           lk.visible = pulse > 0.35;

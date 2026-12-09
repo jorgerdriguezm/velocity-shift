@@ -1,9 +1,11 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import type { GameContext } from '../core/GameContext';
 import { TAU, clamp, damp, smoothstep } from '../core/MathUtil';
 import type { FrameTime, System } from '../core/System';
 import { GlbRunner } from './GlbRunner';
-import { RunnerRig } from './RunnerRig';
+import { CurveUniforms } from '../render/CurvedWorld';
+import { colorwayOf, trailOf } from '../meta/Cosmetics';
+import { RunnerRig, RunnerRim } from './RunnerRig';
 
 /** Joint channels of a pose. A pose is a flat Float32Array indexed by these. */
 const enum J {
@@ -22,6 +24,9 @@ const enum J {
   LKneeX,
   RHipX,
   RKneeX,
+  /** Hip counter-rotation (yaw) and hip drop (roll) — only the run cycle drives these. */
+  PelvisYaw,
+  PelvisRoll,
   COUNT,
 }
 
@@ -65,14 +70,46 @@ export class RunnerAnimator implements System {
   private down = 0;
   private downDir = 1;
   private readonly anchor = new Vector3();
+  /** Lateral velocity (m/s, smoothed) → lean into lane switches, scarf whip. */
+  private lastX = 0;
+  private vx = 0;
+  private lean = 0;
+  /** Wall-run posture blend and which side the wall is on. */
+  private wWall = 0;
+  private wallSide = 1;
+  /** Contact-shadow pulse on impacts / near misses (decays). */
+  private shadowPulse = 0;
+  /** Held squash after a slam landing (decays) — the "weight" beat before the roll. */
+  private slamHold = 0;
+  private readonly rimCol = new Color();
 
   constructor(ctx: GameContext) {
     this.rig = new RunnerRig(ctx.rc.scene);
     this.glb = ctx.gfx.assets.runner ? new GlbRunner(ctx.gfx.assets.runner, ctx.rc.scene) : null;
     if (this.glb) this.rig.body.visible = false;
-    ctx.bus.on('land', ({ impact }) => this.kickSquash(impact * 0.012));
-    ctx.bus.on('slam', ({ impact }) => this.kickSquash(impact * 0.016));
-    ctx.bus.on('jump', () => this.kickSquash(-0.12));
+    // Unlockable look: outfit colourway + scarf / trail gradient, from the save.
+    const restyle = (): void => {
+      const c = colorwayOf(ctx.save);
+      const t = trailOf(ctx.save);
+      this.rig.applyColorway({ ...c.colors, scarfA: t.a, scarfB: t.b });
+    };
+    restyle();
+    ctx.bus.on('cosmetic', restyle);
+    ctx.bus.on('land', ({ impact }) => {
+      this.kickSquash(impact * 0.014);
+      if (impact > 8) this.shadowPulse = Math.max(this.shadowPulse, Math.min(1, impact * 0.04));
+    });
+    ctx.bus.on('slam', ({ impact }) => {
+      // Slam landing: hard squash that holds for a beat, shadow slaps outward.
+      this.kickSquash(0.3 + impact * 0.012);
+      this.slamHold = 1;
+      this.shadowPulse = 1;
+    });
+    // Launch: a snap of stretch (the spring then overshoots into a little squash at the apex).
+    ctx.bus.on('jump', () => this.kickSquash(-0.3));
+    ctx.bus.on('slamStart', () => this.kickSquash(-0.22));
+    ctx.bus.on('closeCall', () => (this.shadowPulse = Math.max(this.shadowPulse, 0.8)));
+    ctx.bus.on('smash', () => (this.shadowPulse = 1));
     ctx.bus.on('hit', () => {
       this.stumbleT = 0;
       this.kickSquash(0.25);
@@ -88,7 +125,9 @@ export class RunnerAnimator implements System {
     this.stumbleT = -1;
     this.down = 0;
     this.wIdle = 1;
-    this.wRun = this.wAir = this.wSlam = this.wBall = this.wGrind = 0;
+    this.wRun = this.wAir = this.wSlam = this.wBall = this.wGrind = this.wWall = 0;
+    this.lastX = ctx.player.x;
+    this.vx = this.lean = this.shadowPulse = this.slamHold = 0;
     this.syncRoot(ctx);
     this.rig.root.updateMatrixWorld(true);
     this.rig.scarfAnchor.getWorldPosition(this.anchor);
@@ -96,13 +135,17 @@ export class RunnerAnimator implements System {
   }
 
   private kickSquash(v: number): void {
-    this.squashVel += clamp(v, -0.6, 0.6) * 9;
+    this.squashVel += clamp(v, -0.7, 0.7) * 9;
   }
 
   private syncRoot(ctx: GameContext): void {
     const p = ctx.player;
-    this.rig.root.position.set(p.x, p.y, 0);
-    this.rig.root.rotation.z = p.bank;
+    const root = this.rig.root;
+    root.position.set(p.x, p.y, 0);
+    // Bank into lane switches (controller bank + velocity lean), tilt off the wall on a wall-run,
+    // and yaw a touch toward the direction of travel.
+    root.rotation.z = p.bank + this.lean * 0.55 + this.wallSide * this.wWall * 0.34;
+    root.rotation.y = -this.lean * 0.5;
     if (this.glb) {
       this.glb.root.position.set(p.x, p.y, 0);
       this.glb.root.rotation.z = p.bank;
@@ -132,6 +175,18 @@ export class RunnerAnimator implements System {
     const moving = run.speed > 0.1;
     const cadence = 1.3 + run.speed * 0.034;
     if (moving) this.phase = (this.phase + TAU * cadence * dt) % TAU;
+
+    // --- Lateral velocity → lean (real time, so it eases even through hitstop).
+    if (t.realDt > 0) {
+      const raw = clamp((p.x - this.lastX) / t.realDt, -30, 30);
+      this.lastX = p.x;
+      this.vx = damp(this.vx, dt > 0 ? raw : 0, 0.035, t.realDt);
+      this.lean = damp(this.lean, clamp(-this.vx * 0.045, -0.42, 0.42), 0.05, t.realDt);
+    }
+    if (p.air === 'wall') this.wallSide = p.wallSide;
+    this.wWall = damp(this.wWall, p.air === 'wall' ? 1 : 0, 0.05, dt);
+    this.shadowPulse = damp(this.shadowPulse, 0, 0.09, t.realDt);
+    this.slamHold = damp(this.slamHold, 0, 0.07, dt);
 
     // --- Target weights
     const grounded = p.grounded;
@@ -187,6 +242,23 @@ export class RunnerAnimator implements System {
       mix(J.RElX, 0.3);
     }
 
+    // --- Wall-run posture: body tilted off the wall, inside hand trailing along it, outside arm
+    // thrown wide for balance, knees driving high.
+    if (this.wWall > 0.001) {
+      const w = this.wWall;
+      const sgn = this.wallSide;
+      const mixW = (j: number, v: number): void => {
+        o[j] += (v - o[j]) * w;
+      };
+      mixW(J.TorsoZ, -sgn * 0.22);
+      mixW(J.TorsoX, -0.38);
+      mixW(sgn > 0 ? J.RShZ : J.LShZ, sgn * 1.45);
+      mixW(sgn > 0 ? J.RShX : J.LShX, 0.5);
+      mixW(sgn > 0 ? J.RElX : J.LElX, 0.25);
+      mixW(sgn > 0 ? J.LShZ : J.RShZ, -sgn * 0.9);
+      o[J.PelvisY] -= 0.06 * w;
+    }
+
     // --- Stumble flinch: pitch forward, arms flung out, head snaps down — layered over everything.
     if (this.stumbleT >= 0) {
       this.stumbleT += dt;
@@ -227,10 +299,12 @@ export class RunnerAnimator implements System {
 
     // --- Squash & stretch spring (landing weight, jump stretch)
     const k = 260;
-    const c = 2 * Math.sqrt(k) * 0.55;
+    const c = 2 * Math.sqrt(k) * 0.5;
     this.squashVel += (-k * this.squash - c * this.squashVel) * dt;
-    this.squash = clamp(this.squash + this.squashVel * dt, -0.35, 0.3);
-    const stretch = p.air === 'slam' ? 0.1 : 0;
+    this.squash = clamp(this.squash + this.squashVel * dt, -0.42, 0.4);
+    // Fast-fall slam stretches the whole body down the dive; rising jumps stretch a little too.
+    const rising = !grounded && p.air !== 'wall' ? clamp(p.vy / Math.max(p.jumpV0, 1), 0, 1) : 0;
+    const stretch = (p.air === 'slam' ? 0.2 : rising * 0.08) - this.slamHold * 0.16;
 
     if (p.dead) this.spinAngle = 1.35 * this.downDir * smoothstep(0, 1, this.down);
     this.apply(o, p.bank, stretch);
@@ -245,13 +319,26 @@ export class RunnerAnimator implements System {
     } else {
       this.rig.scarfAnchor.getWorldPosition(this.anchor);
     }
-    this.rig.scarf.update(dt, this.anchor, run.speed, p.vy);
+    this.rig.scarf.update(dt, this.anchor, run.speed, p.vy, this.vx);
+    // Contact shadow: shrinks with height, and slaps outward on impacts / near misses.
     const hAbove = Math.max(0, p.y - p.groundY);
     const sh = this.rig.shadow;
     sh.position.set(p.x, p.groundY + 0.02, 0.05);
     const s = clamp(1 - hAbove * 0.16, 0.35, 1);
-    sh.scale.set(s * (p.rolling ? 1.1 : 1), s, 1);
-    (sh.material as { opacity: number }).opacity = s;
+    const pulse = 1 + this.shadowPulse * 0.6;
+    sh.scale.set(s * (p.rolling ? 1.1 : 1) * pulse, s * pulse, 1);
+    (sh.material as { opacity: number }).opacity = Math.min(1, s * (1 + this.shadowPulse * 0.35));
+
+    // Rim light: the district's sky rim normally; in Overdrive a hot cyan ↔ magenta rim that keeps
+    // the runner readable against anything.
+    const od = run.overdrive > 0 && run.phase !== 'over' ? 1 : 0;
+    const rim = RunnerRim.uRimStrength;
+    rim.value = damp(rim.value, od ? 2.6 : CurveUniforms.uRimStrength.value, 0.08, t.realDt);
+    if (od) {
+      const k2 = 0.5 + 0.5 * Math.sin(this.time * 6.5);
+      this.rimCol.setRGB(0.25 + 0.75 * k2, 0.97 - 0.72 * k2, 1.0 - 0.36 * k2);
+    } else this.rimCol.copy(CurveUniforms.uRimColor.value);
+    RunnerRim.uRimColor.value.lerp(this.rimCol, Math.min(1, t.realDt * 10));
   }
 
   private apply(o: Pose, bank: number, stretch: number): void {
@@ -270,7 +357,9 @@ export class RunnerAnimator implements System {
     r.rHip.rotation.x = o[J.RHipX];
     r.lKnee.rotation.x = o[J.LKneeX];
     r.rKnee.rotation.x = o[J.RKneeX];
-    r.pelvis.rotation.y = -o[J.TorsoY] * 0.5;
+    // Hips counter-rotate against the shoulders and drop on the swing side.
+    r.pelvis.rotation.y = -o[J.TorsoY] * 0.5 + o[J.PelvisYaw];
+    r.pelvis.rotation.z = o[J.PelvisRoll];
   }
 
   // ---------------------------------------------------------------- poses
@@ -301,10 +390,14 @@ export class RunnerAnimator implements System {
     // Knee: big fold while the thigh swings forward (c > 0 for left), slight bend in stance.
     const lKnee = 0.2 + 1.45 * Math.pow(Math.max(0, c), 0.8) + 0.25 * Math.max(0, -s);
     const rKnee = 0.2 + 1.45 * Math.pow(Math.max(0, -c), 0.8) + 0.25 * Math.max(0, s);
-    o[J.PelvisY] = (Math.abs(c) * 0.075 - 0.06) * I;
-    o[J.TorsoX] = -0.26 * I;
-    o[J.TorsoY] = s * 0.2 * I;
-    o[J.TorsoZ] = 0;
+    o[J.PelvisY] = (Math.abs(c) * 0.085 - 0.065) * I;
+    o[J.TorsoX] = -0.28 * I;
+    // Shoulders wind one way, hips the other (the torso is parented to the pelvis, so the pelvis
+    // yaw is taken back out of the shoulders by the apply step's −TorsoY·0.5 plus this channel).
+    o[J.TorsoY] = s * 0.34 * I;
+    o[J.TorsoZ] = -s * 0.05 * I;
+    o[J.PelvisYaw] = -s * 0.2 * I;
+    o[J.PelvisRoll] = c * 0.07 * I;
     o[J.HeadX] = 0.16 * I;
     o[J.LHipX] = s * 0.95 * I;
     o[J.RHipX] = -s * 0.95 * I;
@@ -322,16 +415,18 @@ export class RunnerAnimator implements System {
   private poseAir(o: Pose, k: number, tState: number): void {
     const rise = clamp((k + 1) / 2, 0, 1); // 1 rising → 0 falling
     const tuck = smoothstep(0, 0.12, tState);
-    o[J.PelvisY] = 0.02;
-    o[J.TorsoX] = -0.32 + (1 - rise) * 0.18;
+    // Apex tuck: both knees pulled up and the chest folded over them at the top of the arc.
+    const apex = (1 - Math.abs(k)) * tuck;
+    o[J.PelvisY] = 0.02 + apex * 0.05;
+    o[J.TorsoX] = -0.32 + (1 - rise) * 0.18 - apex * 0.22;
     o[J.TorsoY] = 0;
     o[J.TorsoZ] = 0;
     o[J.HeadX] = 0.22;
     // Leading leg tucks high on the way up, both legs reach down for landing on the way down.
-    o[J.LHipX] = (0.4 + 0.9 * rise) * tuck;
-    o[J.LKneeX] = -(0.5 + 1.3 * rise) * tuck;
-    o[J.RHipX] = -0.45 * rise + (1 - rise) * 0.25;
-    o[J.RKneeX] = -(1.1 * rise + 0.35);
+    o[J.LHipX] = (0.4 + 0.9 * rise) * tuck + apex * 0.45;
+    o[J.LKneeX] = -(0.5 + 1.3 * rise) * tuck - apex * 0.5;
+    o[J.RHipX] = -0.45 * rise + (1 - rise) * 0.25 + apex * 0.85;
+    o[J.RKneeX] = -(1.1 * rise + 0.35) - apex * 0.75;
     o[J.LShX] = -0.7 + (1 - rise) * 0.4;
     o[J.RShX] = 1.5 * rise + (1 - rise) * 0.6;
     o[J.LShZ] = -0.35 - (1 - rise) * 0.35;

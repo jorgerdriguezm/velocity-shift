@@ -8,6 +8,7 @@ import { FluxSystem } from '../gameplay/FluxSystem';
 import { NearMiss } from '../gameplay/NearMiss';
 import { RigSystem } from '../gameplay/RigSystem';
 import { Sparks } from '../graphics/Sparks';
+import { SplitGates } from '../gameplay/SplitGates';
 import { ObstacleSystem } from '../gameplay/ObstacleSystem';
 import { RunRules } from '../gameplay/RunRules';
 import { Hud } from '../ui/Hud';
@@ -23,7 +24,9 @@ import type { LoadedAssets } from '../graphics/AssetManager';
 import { buildTextureLibrary } from '../graphics/ProceduralTextures';
 import { SpeedParticles } from '../graphics/SpeedParticles';
 import { TrainFactory } from '../graphics/TrainFactory';
+import { BatchRegistry } from '../render/InstanceBatch';
 import { createWorldMaterials } from '../render/Materials';
+import { WorldAtlas } from '../render/WorldAtlas';
 import { InputManager } from '../input/InputManager';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerSystem } from '../player/PlayerSystem';
@@ -44,13 +47,19 @@ import type { FrameTime, System } from './System';
 
 /**
  * Owns the frame loop and the ordered system list.
- * Frame: clamp real dt → apply time-scale (hitstop) → sub-step fixedUpdate at ≤ 1/120 s → frameUpdate → render.
+ *
+ * Frame: clamp real dt (≤ 0.05 s) → apply time-scale (hitstop) → feed an accumulator that runs
+ * `fixedUpdate` in exact 1/120 s steps → interpolate the runner / world scroll between the last two
+ * steps by the accumulator remainder → `frameUpdate` (visuals, with the interpolated state swapped
+ * in) → render. The simulation is therefore identical at 60, 90, 120 or 144 Hz, and motion stays
+ * smooth when the display rate is not a multiple of the step.
  */
 export class Game {
   readonly ctx: GameContext;
   readonly playerSystem: PlayerSystem;
   readonly overlay: DebugOverlay;
   readonly obstacles: ObstacleSystem | null;
+  private readonly splitGates: SplitGates | null;
   readonly collisionDebug: CollisionDebug | null;
   readonly flux: FluxSystem;
   readonly rigs: RigSystem;
@@ -60,6 +69,7 @@ export class Game {
   readonly save: SaveSystem;
   readonly missions: MissionSystem;
   readonly audio: AudioEngine;
+  readonly music: MusicEngine;
   readonly sfx: Sfx;
   readonly effects: Effects;
   readonly floatingText: FloatingText;
@@ -72,8 +82,19 @@ export class Game {
   /** Mission rank when the current run began. */
   private runStartRank = 1;
   private readonly systems: System[] = [];
-  private readonly frame: FrameTime = { dt: 0, realDt: 0, simTime: 0, nowMs: 0 };
+  private readonly frame: FrameTime = { dt: 0, realDt: 0, simTime: 0, nowMs: 0, alpha: 1 };
   private last = -1;
+  /** Unsimulated time carried between frames (always < one step). */
+  private acc = 0;
+  /** State before the most recent fixed step (interpolation source). */
+  private prevX = 0;
+  private prevY = 0;
+  private prevD = 0;
+  /** True state parked while the interpolated one is swapped in for the frame's visuals. */
+  private trueX = 0;
+  private trueY = 0;
+  private trueD = 0;
+  private swapped = false;
   private hitstopLeft = 0;
   private hitstopScale = 1;
   private rafId = 0;
@@ -120,10 +141,20 @@ export class Game {
       cells: 0,
       encounter: 0,
       speedTier: 0,
+      vault: false,
+      shards: 0,
+      links: 0,
+      scoreBoss: 0,
+      scoreVault: 0,
       rank: save.data.rank,
     };
     const textures = buildTextureLibrary(rc.maxAnisotropy);
-    const gfx = { textures, materials: createWorldMaterials(textures), trains: new TrainFactory(textures, assets.train), assets };
+    const atlas = new WorldAtlas(textures, rc.maxAnisotropy, rc.isTouch);
+    const materials = createWorldMaterials(atlas);
+    const batches = new BatchRegistry();
+    const trains = batches.add(new TrainFactory(assets.train));
+    trains.attach(rc.scene, materials);
+    const gfx = { textures, atlas, materials, trains, batches, assets };
 
     this.ctx = {
       rc,
@@ -158,11 +189,13 @@ export class Game {
     }
     this.flux = new FluxSystem(this.ctx);
     this.systems.push(this.flux);
-    this.rigs = new RigSystem(this.ctx, this.obstacles);
+    this.rigs = new RigSystem(this.ctx, this.obstacles, this.flux);
     this.systems.push(this.rigs);
     const sparks = new Sparks(this.ctx);
     this.sentinel = this.obstacles ? new SentinelDrone(this.ctx, this.obstacles, this.flux, sparks) : null;
     if (this.sentinel) this.systems.push(this.sentinel);
+    this.splitGates = this.obstacles ? new SplitGates(this.ctx, this.obstacles, this.flux) : null;
+    if (this.splitGates) this.systems.push(this.splitGates);
     this.systems.push(new RunRules(this.ctx, this.flux));
     this.missions = new MissionSystem(this.ctx, save);
     this.systems.push(this.missions);
@@ -182,6 +215,7 @@ export class Game {
     this.systems.push(this.floatingText);
     this.audio = new AudioEngine(save.data.settings);
     const music = new MusicEngine(this.audio, this.ctx);
+    this.music = music;
     this.systems.push(music);
     this.sfx = new Sfx(this.audio, music, this.ctx);
     this.systems.push(this.sfx);
@@ -196,6 +230,26 @@ export class Game {
         if (odLook < 0.002 && !odOn) odLook = 0;
         ctx.rc.setOverdrive(odLook, t.simTime);
         ctx.cameraRig.setExtras(Tuning.overdrive.fovBonus * odLook, p.air === 'wall' ? -p.wallSide * 0.1 : 0);
+        // Lateral train avoidance: any car alongside the runner (adjacent lane, from behind the
+        // camera to a little ahead) pushes the camera away from it.
+        let push = 0;
+        let crowd = 0;
+        const list = this.obstacles?.field.list;
+        if (list && ctx.run.phase === 'running') {
+          const C = Tuning.camera;
+          const D = ctx.run.distance;
+          for (let i = 0; i < list.length; i++) {
+            const o = list[i];
+            if (o.kind !== 'train' || o.hit) continue;
+            if (o.d > D + C.avoidAhead || o.d + o.len < D - C.avoidBehind) continue;
+            const dx = o.x - p.x;
+            const ad = Math.abs(dx);
+            if (ad < 1.2 || ad > 3.6 || p.y > o.top - 0.6) continue;
+            push -= Math.sign(dx);
+            crowd = 1;
+          }
+        }
+        ctx.cameraRig.setAvoid(Math.max(-1, Math.min(1, push)), crowd);
         // Support height: what the runner stands on; while airborne only ever lower (drop off a roof).
         support = p.grounded ? p.y : Math.min(support, p.groundY);
         ctx.cameraRig.update(t.realDt, p.x, p.y, support, p.bank, ctx.run.speedNorm);
@@ -224,6 +278,8 @@ export class Game {
         `gen ok ${g.accepted} rej ${g.rejected} fb ${g.fallbacks} em ${g.emergency}  solve ${g.lastSolveMs.toFixed(1)}/${g.maxSolveMs.toFixed(1)}ms  slice ${g.sliceMs.toFixed(2)}ms\n` +
         `horizon +${(o.generator.horizon - this.ctx.run.distance).toFixed(0)}m  live ${o.field.list.length}  cars ${v.cars}  props ${v.statics}  coins ${this.ctx.run.coins}\n` +
         `chunk ${o.chunks.find((c) => c.endD > this.ctx.run.distance)?.name ?? '-'}  stumble ${RunRules.chaseLeft(this.ctx).toFixed(1)}s\n` +
+        `music ${music.modeName} ${music.tempo.toFixed(1)}bpm [${music.mix}] bars ${music.stats.bars} drops ${music.stats.drops} sweeps ${music.stats.sweeps}\n` +
+        `boss ${Math.floor(this.ctx.run.scoreBoss)} (${((100 * this.ctx.run.scoreBoss) / Math.max(1, this.ctx.run.score)).toFixed(0)}%)  vault ${Math.floor(this.ctx.run.scoreVault)}  shards ${this.ctx.run.shards}  links ${this.ctx.run.links}${this.ctx.run.vault ? ' IN-VAULT' : ''}\n` +
         `score ${Math.floor(this.ctx.run.score)}  flow x${this.ctx.run.flow} (${this.ctx.run.chain})  flux ${(this.ctx.run.flux * 100).toFixed(0)}%  od ${this.ctx.run.overdrive.toFixed(1)}  rig ${this.ctx.run.rig} ${(this.ctx.run.rigCharge * 100).toFixed(0)}%${this.ctx.run.shield ? ' SHIELD' : ''}\n` +
         `district ${this.ctx.run.district + 1} (${this.ctx.run.biome})  speed ${this.ctx.run.speed.toFixed(1)} tier ${this.ctx.run.speedTier}  sentinel ${this.ctx.run.sentinel} ${(this.ctx.run.encounter * 100).toFixed(0)}% cells ${this.ctx.run.cells}`
       );
@@ -241,14 +297,15 @@ export class Game {
     const temp = new Group();
     const mats = this.ctx.gfx.materials;
     for (const t of this.biomes.allTemplates) {
-      for (const b of [t.near, t.far, t.fx]) {
+      for (const b of [t.main, t.fx]) {
         if (!b.keys.length) continue;
         temp.add(new Mesh(b.geometry, b.keys.map((k) => mats[k]) as Material[]));
       }
     }
-    const objs: Object3D[] = [temp];
+    const objs: Object3D[] = [temp, ...this.ctx.gfx.trains.objects];
     if (this.obstacles) objs.push(...this.obstacles.views.samples);
     if (this.sentinel) objs.push(...this.sentinel.objects);
+    if (this.splitGates) objs.push(...this.splitGates.objects);
     objs.push(...this.effects.objects, ...this.floatingText.objects);
     const ms = this.ctx.rc.prewarm(objs);
     console.info(`[gfx] pre-warmed ${temp.children.length} track meshes + effects in ${ms.toFixed(0)} ms`);
@@ -262,7 +319,8 @@ export class Game {
       cameraRig.addTrauma(0.32 + Math.min(impact, 50) * 0.004);
       cameraRig.addDip(0.32);
       cameraRig.kickFov(-2.5);
-      this.ctx.hitstop(0.035, 0.05);
+      // 25 ms micro-hitstop: the slam cancel lands with weight but never eats an input.
+      this.ctx.hitstop(0.025, 0.05);
     });
     bus.on('land', ({ impact }) => {
       if (impact > 10) cameraRig.addDip(Math.min(0.18, impact * 0.008));
@@ -292,6 +350,7 @@ export class Game {
     const missions = this.missions.finish();
     const place = this.save.recordRun(score, run.distance - this.ctx.debug.startD);
     d.bank += run.coins;
+    d.shards += run.shards;
     d.stats.runs++;
     d.stats.distance += Math.floor(run.distance - this.ctx.debug.startD);
     d.stats.coins += run.coins;
@@ -369,9 +428,16 @@ export class Game {
     run.speedNorm = 0;
     run.simTime = 0;
     this.frame.simTime = 0;
+    this.acc = 0;
+    this.swapped = false;
     this.hitstopLeft = 0;
     this.hitstopScale = 1;
+    this.ctx.gfx.batches.begin();
     for (const s of this.systems) s.reset?.(this.ctx);
+    this.ctx.gfx.batches.end();
+    this.prevX = this.ctx.player.x;
+    this.prevY = this.ctx.player.y;
+    this.prevD = run.distance;
     this.runStartRank = this.save.data.rank;
   }
 
@@ -436,13 +502,15 @@ export class Game {
 
   /** One rendered frame. Public so tests can drive the game deterministically. */
   tick(now: number): void {
-    const realDt = this.last < 0 ? 1 / 60 : Math.min((now - this.last) / 1000, Tuning.sim.maxFrameDt);
+    const realDt = this.last < 0 ? 1 / 60 : Math.min(Math.max(0, (now - this.last) / 1000), Tuning.sim.maxFrameDt);
     this.last = now;
     const f = this.frame;
+    const ctx = this.ctx;
+    const run = ctx.run;
+    const p = ctx.player;
     f.realDt = realDt;
-    f.nowMs = now;
 
-    const paused = this.ctx.run.phase === 'paused';
+    const paused = run.phase === 'paused';
     let scale = 1;
     if (this.hitstopLeft > 0) {
       scale = this.hitstopScale;
@@ -451,23 +519,50 @@ export class Game {
     }
     const simDt = paused ? 0 : realDt * scale;
 
-    if (simDt > 0) {
-      const steps = Math.max(1, Math.ceil(simDt / Tuning.sim.maxStep));
-      const h = simDt / steps;
-      f.dt = h;
-      for (let i = 0; i < steps; i++) {
-        f.simTime += h;
-        this.ctx.run.simTime = f.simTime;
-        // Spread nowMs across sub-steps so buffer ages are accurate inside the frame.
-        f.nowMs = now - (steps - 1 - i) * h * 1000;
-        for (const s of this.systems) s.fixedUpdate?.(this.ctx, f);
-      }
+    // --- fixed-step simulation
+    const H = Tuning.sim.step;
+    this.acc += simDt;
+    const steps = Math.floor(this.acc / H + 1e-6);
+    f.dt = H;
+    for (let i = 0; i < steps; i++) {
+      this.prevX = p.x;
+      this.prevY = p.y;
+      this.prevD = run.distance;
+      f.simTime += H;
+      run.simTime = f.simTime;
+      // Spread nowMs across the steps so input-buffer ages are accurate inside the frame.
+      f.nowMs = now - (steps - 1 - i) * H * 1000;
+      for (const s of this.systems) s.fixedUpdate?.(ctx, f);
     }
+    this.acc = Math.max(0, this.acc - steps * H);
+
+    // --- visuals see the state interpolated between the last two steps
+    const a = Math.min(1, this.acc / H);
+    f.alpha = a;
     f.dt = simDt;
     f.nowMs = now;
-    for (const s of this.systems) s.frameUpdate?.(this.ctx, f);
-    if (this.ctx.run.phase === 'dead' && f.simTime - this.ctx.run.deathTime > 1.15) this.finishRun();
-    this.ctx.rc.adapt(realDt);
-    this.ctx.rc.render();
+    this.trueX = p.x;
+    this.trueY = p.y;
+    this.trueD = run.distance;
+    this.swapped = true;
+    // A teleport (blink, respawn) is not motion: never smear it across the step.
+    const jump = Math.abs(run.distance - this.prevD) > 4;
+    if (!jump) {
+      p.xSpring.value = this.prevX + (p.x - this.prevX) * a;
+      p.y = this.prevY + (p.y - this.prevY) * a;
+      run.distance = this.prevD + (run.distance - this.prevD) * a;
+    }
+    ctx.gfx.batches.begin();
+    for (const s of this.systems) s.frameUpdate?.(ctx, f);
+    ctx.gfx.batches.end();
+    ctx.rc.adapt(realDt);
+    ctx.rc.render();
+    if (this.swapped) {
+      p.xSpring.value = this.trueX;
+      p.y = this.trueY;
+      run.distance = this.trueD;
+      this.swapped = false;
+    }
+    if (run.phase === 'dead' && f.simTime - run.deathTime > 1.15) this.finishRun();
   }
 }

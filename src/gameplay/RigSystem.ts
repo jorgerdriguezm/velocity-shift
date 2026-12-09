@@ -4,6 +4,7 @@ import type { FrameTime, System } from '../core/System';
 import { isSolid, obstaclePositionAt } from './Obstacles';
 import type { ObstacleSystem } from './ObstacleSystem';
 import { computeGear } from '../meta/Gear';
+import type { FluxSystem } from './FluxSystem';
 
 export interface RigInfo {
   id: RigId;
@@ -13,9 +14,9 @@ export interface RigInfo {
 }
 
 export const RIGS: readonly RigInfo[] = [
-  { id: 'aegis', name: 'Aegis Board', glyph: '⬡', blurb: 'Arms a shield that eats one fatal hit and blasts the track clear.' },
-  { id: 'blink', name: 'Phase Blink', glyph: '⟫', blurb: 'Short forward teleport straight through trains and walls.' },
-  { id: 'pulse', name: 'Pulse Magnet', glyph: '◎', blurb: 'Jump thrusters (2× height) and a coin magnet for 8 s.' },
+  { id: 'aegis', name: 'Aegis Board', glyph: '⬡', blurb: 'Arms a shield that eats one fatal hit, blasts the track clear and banks +25% Flux. The safety net.' },
+  { id: 'blink', name: 'Phase Blink', glyph: '⟫', blurb: 'Short forward teleport. Phasing through anything solid is a PHASE stunt that feeds your Flow. The combo tool.' },
+  { id: 'pulse', name: 'Pulse Magnet', glyph: '◎', blurb: 'Jump thrusters (2× height) and a magnet for 8 s: coins give double Flux, cells and shards come to you. The collector.' },
 ];
 
 
@@ -35,7 +36,12 @@ export class RigSystem implements System {
   constructor(
     private readonly ctx: GameContext,
     private readonly obstacles: ObstacleSystem | null,
+    private readonly flux: FluxSystem | null = null,
   ) {
+    // Aegis' identity: the save also pays out — the shockwave banks a quarter bar of Flux.
+    ctx.bus.on('shockwave', ({ source }) => {
+      if (source === 'aegis') this.flux?.addFlux(0.25);
+    });
     ctx.run.rig = ctx.save.data.rig;
     computeGear(ctx.save, ctx.run.rig, ctx.gear);
     ctx.bus.on('ability', () => this.activate());
@@ -94,6 +100,9 @@ export class RigSystem implements System {
     ctx.bus.emit('rigActivate', { rig: run.rig });
   }
 
+  /** Did the last blink pass through something solid? (Set by `blinkTarget`.) */
+  private phased = false;
+
   /** Landing distance for a blink from `D`: past anything solid the current body would overlap. */
   blinkTarget(D: number): number {
     const p = this.ctx.player;
@@ -101,6 +110,7 @@ export class RigSystem implements System {
     const hw = P.width / 2;
     let to = D + this.ctx.gear.blinkDistance;
     const L = this.obstacles?.field.list ?? [];
+    this.phased = false;
     for (let iter = 0; iter < 8; iter++) {
       let moved = false;
       for (const o of L) {
@@ -113,6 +123,8 @@ export class RigSystem implements System {
           to = od + o.len + 1.6;
           moved = true;
         }
+        // Anything solid in the lane between here and the landing spot counts as phased through.
+        if (od + o.len > D && od < to) this.phased = true;
       }
       if (!moved) break;
     }
@@ -133,6 +145,8 @@ export class RigSystem implements System {
     ctx.cameraRig.addTrauma(0.2);
     ctx.hitstop(0.04, 0.2);
     ctx.bus.emit('blink', { from, to, x: p.x, y: p.y });
+    // Blink's identity: threading it through an obstacle is a stunt (chain + Flux), not just an escape.
+    if (this.phased) this.flux?.stunt('PHASE', 200, 0.06);
   }
 
   fixedUpdate(ctx: GameContext, t: FrameTime): void {

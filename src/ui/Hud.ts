@@ -30,14 +30,28 @@ export function syncRigPicker(root: ParentNode, current: RigId): void {
   root.querySelectorAll<HTMLElement>('.rig-chip').forEach((b) => b.classList.toggle('on', b.dataset.rig === current));
 }
 
-const POPUP_MAX = 4;
+/** One banner at a time. Higher `pri` jumps the queue and cuts a lesser banner short. */
+interface Toast {
+  title: string;
+  sub: string;
+  cls: string;
+  pri: number;
+  /** Seconds on screen. */
+  dur: number;
+}
+const TOAST_MAX = 5;
 
 /**
  * In-run HUD (section 5 of the brief):
  * - top-left distance; top-right score, the flow multiplier badge (pulses on every chained stunt,
  *   with a draining chain-timer) and the coin counter;
  * - bottom-centre: the curved Flux/Overdrive bar wrapped over the active rig's charge icon;
- * - centre: stunt popups (CLOSE CALL +250 …) and banners (OVERDRIVE, AEGIS SAVE);
+ * - banners (MISSION COMPLETE, OVERDRIVE, AEGIS SAVE, FLUX VAULT…) go through ONE priority toast
+ *   slot high on the screen: never stacked, never over the centre lane. Stunt points float in
+ *   the world (FloatingText);
+ * - missions: a compact corner chip; it unfolds into the full list at run start / on completion,
+ *   and always stays folded during a Sentinel fight;
+ * - Sentinel attacks: a lane-lock icon in the top bar (the telegraph itself is on the track);
  * - game-over card: Score, Best, Peak Combo (+ distance, coins, close calls) and the rig picker.
  * DOM writes only when a displayed value changes.
  */
@@ -57,14 +71,26 @@ export class Hud implements System {
   private readonly rig: HTMLDivElement;
   private readonly rigRing: HTMLDivElement;
   private readonly rigGlyph: HTMLSpanElement;
-  private readonly popups: HTMLDivElement;
+  private readonly toastEl: HTMLDivElement;
+  private readonly toasts: Toast[] = [];
+  private toastCur: Toast | null = null;
+  private toastUntil = 0;
+  private readonly chip: HTMLDivElement;
+  private readonly chipN: HTMLElement;
+  private readonly chipBar: HTMLElement;
+  private chipText = '';
+  private chipAt = 0;
+  private readonly lock: HTMLDivElement;
+  private readonly lockCells: HTMLElement[];
+  private readonly lockLabel: HTMLElement;
+  private readonly shardChip: HTMLDivElement;
+  private readonly shardN: HTMLElement;
+  private shownShards = -1;
   private readonly over: HTMLDivElement;
   private readonly sentinel: HTMLDivElement;
   private readonly sentinelTitle: HTMLDivElement;
   private readonly sentinelBar: HTMLDivElement;
   private readonly pips: HTMLElement[];
-  private readonly district: HTMLDivElement;
-  private readonly threat: HTMLDivElement;
   private readonly flash: HTMLDivElement;
   private readonly rank: HTMLElement;
   private readonly missions: HTMLDivElement;
@@ -95,6 +121,7 @@ export class Hud implements System {
     this.root.className = 'run-hud';
     this.root.innerHTML = `
       <div class="hud-dist"><span class="n">0</span><span class="u">m</span></div>
+      <div class="hud-mchip" title="Missions"><i>◈</i><span class="n">0/3</span><div class="bar"><div></div></div></div>
       <div class="hud-missions"></div>
       <div class="hud-tr">
         <div class="hud-score">0</div>
@@ -103,13 +130,13 @@ export class Hud implements System {
           <div class="hud-flow"><span class="x">×</span><span class="n">1</span><div class="chain"><div></div></div></div>
           <div class="hud-coins"><i class="coin"></i><span class="n">0</span></div>
         </div>
+        <div class="hud-shards"><i class="shard"></i><span class="n">0</span></div>
       </div>
       <div class="hud-warn"><div class="t">WARDEN ON YOUR TAIL</div><div class="bar"><div></div></div></div>
-      <div class="hud-sentinel"><div class="t">SENTINEL</div><div class="bar"><div></div></div><div class="pips"><i></i><i></i><i></i></div></div>
-      <div class="hud-district"></div>
-      <div class="hud-threat"></div>
+      <div class="hud-sentinel"><div class="t">SENTINEL</div><div class="bar"><div></div></div><div class="pips"><i></i><i></i><i></i></div>
+        <div class="lock"><span><i></i><i></i><i></i></span><b></b></div></div>
       <div class="hud-flash"></div>
-      <div class="popups"></div>
+      <div class="hud-toast"></div>
       <div class="hud-flux">
         <svg viewBox="0 0 200 74" aria-hidden="true">
           <defs>
@@ -138,13 +165,19 @@ export class Hud implements System {
     this.rig = q('.hud-rig');
     this.rigRing = q('.hud-rig .ring');
     this.rigGlyph = q('.hud-rig .g');
-    this.popups = q('.popups');
+    this.toastEl = q('.hud-toast');
+    this.chip = q('.hud-mchip');
+    this.chipN = q('.hud-mchip .n');
+    this.chipBar = q('.hud-mchip .bar > div');
+    this.lock = q('.hud-sentinel .lock');
+    this.lockCells = [...this.root.querySelectorAll<HTMLElement>('.hud-sentinel .lock span i')];
+    this.lockLabel = q('.hud-sentinel .lock b');
+    this.shardChip = q('.hud-shards');
+    this.shardN = q('.hud-shards .n');
     this.sentinel = q('.hud-sentinel');
     this.sentinelTitle = q('.hud-sentinel .t');
     this.sentinelBar = q('.hud-sentinel .bar > div');
     this.pips = [...this.root.querySelectorAll<HTMLElement>('.hud-sentinel .pips i')];
-    this.district = q('.hud-district');
-    this.threat = q('.hud-threat');
     this.flash = q('.hud-flash');
     this.rank = q('.hud-rank b');
     this.missions = q('.hud-missions');
@@ -166,62 +199,107 @@ export class Hud implements System {
     const bus = ctx.bus;
     bus.on('coin', () => (this.coinPulse = 1));
     bus.on('flowChange', () => (this.flowPulse = 1));
-    // Stunt points float in the world (FloatingText); the HUD keeps the big banners.
-    bus.on('overdrive', ({ on }) => on && this.popup('OVERDRIVE', 'smash through barriers', 'big od'));
-    bus.on('shockwave', ({ source }) => this.popup(source === 'aegis' ? 'AEGIS SAVE' : 'OVERDRIVE SAVE', 'track cleared', 'big save'));
+    // Stunt points float in the world (FloatingText); banners go through the toast queue.
+    bus.on('overdrive', ({ on }) => on && this.toast('OVERDRIVE', 'smash through barriers', 'od', 5, 1.3));
+    bus.on('shockwave', ({ source }) => this.toast(source === 'aegis' ? 'AEGIS SAVE' : 'OVERDRIVE SAVE', 'track cleared', 'save', 5, 1.2));
     bus.on('rigActivate', ({ rig }) => {
       const info = RIGS.find((r) => r.id === rig)!;
-      this.popup(info.name.toUpperCase(), rig === 'aegis' ? 'shield armed' : rig === 'pulse' ? '2× jump · magnet' : '', 'rig');
+      this.toast(info.name.toUpperCase(), rig === 'aegis' ? 'shield armed' : rig === 'pulse' ? '2× jump · magnet' : '', 'rig', 1, 0.8);
     });
     bus.on('rigReady', () => this.rig.classList.add('ready-pop'));
     bus.on('gameOver', (r) => this.showOver(ctx, r));
 
-    // Phase 4: districts, warp, Sentinel.
+    // Districts, warp, Sentinel.
     bus.on('district', ({ index, name, tagline }) => {
-      this.district.innerHTML = `<span class="n">DISTRICT ${String(index + 1).padStart(2, '0')}</span><b>${name}</b><span class="tg">${tagline}</span>`;
-      this.restart(this.district, 'show');
+      // Through the same single toast slot as every other banner, so nothing can stack on it.
+      this.toast(name.toUpperCase(), `district ${String(index + 1).padStart(2, '0')} · ${tagline}`, 'district', 2, 2.2);
     });
     bus.on('warp', ({ on }) => {
       if (!on) this.restart(this.flash, 'go');
     });
     bus.on('sentinel', ({ state }) => {
-      if (state === 'warn') this.popup('SENTINEL INBOUND', 'grab 3 EMP cells to shoot it down', 'big threat');
-      if (state === 'down') this.popup('EMP BLAST', 'sentinel destroyed', 'big save');
-      if (state === 'evaded') this.popup('OUTRAN IT', 'sentinel breaks off', 'big save');
+      if (state === 'warn') this.toast('SENTINEL INBOUND', 'grab 3 EMP cells to overload it', 'threat', 4, 1.6);
+      if (state === 'down') this.toast('EMP OVERLOAD', 'sentinel destroyed · overdrive!', 'emp', 5, 1.5);
+      if (state === 'evaded') this.toast('OUTRAN IT', 'sentinel breaks off', 'save', 4, 1.2);
     });
-    bus.on('sentinelAttack', ({ kind, telegraph }) => {
-      this.threat.dataset.kind = kind;
-      this.threat.textContent = kind === 'lanes' ? 'LANE LOCK — MOVE' : kind === 'low' ? 'LOW BEAM — JUMP' : 'HIGH BEAM — ROLL';
+    // The lane-lock telegraph is on the track (crimson warning rails); the HUD only mirrors it as a
+    // small icon in the Sentinel bar — nothing over the centre of the screen.
+    bus.on('sentinelAttack', ({ kind, lanes, telegraph }) => {
+      this.lock.dataset.kind = kind;
+      this.lockCells.forEach((c, i) => c.classList.toggle('hit', kind !== 'lanes' || lanes.includes(i)));
+      this.lockLabel.textContent = kind === 'lanes' ? 'MOVE' : kind === 'low' ? 'JUMP' : 'ROLL';
       this.threatUntil = performance.now() + telegraph * 1000 + 150;
-      this.restart(this.threat, 'on');
+      this.restart(this.lock, 'on');
     });
-    bus.on('speedTier', ({ tier }) => this.popup(`PACE TIER ${tier + 1}`, 'permanent speed up', 'rig'));
+    bus.on('speedTier', ({ tier }) => this.toast(`PACE TIER ${tier + 1}`, 'permanent speed up', 'rig', 2, 1.1));
 
-    // Phase 5: missions.
+    // Split Gates / Flux Vault / parkour callouts.
+    bus.on('splitGate', ({ route }) =>
+      route === 'vault' ? this.toast('FLUX VAULT', '×3 coins · rapid flux · shards', 'vault', 3, 1.3) : this.toast('EXPRESS LINE', 'steady pace', 'express', 1, 0.8),
+    );
+    bus.on('vaultEnd', ({ cleared, coins, shards }) => cleared && this.toast('VAULT CLEARED', `+${coins} coins · +${shards} shard${shards === 1 ? '' : 's'}`, 'vault', 3, 1.3));
+    bus.on('trick', ({ name, flow }) => this.toast(`${name} ×${flow}`, 'wall run ▸ grind ▸ roof drop', 'trick', 1, 0.85));
+
+    // Missions.
     bus.on('runStart', () => this.showMissions(ctx, 4.5));
     bus.on('mission', ({ text, daily }) => {
-      this.popup(daily ? 'DAILY CLEARED' : 'MISSION COMPLETE', daily ? `${text} · +300 coins` : text, 'mission');
+      this.toast(daily ? 'DAILY CLEARED' : 'MISSION COMPLETE', daily ? `${text} · +300 coins` : text, 'mission', 3, 1.6);
       this.showMissions(ctx, 3.5);
     });
     bus.on('rankUp', ({ rank }) => {
-      this.popup('RANK UP', `score multiplier ×${rank}`, 'big rankup');
+      this.toast('RANK UP', `score multiplier ×${rank}`, 'rankup', 4, 1.5);
       this.restart(this.rank.parentElement!, 'bump');
     });
   }
 
   private missionsUntil = 0;
 
-  /** Flash the mission tracker (top-left) for `s` seconds. */
+  /**
+   * Unfold the mission list (top-left) for `s` seconds. During a Sentinel fight it stays folded —
+   * the corner chip just pulses — so nothing covers the track while you're being shot at.
+   */
   private showMissions(ctx: GameContext, s: number): void {
+    this.syncChip(ctx, true);
+    const boss = ctx.run.sentinel === 'warn' || ctx.run.sentinel === 'engaged';
+    if (boss) {
+      this.restart(this.chip, 'pulse');
+      return;
+    }
     const d = ctx.save.data;
     this.missions.innerHTML = d.missions.map((m) => missionRow(m)).join('');
     this.missions.classList.add('show');
+    this.chip.classList.add('folded');
     this.missionsUntil = performance.now() + s * 1000;
   }
 
-  /** Short centre notice (mute toggle etc.). */
+  private foldMissions(): void {
+    this.missionsUntil = 0;
+    this.missions.classList.remove('show');
+    this.chip.classList.remove('folded');
+  }
+
+  /** Corner chip: missions done, and a bar for the one closest to completion. */
+  private syncChip(ctx: GameContext, force = false): void {
+    const now = performance.now();
+    if (!force && now < this.chipAt) return;
+    this.chipAt = now + 500;
+    const ms = ctx.save.data.missions;
+    let done = 0;
+    let best = 0;
+    for (let i = 0; i < ms.length; i++) {
+      if (ms[i].done) done++;
+      else best = Math.max(best, Math.min(1, ms[i].progress / ms[i].target));
+    }
+    const text = `${done}/${ms.length}|${best.toFixed(2)}`;
+    if (text === this.chipText) return;
+    this.chipText = text;
+    this.chipN.textContent = `${done}/${ms.length}`;
+    this.chipBar.style.transform = `scaleX(${best.toFixed(3)})`;
+  }
+
+  /** Short notice (mute toggle etc.). */
   notice(title: string, sub = ''): void {
-    this.popup(title, sub, 'rig');
+    this.toast(title, sub, 'rig', 2, 0.9);
   }
 
   /** Restart a CSS animation class on an element. */
@@ -235,25 +313,55 @@ export class Hud implements System {
     this.over.classList.add('hidden');
     this.shownDist = this.shownScore = this.shownCoins = this.shownFlow = this.shownFlux = this.shownCharge = -1;
     this.shownRig = this.shownRigState = '';
-    this.popups.textContent = '';
+    this.toasts.length = 0;
+    this.toastCur = null;
+    this.toastUntil = 0;
+    this.toastEl.className = 'hud-toast';
+    this.shownShards = -1;
+    this.chipText = '';
+    this.chipAt = 0;
     this.setOd(false);
     this.shownSentinel = '';
     this.shownCells = -1;
     this.sentinel.className = 'hud-sentinel';
-    this.district.classList.remove('show');
-    this.threat.classList.remove('on');
-    this.missions.classList.remove('show');
+    this.lock.classList.remove('on');
+    this.foldMissions();
     this.shownRank = -1;
   }
 
-  /** Stunt / banner popup; at most POPUP_MAX on screen (oldest dropped). */
-  private popup(title: string, sub: string, cls: string): void {
-    while (this.popups.childElementCount >= POPUP_MAX) this.popups.firstElementChild!.remove();
-    const el = document.createElement('div');
-    el.className = `pp ${cls}`;
-    el.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}`;
-    el.addEventListener('animationend', () => el.remove(), { once: true });
-    this.popups.appendChild(el);
+  /**
+   * Priority Toast Queue. Exactly one banner is on screen at a time, in a slot high above the
+   * track. A more important banner cuts the current one short; equal or lesser ones wait their
+   * turn (most important first). Duplicates are dropped; when the queue is full the least
+   * important entry goes.
+   */
+  private toast(title: string, sub: string, cls: string, pri: number, dur = 1.2): void {
+    if (this.toastCur?.title === title) return;
+    const q = this.toasts;
+    for (let i = 0; i < q.length; i++) if (q[i].title === title) return;
+    let at = q.length;
+    while (at > 0 && q[at - 1].pri < pri) at--;
+    q.splice(at, 0, { title, sub, cls, pri, dur });
+    if (q.length > TOAST_MAX) q.length = TOAST_MAX;
+    if (this.toastCur && pri > this.toastCur.pri) this.toastUntil = 0;
+  }
+
+  private pumpToasts(now: number): void {
+    if (now < this.toastUntil) return;
+    const next = this.toasts.shift() ?? null;
+    if (!next) {
+      if (this.toastCur) {
+        this.toastCur = null;
+        this.toastEl.classList.remove('on');
+      }
+      return;
+    }
+    this.toastCur = next;
+    this.toastUntil = now + next.dur * 1000;
+    this.toastEl.innerHTML = `<b>${next.title}</b>${next.sub ? `<span>${next.sub}</span>` : ''}`;
+    this.toastEl.className = `hud-toast ${next.cls}`;
+    void this.toastEl.offsetWidth;
+    this.toastEl.classList.add('on');
   }
 
   private setOd(on: boolean): void {
@@ -284,6 +392,7 @@ export class Hud implements System {
         <div><span class="k">distance</span><span class="v">${fmt(r.distance)} m</span></div>
         <div><span class="k">coins</span><span class="v">+${r.coins}<b>${fmt(r.bank)} banked</b></span></div>
         <div><span class="k">close calls</span><span class="v">${r.closeCalls}</span></div>
+        <div><span class="k">vault shards</span><span class="v">+${ctx.run.shards}<b>${fmt(ctx.save.data.shards)} banked</b></span></div>
       </div>
       <div class="go-missions"><div class="k">missions progressed</div>${ms || '<div class="gm none">No mission progress this run.</div>'}</div>
       ${rigPickerHtml(ctx.run.rig)}
@@ -305,9 +414,15 @@ export class Hud implements System {
       this.shownRank = run.rank;
       this.rank.textContent = `×${run.rank}`;
     }
-    if (this.missionsUntil && performance.now() > this.missionsUntil) {
-      this.missionsUntil = 0;
-      this.missions.classList.remove('show');
+    const nowMs = performance.now();
+    const boss = run.sentinel === 'warn' || run.sentinel === 'engaged';
+    if (this.missionsUntil && (nowMs > this.missionsUntil || boss)) this.foldMissions();
+    this.syncChip(ctx);
+    this.pumpToasts(nowMs);
+    if (run.shards !== this.shownShards) {
+      this.shownShards = run.shards;
+      this.shardN.textContent = String(run.shards);
+      this.shardChip.classList.toggle('on', run.shards > 0);
     }
     const d = Math.floor(run.distance);
     if (d !== this.shownDist) {
@@ -384,7 +499,7 @@ export class Hud implements System {
         this.pips.forEach((p, i) => p.classList.toggle('got', i < run.cells));
       }
     }
-    if (this.threat.classList.contains('on') && (performance.now() > this.threatUntil || run.sentinel !== 'engaged')) this.threat.classList.remove('on');
+    if (this.lock.classList.contains('on') && (nowMs > this.threatUntil || run.sentinel !== 'engaged')) this.lock.classList.remove('on');
 
     const left = run.phase === 'running' ? RunRules.chaseLeft(ctx) : 0;
     const on = left > 0;

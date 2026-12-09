@@ -31,9 +31,16 @@ const STYLE: Record<string, { fill: string; glow: string }> = {
   'CLOSE CALL': { fill: '#bff9ff', glow: '#3ff7ff' },
   SMASH: { fill: '#ffd0ea', glow: '#ff3fa4' },
   DODGE: { fill: '#ffd4dc', glow: '#ff4a6a' },
-  'EMP CELL': { fill: '#d6fbff', glow: '#3ff7ff' },
-  'SENTINEL DOWN': { fill: '#ffffff', glow: '#3ff7ff' },
+  // Colour grammar: cyan = rideable / parkour, magenta = EMP / Overdrive / vault, gold = coins.
+  'WALL RUN': { fill: '#bff9ff', glow: '#3ff7ff' },
+  GRIND: { fill: '#bff9ff', glow: '#3ff7ff' },
+  PHASE: { fill: '#bff9ff', glow: '#3ff7ff' },
+  'EMP CELL': { fill: '#ffd6f4', glow: '#ff3fd0' },
+  'EMP OVERLOAD': { fill: '#ffffff', glow: '#ff3fd0' },
   'SENTINEL EVADED': { fill: '#ffffff', glow: '#9d7bff' },
+  'FLUX VAULT': { fill: '#ffe9a6', glow: '#ff3fa4' },
+  'VAULT SHARD': { fill: '#ffe9a6', glow: '#ff3fa4' },
+  'VAULT CLEARED': { fill: '#ffe9a6', glow: '#ff3fa4' },
 };
 const DEFAULT_STYLE = { fill: '#fff3d6', glow: '#ffb02e' };
 
@@ -143,7 +150,7 @@ export class FloatingText implements System {
         y = this.lastCell.y + 1.2;
         d = D + 2.5;
         break;
-      case 'SENTINEL DOWN':
+      case 'EMP OVERLOAD':
       case 'SENTINEL EVADED':
         x = 0;
         y = 4.6;

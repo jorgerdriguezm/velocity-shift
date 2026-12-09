@@ -26,6 +26,11 @@ export class CameraRig {
   private extraRoll = 0;
   private fovTarget = 0;
   private rollTarget = 0;
+  /** Train avoidance: signed lateral push (−1..1) and how boxed-in the view is (0..1). */
+  private avoid = 0;
+  private avoidTarget = 0;
+  private crowd = 0;
+  private crowdTarget = 0;
 
   constructor(private readonly rc: RenderContext) {
     this.cam = rc.camera;
@@ -50,7 +55,17 @@ export class CameraRig {
     this.rollTarget = roll;
   }
 
+  /**
+   * Dynamic lateral avoidance. `dir` is the side to move toward (−1 left, +1 right, 0 = hemmed in on
+   * both sides or clear); `crowd` is 1 while any train car runs alongside (widens the FOV).
+   */
+  setAvoid(dir: number, crowd: number): void {
+    this.avoidTarget = dir;
+    this.crowdTarget = crowd;
+  }
+
   reset(): void {
+    this.avoid = this.avoidTarget = this.crowd = this.crowdTarget = 0;
     this.extraFov = this.extraRoll = this.fovTarget = this.rollTarget = 0;
     this.x = 0;
     this.y = Tuning.camera.height;
@@ -75,6 +90,9 @@ export class CameraRig {
     this.extraFov = damp(this.extraFov, this.fovTarget, 0.3, realDt);
     this.roll = damp(this.roll, -bank * c.rollFromBank + this.extraRoll, 0.08, realDt);
     this.dip = damp(this.dip, 0, 0.09, realDt);
+    this.avoid = damp(this.avoid, this.avoidTarget, c.avoidHalfLife, realDt);
+    this.crowd = damp(this.crowd, this.crowdTarget, c.avoidHalfLife, realDt);
+    const shift = this.avoid * c.avoidShift;
 
     // Shake
     this.trauma = Math.max(0, this.trauma - c.shakeDecay * realDt);
@@ -83,15 +101,15 @@ export class CameraRig {
     const n2 = Math.sin(this.t * 41.9 + 0.7) * 0.5 + Math.sin(this.t * 73.1 + 2.9) * 0.3 + Math.sin(this.t * 97.7 + 0.2) * 0.2;
     const n3 = Math.sin(this.t * 29.3 + 1.9) * 0.6 + Math.sin(this.t * 53.9 + 0.4) * 0.4;
 
-    const px = this.x + n1 * s * c.shakeMaxOffset;
+    const px = this.x + shift + n1 * s * c.shakeMaxOffset;
     const py = this.y + n2 * s * c.shakeMaxOffset - this.dip;
     this.cam.position.set(px, py, c.distance);
-    this.look.set(this.x * 0.9 + playerX * 0.08, c.lookHeight + this.base + Math.max(0, playerY - this.base) * 0.35 - this.dip * 0.4, -c.lookAhead);
+    this.look.set(this.x * 0.9 + playerX * 0.08 + shift * 0.3, c.lookHeight + this.base + Math.max(0, playerY - this.base) * 0.35 - this.dip * 0.4, -c.lookAhead);
     this.cam.lookAt(this.look);
     this.cam.rotateZ(this.roll + n3 * s * c.shakeMaxRoll);
 
     this.fovKick = damp(this.fovKick, 0, 0.18, realDt);
-    const fov = this.rc.verticalFovFor(c.fov + c.fovSpeedBonus * Math.min(1, speedNorm) + this.extraFov + this.fovKick);
+    const fov = this.rc.verticalFovFor(c.fov + c.fovSpeedBonus * Math.min(1, speedNorm) + this.extraFov + this.fovKick + this.crowd * c.avoidFov);
     if (Math.abs(fov - this.cam.fov) > 0.01) {
       this.cam.fov = fov;
       this.cam.updateProjectionMatrix();

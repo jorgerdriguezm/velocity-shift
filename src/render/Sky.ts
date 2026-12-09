@@ -48,7 +48,7 @@ void main() {
   vec3 sd = normalize( uSunDir );
   float s = max( dot( d, sd ), 0.0 );
   // Warm glow around the sun, broad haze along the horizon
-  col += uSun * pow( s, 6.0 ) * 0.45;
+  col += uSun * pow( s, 6.0 ) * 0.3;
   col += uSun * smoothstep( 0.18, 0.0, abs( h ) ) * 0.12;
 
   // Stylised clouds: fbm on a plane above the camera, soft-thresholded, lit from the sun side.
@@ -65,8 +65,9 @@ void main() {
 
   // Sun disc (drawn over clouds a little so it reads through them)
   float disc = 1.0 - 0.0025 * uSunSize * uSunSize;
-  col = mix( col, uSun * 1.6, smoothstep( disc, disc + 0.001, s ) );
-  col += uSun * pow( s, 60.0 / max( uSunSize, 0.3 ) ) * 0.25 * uSunSize;
+  // Disc stays just under the bloom knee so it never floods the frame.
+  col = mix( col, uSun * 1.05, smoothstep( disc, disc + 0.001, s ) );
+  col += uSun * pow( s, 60.0 / max( uSunSize, 0.3 ) ) * 0.16 * uSunSize;
 
   // Stars: a few at dusk, a full field at night.
   if ( h > 0.12 && uStars > 0.001 ) {
@@ -83,7 +84,7 @@ void main() {
     vec2 gl = abs( fract( gp ) - 0.5 );
     float line = smoothstep( 0.47, 0.5, max( gl.x, gl.y ) );
     float fade = smoothstep( -0.005, -0.06, h ) * ( 1.0 - smoothstep( -0.2, -0.45, h ) );
-    col += vec3( 0.4, 1.3, 1.6 ) * line * fade * uGrid;
+    col += vec3( 0.3, 0.95, 1.2 ) * line * fade * uGrid;
   }
 
   gl_FragColor = vec4( col, 1.0 );

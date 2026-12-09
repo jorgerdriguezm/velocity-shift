@@ -141,7 +141,7 @@ export const Tuning = {
   overdrive: {
     duration: 6,
     speedMul: 1.25,
-    fovBonus: 9,
+    fovBonus: 8,
     smashPoints: 400,
     /** Shockwave clears solid obstacles this far ahead (m). */
     clearAhead: 30,
@@ -186,10 +186,11 @@ export const Tuning = {
     fov: 64,
     /** Extra FOV at max speed. */
     fovSpeedBonus: 8,
-    height: 3.15,
+    /** Raised 0.4 m over the launch build: the centre lane stays visible past the runner. */
+    height: 3.55,
     distance: 6.6,
-    lookAhead: 10,
-    lookHeight: 1.0,
+    lookAhead: 11,
+    lookHeight: 1.15,
     /** Fraction of player X the camera follows (rest = parallax). */
     followX: 0.72,
     followXHalfLife: 0.05,
@@ -199,6 +200,15 @@ export const Tuning = {
     shakeDecay: 1.8,
     shakeMaxOffset: 0.38,
     shakeMaxRoll: 0.05,
+    /**
+     * Lateral train avoidance: a train car alongside the runner (adjacent lane, between the camera
+     * and a little ahead) slides the camera `avoidShift` m away from it and opens the FOV.
+     */
+    avoidShift: 0.9,
+    avoidFov: 3,
+    avoidBehind: 9,
+    avoidAhead: 6,
+    avoidHalfLife: 0.16,
   },
 
   world: {
@@ -233,11 +243,11 @@ export const Tuning = {
     every: 1200,
     /** Encounter length, in seconds at the pace where it starts (converted to metres up front). */
     seconds: 15,
-    /** Breather after the encounter (m). */
-    recover: 45,
-    /** Permanent pace bump per encounter cleared (m/s), eased in over `tierRamp` metres. */
+    /** Victory Breather after the encounter (s at the pace it ends on): clear track + coin ribbon. */
+    recoverSeconds: 3.0,
+    /** Permanent pace bump per encounter cleared (m/s), smooth-stepped in over `tierRamp` metres. */
     tierStep: 1.1,
-    tierRamp: 60,
+    tierRamp: 150,
     /** Absolute ceiling including tier bumps. */
     maxSpeed: 33,
     cellsToWin: 3,
@@ -257,14 +267,50 @@ export const Tuning = {
     lowTop: 0.75,
     highBottom: 1.05,
     highTop: 2.5,
-    defeatPoints: 5000,
+    /** Passive survival: a FLAT bonus (rank only — never multiplied by flow). */
     evadePoints: 2500,
     dodgePoints: 150,
-    cellPoints: 500,
+    /** Each EMP cell: × flow. The third cell also pays the Overload and fires Overdrive at once. */
+    cellPoints: 2000,
+    overloadPoints: 8000,
+    /** A cell's beacon is fully lit at least this long before the runner reaches it (s). */
+    cellVisible: 2.2,
+    /** Golden coin arc leading into each cell (m before it). */
+    cellLeadIn: 18,
+  },
+
+  /**
+   * Split Gates: a fork between warp tunnels. Left / centre = EXPRESS LINE, right = FLUX VAULT —
+   * a 120 m gauntlet in the right lane behind a divider, with 3× coins, fast Flux and Vault Shards.
+   */
+  split: {
+    /** District 0 has one gate here; every other non-Sentinel district has two at `offsets`. */
+    firstGate: 375,
+    offsets: [95, 420] as const,
+    /** Clear run-up before the gate; the sign stands `signAhead` m before it. */
+    approach: 50,
+    signAhead: 45,
+    vault: 120,
+    /** Clear settle stretch after the vault. */
+    exit: 8,
+    lane: 2,
+    /** The divider runs between the centre and right lanes. */
+    dividerX: 1.3,
+    coinValue: 3,
+    /** Flux per second just for being in the vault, and per vault coin. */
+    fluxPerSec: 0.05,
+    coinFlux: 0.008,
+    shards: 3,
+    /** Clearing the whole vault: points (× flow) and a bonus shard. */
+    clearPoints: 1500,
+    clearShards: 1,
+    enterPoints: 200,
   },
 
   sim: {
-    maxStep: 1 / 120,
+    /** Fixed simulation step. Every fixedUpdate advances exactly this much. */
+    step: 1 / 120,
+    /** Longest frame the accumulator will swallow (a hitch never becomes a physics leap). */
     maxFrameDt: 0.05,
   },
 } as const;
@@ -284,7 +330,7 @@ export function baseSpeedForDistance(d: number): number {
 // Everything below is a pure function of track distance, so the generator, the fairness validator
 // and the runtime always agree on where districts, warps and Sentinel encounters are.
 
-export type ZoneKind = 'normal' | 'warp' | 'encounter' | 'recover';
+export type ZoneKind = 'normal' | 'warp' | 'encounter' | 'recover' | 'split';
 export interface Zone {
   kind: ZoneKind;
   start: number;
@@ -309,15 +355,27 @@ export function speedTierAt(d: number): number {
   }
 }
 
-/** Pace bonus from cleared encounters, each eased in over `tierRamp` metres. */
+/**
+ * Pace bonus from cleared encounters. Each one smooth-steps in over `tierRamp` metres, starting as
+ * the encounter ends — so the Victory Breather is a gentle ramp, not a pace jump.
+ */
 export function tierBonusAt(d: number): number {
   const S = Tuning.sentinel;
   let b = 0;
   for (let k = 1; ; k++) {
     const e = encounterRange(k).end;
     if (e >= d) return b;
-    b += S.tierStep * Math.min(1, (d - e) / S.tierRamp);
+    const u = Math.min(1, (d - e) / S.tierRamp);
+    b += S.tierStep * u * u * (3 - 2 * u);
   }
+}
+
+/** Length (m) of the Victory Breather after encounter k: 3 s at the pace it ends on. */
+export function recoverLength(k: number): number {
+  const B = Tuning.biomes;
+  const e = encounterRange(k).end;
+  const nextWarp = (Math.floor(e / B.length) + 1) * B.length - B.warpBefore;
+  return Math.max(0, Math.min(Tuning.sentinel.recoverSeconds * Math.min(Tuning.sentinel.maxSpeed, baseSpeedForDistance(e) + tierBonusAt(e)), nextWarp - e));
 }
 
 /** Run speed for a distance travelled: log curve + permanent Sentinel tier bumps, capped. */
@@ -336,6 +394,57 @@ export function inWarpTunnel(d: number): boolean {
   return k >= 1 && Math.abs(d - k * B.length) < B.tunnelHalf;
 }
 
+// ------------------------------------------------------------------ split gates
+
+/** Split Gate distances in district `n` (written to `out`); returns how many (0–2). */
+export function splitGatesIn(n: number, out: number[]): number {
+  const B = Tuning.biomes;
+  const P = Tuning.split;
+  if (n < 0) return 0;
+  const b = n * B.length;
+  if (n === 0) {
+    out[0] = P.firstGate;
+    return 1;
+  }
+  if (b % Tuning.sentinel.every === 0) return 0; // Sentinel district: the boss is the set piece
+  out[0] = b + P.offsets[0];
+  out[1] = b + P.offsets[1];
+  return 2;
+}
+
+const _g: number[] = [0, 0];
+
+/** The gate whose zone [G − approach, G + vault + exit) contains `d`, or −1. */
+export function splitGateAt(d: number): number {
+  const P = Tuning.split;
+  const n = splitGatesIn(Math.floor(d / Tuning.biomes.length), _g);
+  for (let i = 0; i < n; i++) if (d >= _g[i] - P.approach && d < _g[i] + P.vault + P.exit) return _g[i];
+  return -1;
+}
+
+/** Gate G if `d` is alongside its divider (G − 2 … G + vault), else −1. */
+export function vaultGateAt(d: number): number {
+  const g = splitGateAt(d);
+  return g >= 0 && d >= g - 2 && d <= g + Tuning.split.vault ? g : -1;
+}
+
+/** Would a lane change `from → to` at distance `d` cross a vault divider? */
+export function dividerBlocks(from: number, to: number, d: number): boolean {
+  const L = Tuning.split.lane;
+  return (from === L) !== (to === L) && vaultGateAt(d) >= 0;
+}
+
+/** The next gate that is not yet fully behind `d` (searches a few districts ahead), or −1. */
+export function upcomingSplitGate(d: number): number {
+  const P = Tuning.split;
+  const n0 = Math.max(0, Math.floor(d / Tuning.biomes.length));
+  for (let n = n0; n < n0 + 4; n++) {
+    const c = splitGatesIn(n, _g);
+    for (let i = 0; i < c; i++) if (_g[i] + P.vault + P.exit > d) return _g[i];
+  }
+  return -1;
+}
+
 /** Special zone containing `d`, or a 'normal' zone running up to the next special one. */
 export function zoneAt(d: number): Zone {
   const B = Tuning.biomes;
@@ -347,10 +456,19 @@ export function zoneAt(d: number): Zone {
     if (b % S.every === 0) {
       const e = encounterRange(b / S.every);
       if (d >= e.start && d < e.end) return { kind: 'encounter', start: e.start, end: e.end, k: b / S.every };
-      if (d >= e.end && d < e.end + S.recover) return { kind: 'recover', start: e.end, end: e.end + S.recover, k: b / S.every };
+      const rec = recoverLength(b / S.every);
+      if (d >= e.end && d < e.end + rec) return { kind: 'recover', start: e.end, end: e.end + rec, k: b / S.every };
     }
   }
-  // Normal: runs until the next warp begins.
-  const next = (Math.floor((d + B.warpBefore) / B.length) + 1) * B.length - B.warpBefore;
+  const P = Tuning.split;
+  const g = splitGateAt(d);
+  if (g >= 0) return { kind: 'split', start: g - P.approach, end: g + P.vault + P.exit, k: 0 };
+  // Normal: runs until the next warp (or split gate approach) begins.
+  let next = (Math.floor((d + B.warpBefore) / B.length) + 1) * B.length - B.warpBefore;
+  const n = splitGatesIn(Math.floor(d / B.length), _g);
+  for (let i = 0; i < n; i++) {
+    const zs = _g[i] - P.approach;
+    if (zs > d && zs < next) next = zs;
+  }
   return { kind: 'normal', start: d, end: next, k: 0 };
 }

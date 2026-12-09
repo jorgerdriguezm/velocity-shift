@@ -2,7 +2,9 @@ import type { BiomePalette } from '../config/Palettes';
 import type { LoadedAssets } from '../graphics/AssetManager';
 import type { TextureLibrary } from '../graphics/ProceduralTextures';
 import type { TrainFactory } from '../graphics/TrainFactory';
+import type { BatchRegistry } from '../render/InstanceBatch';
 import type { WorldMaterials } from '../render/Materials';
+import type { WorldAtlas } from '../render/WorldAtlas';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
 import type { CameraRig } from '../render/CameraRig';
@@ -82,6 +84,17 @@ export interface RunState {
   // --- Phase 5: meta
   /** Permanent mission score multiplier (×1..×30), multiplies every score gain. */
   rank: number;
+
+  // --- Post-playtest pass: Split Gates / score economy
+  /** Inside a Flux Vault right now. */
+  vault: boolean;
+  /** Vault Shards picked up this run (banked at the end; they buy colourways and trails). */
+  shards: number;
+  /** Parkour links in the current chain (wall-run ▸ grind ▸ roof), 0..3+. */
+  links: number;
+  /** Score that came from the Sentinel (evade bonus, cells, overload, dodges) and from Flux Vaults. */
+  scoreBoss: number;
+  scoreVault: number;
 }
 
 export type SentinelPhase = 'idle' | 'warn' | 'engaged' | 'down' | 'evaded';
@@ -99,8 +112,12 @@ export interface DebugFlags {
 
 export interface Graphics {
   textures: TextureLibrary;
+  /** Texture-array atlas behind the single world material. */
+  atlas: WorldAtlas;
   materials: WorldMaterials;
   trains: TrainFactory;
+  /** Immediate-mode instanced batches, refilled every frame (trains, obstacles…). */
+  batches: BatchRegistry;
   assets: LoadedAssets;
 }
 

@@ -33,6 +33,7 @@ export class BiomeDirector implements System {
   private shownDistrict = -1;
   private inTunnel = false;
   private flash = 0;
+  private waterV = 0;
   /** 0..1 how deep into the tunnel (bell-shaped, peaks at the boundary). */
   warpLevel = 0;
 
@@ -85,9 +86,8 @@ export class BiomeDirector implements System {
   frameUpdate(ctx: GameContext, t: FrameTime): void {
     this.apply(ctx, t.realDt);
     // Water flows; caustics drift.
-    const w = ctx.gfx.textures.water;
-    w.map.offset.y -= t.dt * 0.06;
-    if (w.bump) w.bump.offset.copy(w.map.offset);
+    this.waterV = (this.waterV - t.dt * 0.06) % 1;
+    ctx.gfx.atlas.setUvOffset('water', 0, this.waterV);
   }
 
   private apply(ctx: GameContext, realDt: number): void {
@@ -154,7 +154,8 @@ export class BiomeDirector implements System {
       ctx.bus.emit('district', { index: district, biome: district % B.count, name: def.name, tagline: def.tagline });
     }
     this.flash = Math.max(0, this.flash - realDt * 2.5);
-    ctx.rc.bloomBoost = bell * 0.2 + this.flash * 0.45;
+    // The tunnel is self-lit neon: a gentle swell, and a short flash on bursting out.
+    ctx.rc.bloomBoost = bell * 0.05 + this.flash * 0.22;
     ctx.rc.refreshBloom();
   }
 }

@@ -13,13 +13,32 @@ const SLAM_COOLDOWN = 1.1;
 /** Height above which a support counts as a roof. */
 const ROOF_Y = 3;
 
+/** The three high-line moves. Linking different ones back to back walks Flow ×2 → ×4 → ×8. */
+const LINK: Record<string, string> = { 'WALL RUN': 'wall', GRIND: 'rail', 'ROOF DROP': 'roof', 'ROOF SLAM': 'roof', 'ROOF HOP': 'roof' };
+const LINK_CALL = ['', '', 'LINKED', 'HIGH LINE'] as const;
+
+export interface AwardOpts {
+  /** Multiply by the live Flow multiplier (default false: a flat bonus). */
+  flow?: boolean;
+  /** Extend the chain like a stunt (default false). */
+  chain?: boolean;
+  flux?: number;
+  /** Book the points as Sentinel / Flux Vault income (score-economy breakdown). */
+  boss?: boolean;
+  vault?: boolean;
+}
+
 /**
  * Score, Flux and the Flow chain.
  *
  * - Every chainable stunt (close call, slam roll, grind, wall-run, roof hop/drop, mantle, smash)
  *   extends the chain for `chainWindow` seconds. Chain length → flow multiplier ×1/×2/×4/×8.
  *   Grinding and wall-running hold the chain open while they last.
+ * - HIGH LINE: wall-run ▸ rail grind ▸ roof drop. Each *different* high-line move linked into the
+ *   chain lifts Flow a whole step (×2, ×4, ×8) regardless of chain length, with a callout.
  * - Score = (metres + stunt points) × flow × rank (the permanent mission multiplier, ×1..×30).
+ *   Flat awards (`award` without `flow`) skip the flow multiplier — passive bonuses stay small, so
+ *   running, Flow, close calls and Flux Vaults remain the bulk of a great run.
  * - Flux fills from close calls (+15%), stunts, grinding and wall-running. Full flux → OVERDRIVE,
  *   which drains it over `overdrive.duration` and blocks gains until it ends.
  * - A stumble breaks the chain.
@@ -31,6 +50,7 @@ export class FluxSystem implements System {
   private support = 0;
   private lastSlamStunt = -Infinity;
   private odActive = false;
+  private lastLink = '';
 
   constructor(private readonly ctx: GameContext) {
     const bus = ctx.bus;
@@ -42,7 +62,7 @@ export class FluxSystem implements System {
     bus.on('smash', () => this.stunt('SMASH', Tuning.overdrive.smashPoints, 0));
     bus.on('land', () => this.onLand(false));
     bus.on('slam', () => this.onLand(true));
-    bus.on('coin', () => this.addFlux(0.0015));
+    bus.on('coin', ({ kind }) => this.addFlux(kind ? Tuning.split.coinFlux : ctx.run.magnet > 0 ? 0.003 : 0.0015));
     bus.on('stumble', () => this.breakChain());
     bus.on('death', () => {
       this.breakChain();
@@ -66,31 +86,83 @@ export class FluxSystem implements System {
     this.support = 0;
     this.lastSlamStunt = -Infinity;
     this.odActive = false;
+    this.lastLink = '';
+    r.links = 0;
+    r.scoreBoss = 0;
+    r.scoreVault = 0;
   }
 
   private onLand(slam: boolean): void {
     const p = this.ctx.player;
     const prev = this.support;
     this.support = p.y;
-    if (prev > ROOF_Y && p.y < 1) return this.stunt(slam ? 'ROOF SLAM' : 'ROOF DROP', slam ? 180 : 100, 0.04);
-    if (prev < ROOF_Y && p.y > ROOF_Y && !p.onRail) return this.stunt('ROOF HOP', 80, 0.03);
+    if (prev > ROOF_Y && p.y < 1) {
+      this.stunt(slam ? 'ROOF SLAM' : 'ROOF DROP', slam ? 180 : 100, 0.04);
+      return;
+    }
+    if (prev < ROOF_Y && p.y > ROOF_Y && !p.onRail) {
+      this.stunt('ROOF HOP', 80, 0.03);
+      return;
+    }
     if (slam && this.ctx.run.simTime - this.lastSlamStunt > SLAM_COOLDOWN) {
       this.lastSlamStunt = this.ctx.run.simTime;
       this.stunt('SLAM ROLL', 100, 0.03);
     }
   }
 
-  /** A chainable action landed. */
-  stunt(name: string, points: number, flux: number): void {
+  /** A chainable action landed. Returns the points paid. */
+  stunt(name: string, points: number, flux: number): number {
     const run = this.ctx.run;
-    if (run.phase !== 'running') return;
+    if (run.phase !== 'running') return 0;
     run.chain++;
     run.chainLeft = Tuning.flux.chainWindow;
+    // High-line link: a different parkour move than the last one lifts Flow a whole step.
+    const link = LINK[name];
+    let call = '';
+    if (link && link !== this.lastLink) {
+      this.lastLink = link;
+      run.links++;
+      const steps = Tuning.flux.flowSteps;
+      const need = steps[Math.min(run.links, steps.length) - 1];
+      if (run.chain < need) run.chain = need;
+      call = LINK_CALL[Math.min(run.links, LINK_CALL.length - 1)];
+    }
     this.setFlow(flowFor(run.chain));
-    const pts = Math.round(points * run.flow * run.rank);
+    const pts = Math.round((points + (call ? 150 * run.links : 0)) * run.flow * run.rank);
     run.score += pts;
-    this.addFlux(flux);
+    this.addFlux(flux + (call ? 0.03 : 0));
     this.ctx.bus.emit('stunt', { name, points: pts });
+    if (call) this.ctx.bus.emit('trick', { name: call, links: run.links, flow: run.flow });
+    return pts;
+  }
+
+  /** A bonus outside the stunt rules (flat unless `flow`). Returns the points paid. */
+  award(name: string, points: number, o: AwardOpts = {}): number {
+    const run = this.ctx.run;
+    if (run.phase !== 'running') return 0;
+    if (o.chain) {
+      run.chain++;
+      run.chainLeft = Tuning.flux.chainWindow;
+      this.setFlow(flowFor(run.chain));
+    }
+    const pts = Math.round(points * (o.flow ? run.flow : 1) * run.rank);
+    run.score += pts;
+    if (o.boss) run.scoreBoss += pts;
+    if (o.vault) run.scoreVault += pts;
+    if (o.flux) this.addFlux(o.flux);
+    this.ctx.bus.emit('stunt', { name, points: pts });
+    return pts;
+  }
+
+  /** Fire Overdrive right now (EMP Overload), or top it back up if it is already running. */
+  forceOverdrive(): void {
+    const run = this.ctx.run;
+    if (run.phase !== 'running') return;
+    if (run.overdrive > 0) {
+      run.overdrive = Tuning.overdrive.duration;
+      return;
+    }
+    this.startOverdrive();
   }
 
   private setFlow(f: number): void {
@@ -106,6 +178,8 @@ export class FluxSystem implements System {
     if (run.chain === 0) return;
     run.chain = 0;
     run.chainLeft = 0;
+    run.links = 0;
+    this.lastLink = '';
     this.setFlow(1);
   }
 

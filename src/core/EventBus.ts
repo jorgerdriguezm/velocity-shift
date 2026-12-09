@@ -23,7 +23,7 @@ export interface GameEvents {
   grindEnd: void;
   stumble: { kind: 'graze' | 'clip'; second: boolean };
   death: { cause: 'crash' | 'caught' };
-  coin: { total: number; x: number; y: number };
+  coin: { total: number; x: number; y: number; /** 1 = Flux Vault coin. */ kind: number };
   gameOver: {
     distance: number;
     coins: number;
@@ -73,6 +73,16 @@ export interface GameEvents {
   mission: { slot: number; text: string; daily: boolean };
   /** All three missions done → permanent score multiplier went up. */
   rankUp: { rank: number };
+  // --- Post-playtest pass
+  /** Passed a Split Gate: which line the runner took. */
+  splitGate: { route: 'express' | 'vault'; d: number };
+  /** Left a Flux Vault. `cleared` = ran its whole length. */
+  vaultEnd: { cleared: boolean; shards: number; coins: number };
+  shard: { total: number; x: number; y: number };
+  /** Parkour chain callout: `links` distinct high-line moves in a row pushed Flow to `flow`. */
+  trick: { name: string; links: number; flow: number };
+  /** Cosmetic changed on the loadout screen. */
+  cosmetic: void;
 }
 
 type Handler<T> = (payload: T) => void;

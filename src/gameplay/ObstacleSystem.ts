@@ -142,7 +142,7 @@ export class ObstacleSystem implements System {
       // OVERDRIVE: barriers and low hazards just get smashed out of the way.
       this.knock(o);
       ctx.cameraRig.addTrauma(0.25);
-      ctx.hitstop(0.03, 0.2);
+      ctx.hitstop(0.025, 0.1);
       ctx.bus.emit('smash', { obstacle: o.kind, x: o.x, y: o.kind === 'overhead' ? o.bottom + 0.3 : o.top * 0.6, d: o.d });
       return;
     }

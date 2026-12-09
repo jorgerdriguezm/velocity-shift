@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { GameContext } from '../core/GameContext';
 import type { FrameTime, System } from '../core/System';
+import { trailOf } from '../meta/Cosmetics';
 import { Particles } from './Particles';
 
 /** Per-district footfall: soft dust / spray, or (Maglev beams) additive glow motes. */
@@ -31,11 +32,22 @@ export class Effects implements System {
   readonly soft: Particles;
   private footAcc = 0;
   private emberAcc = 0;
+  private trailAcc = 0;
+  /** Equipped trail colours (HDR), refreshed when the loadout changes. */
+  private readonly trailA = new Color();
+  private readonly trailB = new Color();
 
   constructor(private readonly ctx: GameContext) {
     const map = ctx.gfx.textures.dust;
     this.soft = new Particles(ctx, 1536, false, map);
     this.glow = new Particles(ctx, 2048, true, map);
+    const restyle = (): void => {
+      const t = trailOf(ctx.save);
+      this.trailA.set(t.a).multiplyScalar(1.7);
+      this.trailB.set(t.b).multiplyScalar(1.7);
+    };
+    restyle();
+    ctx.bus.on('cosmetic', restyle);
     this.wire();
   }
 
@@ -74,7 +86,15 @@ export class Effects implements System {
       }
     });
     bus.on('laneChange', ({ from, to }) => this.puff(5, (from - to) * 2.5, 0.4, 0.8, 0.5, 0.35));
-    bus.on('coin', ({ x, y }) => this.glow.emit(6, { x, y, d: D() + 0.3, vy: 2.2, vz: 0.5, spread: 1.6, color: GOLD, life: 0.4, size0: 0.32, size1: 0.02, drag: 3 }));
+    bus.on('coin', ({ x, y, kind }) => this.glow.emit(kind ? 9 : 6, { x, y, d: D() + 0.3, vy: 2.2, vz: 0.5, spread: kind ? 2.2 : 1.6, color: kind ? PINK : GOLD, life: 0.4, size0: 0.32, size1: 0.02, drag: 3 }));
+    bus.on('shard', ({ x, y }) => {
+      this.glow.emit(22, { x, y, d: D() + 0.3, vy: 2.6, vz: 0.5, spread: 3.4, color: GOLD, life: 0.55, size0: 0.4, size1: 0.02, drag: 2.5 });
+      this.glow.emit(12, { x, y, d: D() + 0.3, vy: 1.6, spread: 2.2, color: PINK, life: 0.45, size0: 0.3, size1: 0.02, drag: 2 });
+    });
+    bus.on('splitGate', ({ route }) => {
+      const p = this.ctx.player;
+      this.glow.emit(26, { x: p.x, y: p.y + 1.2, d: D(), vy: 1.5, vz: 4, spread: 3, jitter: 0.6, color: route === 'vault' ? PINK : CYAN, life: 0.5, size0: 0.3, size1: 0.03, drag: 2 });
+    });
     bus.on('shockDrop', ({ x, d, y }) => {
       this.soft.emit(14, { x, y: y + 0.1, d, vy: 1.2, spread: 2.2, jitter: 0.6, color: SMOKE_L, life: 0.7, size0: 0.5, size1: 1.6, drag: 3, gravity: 0.6 });
       this.glow.emit(12, { x, y: y + 0.3, d, vy: 2, spread: 3, jitter: 0.8, color: CYAN, life: 0.3, size0: 0.25, size1: 0.02, drag: 2, gravity: 6 });
@@ -119,7 +139,7 @@ export class Effects implements System {
   reset(): void {
     this.soft.clear();
     this.glow.clear();
-    this.footAcc = this.emberAcc = 0;
+    this.footAcc = this.emberAcc = this.trailAcc = 0;
   }
 
   frameUpdate(ctx: GameContext, t: FrameTime): void {
@@ -135,6 +155,13 @@ export class Effects implements System {
           this.footAcc -= n;
           this.puff(n, 0, p.rolling ? 0.5 : 0.9, 0.7, p.rolling ? 0.6 : 0.42, 0.45);
         }
+      }
+      // Equipped trail: a thin stream of sparkles in the scarf's colours (denser with speed).
+      this.trailAcc += t.dt * (6 + run.speed * 0.55);
+      const tn = Math.floor(this.trailAcc);
+      if (tn > 0) {
+        this.trailAcc -= tn;
+        this.glow.emit(tn, { x: p.x, y: p.y + 1.25, d: run.distance - 0.5, vy: 0.3, vz: 2.2, spread: 0.5, jitter: 0.18, color: ctx.rng.chance(0.5) ? this.trailA : this.trailB, life: 0.42, size0: 0.13, size1: 0.01, drag: 1.2, gravity: -0.3 });
       }
       // Overdrive embers stream off the runner; Pulse Magnet shows a halo of motes.
       const od = run.overdrive > 0;

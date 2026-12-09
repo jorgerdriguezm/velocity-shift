@@ -25,7 +25,7 @@ function deck(k: Kit): void {
     near.box('paint', 0.9, 0.25, L, sx * 6.05, -0.95, -L / 2, { tint: p.c.post, ao: 0 });
     // Curb + glass parapet on posts.
     near.box('concrete', 0.5, 0.75, L, sx * 6.0, 0.17, -L / 2, { tint: p.c.wall, ao: 0.25 });
-    near.box('glass', 0.06, 1.45, L, sx * 6.05, 1.27, -L / 2, { tint: p.c.glass });
+    near.box('gloss', 0.06, 1.45, L, sx * 6.05, 1.27, -L / 2, { tint: tint(p.c.glass, 0.55), ao: 0 });
     near.box('steel', 0.1, 0.1, L, sx * 6.05, 2.02, -L / 2, { ao: 0 });
     for (let z = 2; z < L; z += 4) near.box('steel', 0.1, 1.55, 0.1, sx * 6.05, 1.27, -z, { ao: 0 });
     fx.glowBox(0.06, 0.06, L, sx * 5.72, 0.56, -L / 2, CYAN, 2.6);
@@ -192,7 +192,7 @@ function canyon(k: Kit): void {
   // Towers crowd the viaduct; a glass sky-bridge links them over the line.
   const bz = rng.range(12, 28);
   const by = rng.range(13.5, 16);
-  near.box('glass', 17, 2.6, 3.2, 0, by, -bz, { tint: p.c.glass });
+  near.box('gloss', 17, 2.6, 3.2, 0, by, -bz, { tint: tint(p.c.glass, 0.55), ao: 0 });
   near.box('paint', 17.4, 0.3, 3.4, 0, by - 1.4, -bz, { tint: p.c.post, ao: 0 });
   near.box('paint', 17.4, 0.25, 3.4, 0, by + 1.4, -bz, { tint: p.c.post, ao: 0 });
   for (let x = -8; x <= 8; x += 2) near.box('steel', 0.1, 2.6, 0.1, x, by, -bz + 1.6, { ao: 0 });

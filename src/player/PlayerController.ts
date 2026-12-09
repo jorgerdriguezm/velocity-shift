@@ -1,4 +1,4 @@
-import { Tuning, laneX, type TuningT } from '../config/Tuning';
+import { Tuning, dividerBlocks, laneX, type TuningT } from '../config/Tuning';
 import type { EventBus, Lane } from '../core/EventBus';
 import { clamp, damp } from '../core/MathUtil';
 import { CriticalSpring } from '../core/Spring';
@@ -288,6 +288,9 @@ export class PlayerController {
         } else if (to < 0 || to > 2) {
           if (this.air !== 'slam' && this.surfaces.wallAt(dir, this.distance)) this.latchWall(dir);
           else this.bus.emit('laneBlocked', { dir });
+        } else if (dividerBlocks(this.lane, to, this.distance)) {
+          // Flux Vault divider: the right lane is sealed off from the Express lanes.
+          this.bus.emit('laneBlocked', { dir });
         } else {
           const from = (this.lane - 1) as Lane;
           this.prevLane = this.lane;

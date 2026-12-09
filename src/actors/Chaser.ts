@@ -7,6 +7,7 @@ import type { FrameTime, System } from '../core/System';
 import { RunRules } from '../gameplay/RunRules';
 import { applyCurvedWorld } from '../render/CurvedWorld';
 import { characterMaterial, glowMaterial } from '../render/Materials';
+import { bakeSkinned } from '../render/SkinBake';
 
 type ChaserState = 'intro' | 'away' | 'chase' | 'catch';
 
@@ -78,7 +79,7 @@ export class Chaser implements System {
     b.add(mesh(new CylinderGeometry(0.16, 0.2, 0.28, 14).rotateX(Math.PI / 2), joint, -0.5, 0.82, -0.2));
     b.add(mesh(new SphereGeometry(0.13, 12, 8), glowMaterial(0xfff1d6, 3.5), -0.5, 0.82, -0.34, false));
     this.beamMat = applyCurvedWorld(
-      new MeshBasicMaterial({ color: new Color(1.0, 0.25, 0.15), transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
+      new MeshBasicMaterial({ color: new Color(1.0, 0.25, 0.15), transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true }),
     );
     const cone = new ConeGeometry(0.75, 3.2, 20, 1, true);
     cone.translate(0, -1.6, 0);
@@ -112,9 +113,12 @@ export class Chaser implements System {
       this.root.add(leg);
     }
     this.root.add(this.body);
+    // Parts that blink / swap stay separate; everything else becomes one skinned mesh.
+    for (const m of [this.eyeCalm, this.eyeAlert, this.tip, this.beam]) m.userData.noBake = true;
+    ctx.rc.scene.add(this.root);
+    bakeSkinned(this.root, this.root, { roughness: 0.48, metalness: 0.3 });
     this.root.scale.setScalar(0.92);
     this.root.traverse((o: Object3D) => (o.frustumCulled = false));
-    ctx.rc.scene.add(this.root);
   }
 
   reset(ctx: GameContext): void {

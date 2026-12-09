@@ -40,9 +40,10 @@ export interface NoiseSpec {
  * Web Audio core. Created lazily on the first user gesture (autoplay policy); until then every
  * call is a no-op so gameplay code never has to care.
  *
- * Graph:  music layers → musicIn → musicFilter (LP: pause / warp / death sweeps) → duck → musicVol ┐
- *         sfx voices   → sfxIn ───────────────────────────────────────────────────────→ sfxVol   ├→ master → comp → out
- *         sends        → reverb (procedural IR)  /  tempo delay ────────────────────────────────┘
+ * Graph:  music stems → musicIn → musicFilter (LP: warp / stumble / death sweeps) → duck → drop → musicVol ┐
+ *         music sends → music reverb / tempo delay → musicFilter (so sweeps and beat-drops catch the tails) │
+ *         sfx voices  → sfxIn ─────────────────────────────────────────────────────────────────→ sfxVol   ├→ master → comp → out
+ *         sfx sends   → sfx reverb ────────────────────────────────────────────────────────────────────────┘
  */
 export class AudioEngine {
   ac: AudioContext | null = null;
@@ -50,7 +51,11 @@ export class AudioEngine {
   musicFilter!: BiquadFilterNode;
   sfxIn!: GainNode;
   reverbIn!: GainNode;
+  /** Reverb send for music stems (its return runs through the music filter and the beat-drop gate). */
+  musicVerbIn!: GainNode;
   delayIn!: GainNode;
+  private dropGain!: GainNode;
+  private delayOut!: GainNode;
   delay!: DelayNode;
   private duckGain!: GainNode;
   private musicVol!: GainNode;
@@ -117,8 +122,10 @@ export class AudioEngine {
 
     this.musicVol = ac.createGain();
     this.musicVol.connect(this.master);
+    this.dropGain = ac.createGain();
+    this.dropGain.connect(this.musicVol);
     this.duckGain = ac.createGain();
-    this.duckGain.connect(this.musicVol);
+    this.duckGain.connect(this.dropGain);
     this.musicFilter = ac.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
     this.musicFilter.frequency.value = 18000;
@@ -140,7 +147,8 @@ export class AudioEngine {
     const nd = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
 
-    // Procedural reverb: decaying stereo noise impulse.
+    // Procedural reverb: decaying stereo noise impulse. One instance for SFX (straight to the
+    // master) and one for music, whose return goes back through the music filter / drop gate.
     const rl = Math.floor(ac.sampleRate * 1.8);
     const ir = ac.createBuffer(2, rl, ac.sampleRate);
     for (let c = 0; c < 2; c++) {
@@ -154,6 +162,13 @@ export class AudioEngine {
     verb.connect(verbOut).connect(this.master);
     this.reverbIn = ac.createGain();
     this.reverbIn.connect(verb);
+    const mVerb = ac.createConvolver();
+    mVerb.buffer = ir;
+    const mVerbOut = ac.createGain();
+    mVerbOut.gain.value = 0.6;
+    mVerb.connect(mVerbOut).connect(this.musicFilter);
+    this.musicVerbIn = ac.createGain();
+    this.musicVerbIn.connect(mVerb);
 
     // Tempo delay (dotted eighth-ish) for the lead.
     this.delay = ac.createDelay(1.5);
@@ -167,6 +182,7 @@ export class AudioEngine {
     const dOut = ac.createGain();
     dOut.gain.value = 0.42;
     dl.connect(dOut).connect(this.musicFilter);
+    this.delayOut = dOut;
     this.delayIn = ac.createGain();
     this.delayIn.connect(this.delay);
 
@@ -192,6 +208,30 @@ export class AudioEngine {
     g.setTargetAtTime(1, t + 0.05, release / 3);
   }
 
+  /**
+   * Beat-drop: the whole music bus (and its echo tail) goes silent from `t0` for `dur` seconds,
+   * then snaps back. SFX keep playing, so a riser / whoosh is all that's left in the gap.
+   */
+  dropout(t0: number, dur: number): void {
+    if (!this.ac) return;
+    const g = this.dropGain.gain;
+    g.cancelScheduledValues(t0);
+    g.setValueAtTime(g.value, t0);
+    g.linearRampToValueAtTime(0, t0 + 0.012);
+    g.setValueAtTime(0, t0 + dur - 0.004);
+    g.linearRampToValueAtTime(1, t0 + dur);
+    const d = this.delayOut.gain;
+    d.cancelScheduledValues(t0);
+    d.setValueAtTime(0, t0);
+    d.setValueAtTime(0, t0 + dur + 0.45);
+    d.linearRampToValueAtTime(0.42, t0 + dur + 0.6);
+  }
+
+  /** Tempo-sync the echo (dotted eighth). */
+  setDelayTime(sec: number, at: number): void {
+    if (this.ac) this.delay.delayTime.setTargetAtTime(Math.min(1.4, sec), at, 0.05);
+  }
+
   /** Sweep the music low-pass to `hz` (time constant `tau`). */
   filterTo(hz: number, tau = 0.2, at?: number): void {
     if (!this.ac) return;
@@ -211,7 +251,8 @@ export class AudioEngine {
       n = p;
     }
     n.connect(dest);
-    if (wet > 0) {
+    // Per-voice reverb is for SFX; music stems carry their own send (see MusicEngine).
+    if (wet > 0 && dest === this.sfxIn) {
       const w = ac.createGain();
       w.gain.value = wet;
       n.connect(w).connect(this.reverbIn);
@@ -286,70 +327,173 @@ export class AudioEngine {
     return { gain: g, filter: f };
   }
 
+  /** Two-operator FM voice: sine carrier, sine modulator at `ratio`, index decaying `index → index1`. */
+  fm(t: number, s: { f0: number; ratio: number; index: number; index1?: number; dur: number; gain: number; attack?: number; pan?: number; dest?: AudioNode; wet?: number }): void {
+    const ac = this.ac;
+    if (!ac) return;
+    const car = ac.createOscillator();
+    car.frequency.setValueAtTime(s.f0, t);
+    const mod = ac.createOscillator();
+    mod.frequency.setValueAtTime(s.f0 * s.ratio, t);
+    const mg = ac.createGain();
+    mg.gain.setValueAtTime(s.index * s.f0, t);
+    mg.gain.exponentialRampToValueAtTime(Math.max(0.01, (s.index1 ?? 0.05) * s.f0), t + s.dur);
+    mod.connect(mg).connect(car.frequency);
+    const g = ac.createGain();
+    const a = s.attack ?? 0.003;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(s.gain, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a + 0.01, s.dur));
+    car.connect(g);
+    this.out(g, s.dest ?? this.sfxIn, s.pan, s.wet);
+    car.start(t);
+    mod.start(t);
+    car.stop(t + s.dur + 0.05);
+    mod.stop(t + s.dur + 0.05);
+  }
+
   // ------------------------------------------------------------------ music instruments
 
   kick(t: number, dest: AudioNode, v = 1): void {
-    this.tone(t, { f0: 160, f1: 42, dur: 0.32, gain: 0.95 * v, dest });
+    this.tone(t, { f0: 160, f1: 42, dur: 0.3, gain: 0.95 * v, dest });
     this.tone(t, { type: 'triangle', f0: 900, f1: 120, dur: 0.025, gain: 0.25 * v, dest });
   }
 
-  clap(t: number, dest: AudioNode, v = 1): void {
-    for (let i = 0; i < 3; i++) this.noiseHit(t + i * 0.011, { dur: 0.05, gain: 0.22 * v, filter: { type: 'bandpass', f0: 1500, q: 1.4 }, dest });
-    this.noiseHit(t + 0.03, { dur: 0.2, gain: 0.25 * v, filter: { type: 'bandpass', f0: 1300, q: 1.1 }, dest, wet: 0.35 });
+  snare(t: number, dest: AudioNode, v = 1): void {
+    this.noiseHit(t, { dur: 0.15, gain: 0.34 * v, filter: { type: 'bandpass', f0: 1900, q: 0.8 }, dest });
+    this.noiseHit(t, { dur: 0.07, gain: 0.12 * v, filter: { type: 'highpass', f0: 5200 }, dest });
+    this.tone(t, { type: 'triangle', f0: 215, f1: 140, dur: 0.09, gain: 0.26 * v, dest });
   }
 
   hat(t: number, dest: AudioNode, open: boolean, v = 1): void {
-    this.noiseHit(t, { dur: open ? 0.16 : 0.035, gain: (open ? 0.16 : 0.13) * v, filter: { type: 'highpass', f0: open ? 6800 : 8200, q: 0.7 }, dest });
+    this.noiseHit(t, { dur: open ? 0.14 : 0.03, gain: (open ? 0.15 : 0.12) * v, filter: { type: 'highpass', f0: open ? 7000 : 8600, q: 0.7 }, dest });
   }
 
-  bass(t: number, dest: AudioNode, midi: number, dur: number, v = 1): void {
-    const f = mtof(midi);
-    this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.32 * v, attack: 0.005, filter: { type: 'lowpass', f0: 1400, f1: 180, q: 5 }, dest });
-    this.tone(t, { type: 'sine', f0: f / 2, dur, gain: 0.45 * v, attack: 0.005, dest });
+  crash(t: number, dest: AudioNode, v = 1): void {
+    this.noiseHit(t, { dur: 1.5, gain: 0.2 * v, filter: { type: 'highpass', f0: 4200, f1: 7500 }, dest });
+    this.noiseHit(t, { dur: 0.25, gain: 0.2 * v, filter: { type: 'bandpass', f0: 3000, q: 0.6 }, dest });
   }
 
-  pad(t: number, dest: AudioNode, midis: number[], dur: number, v = 1): void {
+  /**
+   * Bass voices. funk = FM growl with a short filtered-saw bite; synth = detuned saws (synthwave);
+   * warm = soft FM; acid = resonant saw with an accent envelope and a slide from the previous note.
+   */
+  bass(t: number, dest: AudioNode, midi: number, dur: number, voice: 'funk' | 'synth' | 'warm' | 'acid', v = 1, accent = false, slideFrom = 0): void {
     const ac = this.ac;
     if (!ac) return;
-    for (const m of midis) {
-      for (const det of [-9, 9]) {
+    const f = mtof(midi);
+    if (voice === 'funk') {
+      this.fm(t, { f0: f, ratio: 1, index: accent ? 3.2 : 2.2, index1: 0.25, dur, gain: 0.5 * v, dest });
+      this.tone(t, { type: 'sawtooth', f0: f, dur: dur * 0.8, gain: 0.14 * v, filter: { type: 'lowpass', f0: 1100, f1: 220, q: 3 }, dest });
+    } else if (voice === 'synth') {
+      const filter: FilterSpec = { type: 'lowpass', f0: accent ? 1700 : 1150, f1: 260, q: 4 };
+      this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.2 * v, attack: 0.005, detune: -7, filter, dest });
+      this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.2 * v, attack: 0.005, detune: 7, filter, dest });
+      this.tone(t, { f0: f, dur, gain: 0.34 * v, attack: 0.005, dest });
+    } else if (voice === 'warm') {
+      this.fm(t, { f0: f, ratio: 2, index: 1.1, index1: 0.08, dur, gain: 0.46 * v, attack: 0.008, dest });
+      this.tone(t, { type: 'triangle', f0: f, dur, gain: 0.16 * v, attack: 0.008, filter: { type: 'lowpass', f0: 700 }, dest });
+    } else {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      if (slideFrom) {
+        o.frequency.setValueAtTime(mtof(slideFrom), t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.045);
+      } else o.frequency.setValueAtTime(f, t);
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = accent ? 15 : 11;
+      lp.frequency.setValueAtTime(accent ? 3000 : 1300, t);
+      lp.frequency.exponentialRampToValueAtTime(190, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime((accent ? 0.3 : 0.22) * v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(lp).connect(g).connect(dest);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+      this.tone(t, { f0: f, dur, gain: 0.3 * v, attack: 0.004, dest });
+    }
+  }
+
+  /** Sustained chord bed: two detuned oscillators per note through a slow-opening low-pass. */
+  pad(t: number, dest: AudioNode, midis: readonly number[], dur: number, v = 1, type: OscillatorType = 'sawtooth', lo = 500, hi = 1500, det = 9): void {
+    const ac = this.ac;
+    if (!ac) return;
+    for (let i = 0; i < midis.length; i++) {
+      for (let k = -1; k <= 1; k += 2) {
         const o = ac.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = mtof(m);
-        o.detune.value = det;
+        o.type = type;
+        o.frequency.value = mtof(midis[i]);
+        o.detune.value = k * det;
         const f = ac.createBiquadFilter();
         f.type = 'lowpass';
-        f.frequency.setValueAtTime(500, t);
-        f.frequency.linearRampToValueAtTime(1500, t + dur * 0.5);
-        f.frequency.linearRampToValueAtTime(700, t + dur);
+        f.frequency.setValueAtTime(lo, t);
+        f.frequency.linearRampToValueAtTime(hi, t + dur * 0.5);
+        f.frequency.linearRampToValueAtTime(lo * 1.3, t + dur);
         const g = ac.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.045 * v, t + dur * 0.3);
-        g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.05);
+        g.gain.linearRampToValueAtTime(0.045 * v, t + dur * 0.25);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.04);
         o.connect(f).connect(g);
-        this.out(g, dest, det > 0 ? 0.35 : -0.35, 0.5);
+        this.out(g, dest, k * 0.35);
         o.start(t);
         o.stop(t + dur * 1.1);
       }
     }
   }
 
-  lead(t: number, dest: AudioNode, midi: number, dur: number, v = 1): void {
-    const f = mtof(midi);
-    const filter: FilterSpec = { type: 'lowpass', f0: 4200, f1: 900, q: 6 };
-    this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.13 * v, filter, dest });
-    this.tone(t, { type: 'square', f0: f, detune: 12, dur, gain: 0.07 * v, filter, dest });
-    // Echo send.
-    this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.07 * v, filter, dest: this.delayIn });
+  /** Short chord hit: clav (funk comping) or gated pulse (cyber). */
+  stab(t: number, dest: AudioNode, midis: readonly number[], v: number, pulse: boolean, dur = 0.11): void {
+    for (let i = 0; i < midis.length; i++) {
+      const f = mtof(midis[i]);
+      if (pulse) this.tone(t, { type: 'square', f0: f, dur, gain: 0.05 * v, filter: { type: 'lowpass', f0: 2200, f1: 700, q: 2 }, dest, pan: i % 2 ? 0.3 : -0.3 });
+      else this.tone(t, { type: 'square', f0: f, dur, gain: 0.06 * v, filter: { type: 'bandpass', f0: 2100, f1: 700, q: 2.6 }, dest, pan: i % 2 ? 0.25 : -0.25 });
+    }
   }
 
-  pluck(t: number, dest: AudioNode, midi: number, v = 1): void {
-    this.tone(t, { type: 'triangle', f0: mtof(midi), dur: 0.5, gain: 0.14 * v, filter: { type: 'lowpass', f0: 3000, f1: 400, q: 2 }, dest, wet: 0.6 });
+  /** FM bell / crystal (Lydian arps, pickups). */
+  bell(t: number, dest: AudioNode, midi: number, v = 1, dur = 0.9, pan = 0): void {
+    const f = mtof(midi);
+    this.fm(t, { f0: f, ratio: 3.5, index: 2.4, index1: 0.05, dur, gain: 0.1 * v, dest, pan });
+    this.tone(t, { f0: f * 2, dur: dur * 0.5, gain: 0.03 * v, dest, pan });
   }
 
-  stab(t: number, dest: AudioNode, midi: number, v = 1): void {
+  /** Arpeggio note in the district's voice. */
+  arp(t: number, dest: AudioNode, midi: number, dur: number, voice: 'mute' | 'saw' | 'bell' | 'blip', v = 1): void {
     const f = mtof(midi);
-    this.tone(t, { type: 'square', f0: f, dur: 0.12, gain: 0.1 * v, filter: { type: 'bandpass', f0: 1800, f1: 600, q: 3 }, dest });
-    this.tone(t, { type: 'sawtooth', f0: f * 1.006, dur: 0.12, gain: 0.07 * v, filter: { type: 'bandpass', f0: 1800, f1: 600, q: 3 }, dest });
+    if (voice === 'bell') this.bell(t, dest, midi, 0.8 * v, 0.7);
+    else if (voice === 'saw') this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.1 * v, filter: { type: 'lowpass', f0: 3400, f1: 500, q: 3 }, dest });
+    else if (voice === 'blip') this.tone(t, { type: 'square', f0: f, dur: dur * 0.7, gain: 0.07 * v, filter: { type: 'lowpass', f0: 2600, f1: 400, q: 5 }, dest });
+    else this.tone(t, { type: 'triangle', f0: f, dur: dur * 0.8, gain: 0.13 * v, filter: { type: 'lowpass', f0: 1800, f1: 500, q: 2 }, dest });
+  }
+
+  /** Lead hook note in the district's voice. */
+  lead(t: number, dest: AudioNode, midi: number, dur: number, voice: 'funk' | 'wave' | 'bell' | 'cyber', v = 1): void {
+    const f = mtof(midi);
+    if (voice === 'bell') {
+      this.bell(t, dest, midi, 1.5 * v, Math.max(0.6, dur * 1.6));
+      this.tone(t, { type: 'triangle', f0: f, dur, gain: 0.07 * v, attack: 0.01, dest });
+    } else if (voice === 'funk') {
+      const filter: FilterSpec = { type: 'bandpass', f0: 2800, f1: 900, q: 2.2 };
+      this.tone(t, { type: 'square', f0: f, dur, gain: 0.13 * v, filter, dest });
+      this.tone(t, { type: 'sawtooth', f0: f, detune: 8, dur, gain: 0.06 * v, filter, dest });
+    } else if (voice === 'cyber') {
+      const filter: FilterSpec = { type: 'lowpass', f0: 5200, f1: 700, q: 8 };
+      this.tone(t, { type: 'square', f0: f, dur, gain: 0.09 * v, filter, dest });
+      this.tone(t, { type: 'sawtooth', f0: f * 2, detune: -6, dur: dur * 0.6, gain: 0.04 * v, filter, dest });
+    } else {
+      const filter: FilterSpec = { type: 'lowpass', f0: 4200, f1: 900, q: 6 };
+      this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.12 * v, attack: 0.008, detune: -8, filter, dest });
+      this.tone(t, { type: 'sawtooth', f0: f, dur, gain: 0.12 * v, attack: 0.008, detune: 8, filter, dest });
+    }
+  }
+
+  /** Soft marimba / crystal pluck (coin pickups). */
+  marimba(t: number, midi: number, gain: number, pan: number, crystal: boolean): void {
+    const f = mtof(midi);
+    this.tone(t, { f0: f, dur: 0.2, gain, attack: 0.004, pan });
+    this.tone(t, { f0: f * 4, dur: 0.05, gain: gain * 0.3, attack: 0.002, pan });
+    if (crystal) this.fm(t, { f0: f * 2, ratio: 3.5, index: 1.6, index1: 0.05, dur: 0.32, gain: gain * 0.45, pan, wet: 0.5 });
   }
 }

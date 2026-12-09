@@ -2,12 +2,12 @@ import { CatmullRomCurve3, Color, Shape, Vector3, type BufferGeometry } from 'th
 import { Glow, type BiomePalette } from '../config/Palettes';
 import { Tuning } from '../config/Tuning';
 import { Rng } from '../core/MathUtil';
-import { MultiBuilder, mix, tint, type MatKey, type UVMode } from './GeometryKit';
+import { MultiBuilder, mix, tint, type DrawKey, type MatKey, type UVMode } from './GeometryKit';
 
-/** A built mesh: merged geometry + the material key of each group. */
+/** A built mesh: merged geometry + the draw key of each group. */
 export interface BuiltMesh {
   geometry: BufferGeometry;
-  keys: MatKey[];
+  keys: DrawKey[];
 }
 
 /** A parked train placed on a siding (rendered with TrainFactory instances, GLB-swappable). */
@@ -21,15 +21,14 @@ export interface TrainSlot {
 /**
  * One reusable segment look, built once at load and referenced by pooled segments.
  * Local space: starts at z = 0 and extends to z = −length.
- * - `near`: track + close props — casts & receives shadows.
- * - `far`: city & skyline — receives only (outside the shadow frustum anyway).
- * - `fx`: unlit glow, neon signs, additive light pools — no shadows.
+ * - `main`: every opaque surface (track, props, city, neon) on the atlas material → ONE draw call.
+ * - `fx`: see-through glass and additive light pools → at most two more, and only up close.
+ * Builders still sort parts into near / far / fx kits for readability; they are merged at the end.
  */
 export interface SegmentTemplate {
   id: string;
   variant: SegmentVariant;
-  near: BuiltMesh;
-  far: BuiltMesh;
+  main: BuiltMesh;
   fx: BuiltMesh;
   trains: TrainSlot[];
 }
@@ -196,7 +195,7 @@ export function sign(k: Kit, x: number, y: number, z: number, w: number, faceX: 
 export function tree(k: Kit, x: number, z: number, scale = 1, y = 0): void {
   const { near, rng, p } = k;
   const h = rng.range(2.2, 3.4) * scale;
-  near.cyl('bark', 0.12 * scale, 0.2 * scale, h, x, y + h / 2, -z, 7, { tint: p.c.bark, ao: 0.4 });
+  near.cyl('bark', 0.12 * scale, 0.2 * scale, h + 0.3, x, y + h / 2 - 0.15, -z, 7, { tint: p.c.bark, ao: 0.4 });
   const leaf = rng.pick([p.c.leafA, p.c.leafB, p.c.leafC]);
   const n = rng.int(3, 5);
   for (let i = 0; i < n; i++) {
@@ -213,13 +212,20 @@ export function bush(k: Kit, x: number, z: number, y = 0): void {
   const { near, rng, p } = k;
   const leaf = rng.pick([p.c.leafA, p.c.leafB]);
   for (let i = 0; i < 3; i++) {
-    near.ico('foliage', rng.range(0.45, 0.8), x + rng.range(-0.7, 0.7), y + 0.3, -z + rng.range(-0.7, 0.7), { tint: leaf, ao: 0.5, sy: 0.7 });
+    near.ico('foliage', rng.range(0.45, 0.8), x + rng.range(-0.7, 0.7), y + 0.22, -z + rng.range(-0.7, 0.7), { tint: leaf, ao: 0.5, sy: 0.7 });
   }
 }
 
 // ---------------------------------------------------------------- city
 
-export function building(k: Kit, side: number, xInner: number, zc: number, w: number, d: number, h: number, tone: Color, style: 'facadeA' | 'facadeB'): void {
+/** Roof anchor of a placed building (for stringing wires between rooftops). */
+export interface Roof {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export function building(k: Kit, side: number, xInner: number, zc: number, w: number, d: number, h: number, tone: Color, style: 'facadeA' | 'facadeB'): Roof {
   const { far, fx, rng, p } = k;
   const cx = side * (xInner + w / 2);
   far.box(style, w, h, d, cx, h / 2 - 0.6, -zc, {
@@ -272,6 +278,24 @@ export function building(k: Kit, side: number, xInner: number, zc: number, w: nu
   for (let i = rng.int(0, 2); i > 0; i--) {
     far.rbox('metal', rng.range(1, 1.6), 0.8, rng.range(1, 1.4), 0.1, cx + rng.range(-w / 3, w / 3), top + 0.4, -zc + rng.range(-d / 3, d / 3), { ao: 0.3 });
   }
+  // Rooftop clutter for a varied skyline: turbine vents, a stair bulkhead, a chimney stack.
+  for (let i = rng.int(0, 3); i > 0; i--) {
+    const vx = cx + rng.range(-w / 3, w / 3);
+    const vz = -zc + rng.range(-d / 3, d / 3);
+    const vh = rng.range(0.6, 1.3);
+    far.cyl('metal', 0.2, 0.26, vh, vx, top + vh / 2, vz, 8, { ao: 0.2 });
+    far.ico('metal', 0.34, vx, top + vh + 0.1, vz, { ao: 0, sy: 0.7 });
+  }
+  if (rng.chance(0.4) && w > 8) {
+    const bx = cx + side * rng.range(0.5, w / 4);
+    const bz = -zc + rng.range(-d / 4, d / 4);
+    far.box('brick', 2.4, 2.6, 2.8, bx, top + 1.3, bz, { tint: tint(tone, 0.8), ao: 0.25 });
+    far.box('roof', 2.8, 0.2, 3.2, bx, top + 2.7, bz, { tint: p.c.roofTint, ao: 0 });
+  }
+  if (rng.chance(0.3)) {
+    const ch = rng.range(2.2, 4.2);
+    far.box('brick', 0.9, ch, 0.9, cx + side * (w / 2 - 0.9), top + ch / 2, -zc + rng.range(-d / 3, d / 3), { tint: p.c.terracotta, ao: 0.2 });
+  }
   // Neon blade sign on the track-facing facade
   if (rng.chance(0.3) && h > 12) {
     const c = rng.pick([Glow.neonMagenta, Glow.neonCyan, Glow.sodium]);
@@ -279,22 +303,43 @@ export function building(k: Kit, side: number, xInner: number, zc: number, w: nu
     const sy = rng.range(5, h - 5);
     const sz = -zc + rng.range(-d / 3, d / 3);
     far.rbox('paint', 0.5, 5.2, 1.1, 0.15, sx, sy, sz, { tint: p.c.post, ao: 0 });
-    fx.glowBox(0.1, 4.6, 0.12, sx - side * 0.28, sy, sz - 0.4, c, 3);
-    fx.glowBox(0.1, 4.6, 0.12, sx - side * 0.28, sy, sz + 0.4, c, 3);
+    fx.glowBox(0.1, 4.6, 0.12, sx - side * 0.28, sy, sz - 0.4, c, 2.2);
+    fx.glowBox(0.1, 4.6, 0.12, sx - side * 0.28, sy, sz + 0.4, c, 2.2);
   }
+  return { x: side * (xInner + 0.6), y: top, z: -zc };
+}
+
+/** A sagging cable between two points (rooftop wires, cross-track catenary spans). */
+function wire(k: Kit, ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number): void {
+  const c = new CatmullRomCurve3([
+    new Vector3(ax, ay, az),
+    new Vector3(ax + (bx - ax) * 0.25, ay + (by - ay) * 0.25 - sag * 0.75, az + (bz - az) * 0.25),
+    new Vector3((ax + bx) / 2, (ay + by) / 2 - sag, (az + bz) / 2),
+    new Vector3(ax + (bx - ax) * 0.75, ay + (by - ay) * 0.75 - sag * 0.75, az + (bz - az) * 0.75),
+    new Vector3(bx, by, bz),
+  ]);
+  k.far.tube('metal', c, 0.035, 12, 3, { tint: k.p.c.post, ao: 0 });
 }
 
 export function city(k: Kit, nearInner: number): void {
   const { rng, p, far } = k;
   const tones = [p.c.terracotta, p.c.teal, p.c.lavender, p.c.mustard, p.c.rose, p.c.sky, p.c.wallWarm];
+  const roofs: Roof[][] = [[], []];
   for (const side of [-1, 1]) {
+    const row = roofs[side < 0 ? 0 : 1];
     let z = rng.range(0, 3);
     while (z < L - 2) {
       const d = Math.min(rng.range(8, 14), L - z);
       if (d > 3) {
-        building(k, side, nearInner + rng.range(0, 2.5), z + d / 2, rng.range(7, 12), d, rng.range(10, 32), rng.pick(tones), rng.chance(0.55) ? 'facadeA' : 'facadeB');
+        row.push(building(k, side, nearInner + rng.range(0, 2.5), z + d / 2, rng.range(7, 12), d, rng.range(10, 32), rng.pick(tones), rng.chance(0.55) ? 'facadeA' : 'facadeB'));
       }
       z += d + rng.range(0.6, 2.5);
+    }
+    // Service wires looping from parapet to parapet along the street front.
+    for (let i = 1; i < row.length; i++) {
+      const a = row[i - 1];
+      const b = row[i];
+      wire(k, a.x, a.y + 0.5, a.z, b.x, b.y + 0.5, b.z, 0.9 + Math.abs(a.y - b.y) * 0.08);
     }
     let fz = rng.range(0, 8);
     while (fz < L - 4) {
@@ -308,6 +353,15 @@ export function city(k: Kit, nearInner: number): void {
       });
       fz += d + rng.range(3, 9);
     }
+  }
+  // Catenary spans strung across the tracks between facing rooftops — always well above the
+  // gantries (9.5 m) and any roof-top jump arc.
+  const n = Math.min(roofs[0].length, roofs[1].length);
+  for (let i = 0; i < n; i += 2) {
+    const a = roofs[0][i];
+    const b = roofs[1][i];
+    if (Math.min(a.y, b.y) < 15) continue;
+    wire(k, a.x, a.y + 0.3, a.z, b.x, b.y + 0.3, b.z, 1.6);
   }
 }
 
@@ -480,10 +534,15 @@ function variantCutting(k: Kit): void {
       near.rbox('concrete', 0.55, 4.4, 0.8, 0.15, side * 5.2, 2.1, -z, { tint: tint(p.c.wall, 0.9), ao: 0.3 });
       graffitiDecal(k, side * 5.48, rng.range(2.2, 2.8), -z - 4, rng.range(2.6, 3.4), -side);
     }
-    fx.glowBox(0.09, 0.09, L, side * 5.62, 4.75, -L / 2, side < 0 ? Glow.neonMagenta : Glow.neonCyan, 3);
+    fx.glowBox(0.09, 0.09, L, side * 5.62, 4.75, -L / 2, side < 0 ? Glow.neonMagenta : Glow.neonCyan, 2.2);
+    // Planted terrace behind the wall crown (wall top = 5.0): the foliage roots into this bed
+    // instead of hovering over the gap between the wall and the buildings.
+    const TERRACE_Y = 4.9;
+    near.box('gravel', 8.2, 0.5, L, side * 11.2, TERRACE_Y - 0.25, -L / 2, { tint: mix(p.c.leafB, p.c.ground, 0.55), ao: 0.2, uv: { mode: 'world', su: 0.25, sv: 0.25 } });
+    near.rbox('concrete', 0.3, 0.55, L, 0.08, side * 7.3, TERRACE_Y + 0.12, -L / 2, { tint: tint(p.c.wall, 0.85), ao: 0.2 });
     for (let tz = rng.range(0, 5); tz < L; tz += rng.range(5, 9)) {
-      if (rng.chance(0.6)) tree(k, side * rng.range(8, 10.5), tz, rng.range(0.8, 1.1), 5);
-      else bush(k, side * rng.range(7.6, 9), tz, 5);
+      if (rng.chance(0.6)) tree(k, side * rng.range(8.6, 10.8), tz, rng.range(0.8, 1.1), TERRACE_Y);
+      else bush(k, side * rng.range(8, 9.6), tz, TERRACE_Y);
     }
   }
   city(k, 12);
@@ -501,7 +560,10 @@ export function newKit(seed: number, palette: BiomePalette): Kit {
 }
 
 export function finishKit(k: Kit, variant: SegmentVariant, seed: number): SegmentTemplate {
-  return { id: `${variant}-${seed}`, variant, near: k.near.build(), far: k.far.build(), fx: k.fx.build(), trains: k.trains };
+  const seeThrough = (m: MatKey): boolean => m === 'glass' || m === 'additive';
+  const fx = new MultiBuilder().absorb(k.near, seeThrough).absorb(k.far, seeThrough).absorb(k.fx, seeThrough);
+  const main = k.near.absorb(k.far).absorb(k.fx);
+  return { id: `${variant}-${seed}`, variant, main: main.build(), fx: fx.build(), trains: k.trains };
 }
 
 /** Build `perVariant` seeded templates for each variant of a district. */

@@ -75,16 +75,16 @@ function interior(k: Kit, c0: Color, c1: Color): void {
   near.box('paint', 11.4, 0.5, L, 0, -0.45, -L / 2, { tint: mix(SHELL, new Color(0x3a3f6a), 0.5), ao: 0 });
   for (const lx of LANES) track(k, lx);
   // Rings rushing past every 4 m, colour sweeping along the tube.
-  for (let z = 2, i = 0; z < L; z += 4, i++) ring(k, -z, mix(c0, c1, z / L), i % 2 ? 1.7 : 2.6);
+  for (let z = 2, i = 0; z < L; z += 4, i++) ring(k, -z, mix(c0, c1, z / L), i % 2 ? 1.15 : 1.7, 0.12, 0.09);
   // Corner light strips running the length.
   for (const i of [2, 3, 4, 5, 6, 7]) {
     const [x, y] = INNER[i];
-    fx.glowBox(0.08, 0.08, L, x * 0.97, y - Math.sign(y - 5) * 0.08, -L / 2, mix(c0, c1, 0.5), 1.9);
+    fx.glowBox(0.08, 0.08, L, x * 0.97, y - Math.sign(y - 5) * 0.08, -L / 2, mix(c0, c1, 0.5), 1.3);
   }
   // Floor chevrons » down every lane.
   for (const lx of LANES) {
     for (let z = 2.5; z < L; z += 5) {
-      for (const s of [-1, 1]) fx.glowBox(0.9, 0.03, 0.1, lx + s * 0.32, -0.16, -z - 0.28, mix(c0, c1, z / L), 1.7, { ry: s * 0.75 });
+      for (const s of [-1, 1]) fx.glowBox(0.9, 0.03, 0.1, lx + s * 0.32, -0.16, -z - 0.28, mix(c0, c1, z / L), 1.5, { ry: s * 0.75 });
     }
   }
 }
@@ -93,17 +93,17 @@ function interior(k: Kit, c0: Color, c1: Color): void {
 function portal(k: Kit, z: number, glow: Color): void {
   const { near, fx } = k;
   near.extrude('paint', portalShape(), 2.2, 0, 0, z + 1.1, { tint: SHELL, ao: 0, uv: { mode: 'world', su: 0.25, sv: 0.25 } });
-  ring(k, z + 1.18, new Color(0xe8fbff), 4.5, -0.25, 0.22);
-  ring(k, z + 1.18, glow, 3, -0.7, 0.1);
+  ring(k, z + 1.18, new Color(0xe8fbff), 2.4, -0.25, 0.18);
+  ring(k, z + 1.18, glow, 2, -0.7, 0.1);
   // Light bars flanking the portal + a chevron crown.
   for (const s of [-1, 1]) {
-    fx.glowBox(0.25, 18, 0.1, s * 10.5, 8, z + 1.2, glow, 3);
-    fx.glowBox(0.25, 14, 0.1, s * 12, 6, z + 1.2, mix(glow, VIOLET, 0.5), 2.2);
+    fx.glowBox(0.25, 18, 0.1, s * 10.5, 8, z + 1.2, glow, 2);
+    fx.glowBox(0.25, 14, 0.1, s * 12, 6, z + 1.2, mix(glow, VIOLET, 0.5), 1.6);
   }
   for (let i = 0; i < 3; i++) {
-    for (const s of [-1, 1]) fx.glowBox(2.4, 0.22, 0.1, s * 1.0, 13.2 + i * 1.1, z + 1.2, glow, 3.2, { rz: s * -0.5 });
+    for (const s of [-1, 1]) fx.glowBox(2.4, 0.22, 0.1, s * 1.0, 13.2 + i * 1.1, z + 1.2, glow, 2.2, { rz: s * -0.5 });
   }
-  fx.glowDisc(9, 0, 5, z + 1.25, glow, { intensity: 0.08 });
+  fx.glowDisc(9, 0, 5, z + 1.25, glow, { intensity: 0.05 });
 }
 
 export function buildWarpTemplates(): { entry: SegmentTemplate; exit: SegmentTemplate } {

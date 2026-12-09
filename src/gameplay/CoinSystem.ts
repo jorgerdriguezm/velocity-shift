@@ -1,6 +1,6 @@
-import { CylinderGeometry, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
+import { Color, CylinderGeometry, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Tuning } from '../config/Tuning';
+import { Tuning, vaultGateAt } from '../config/Tuning';
 import type { GameContext } from '../core/GameContext';
 import type { FrameTime, System } from '../core/System';
 import { applyCurvedWorld } from '../render/CurvedWorld';
@@ -16,7 +16,14 @@ interface LiveCoin {
   y: number;
   /** −1 = not collected; otherwise seconds since pickup (pop animation). */
   pop: number;
+  /** 1 = Flux Vault coin (worth 3, magenta-gold). */
+  kind: number;
 }
+
+/** Instance tints: plain gold, and the hot magenta-gold of a Flux Vault coin. */
+const GOLD = new Color(1, 1, 1);
+// Instance tint multiplies the gold base (whose linear blue is ~0.04), hence the large blue factor.
+const VAULT = new Color(0.95, 0.38, 22);
 
 /**
  * Coins laid along each chunk's solved path. One InstancedMesh (1 draw call) for every coin;
@@ -51,6 +58,8 @@ export class CoinSystem implements System {
     );
     this.mesh = new InstancedMesh(geo, mat, MAX_COINS);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    for (let i = 0; i < MAX_COINS; i++) this.mesh.setColorAt(i, GOLD);
+    this.mesh.instanceColor!.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     ctx.rc.scene.add(this.mesh);
@@ -76,7 +85,7 @@ export class CoinSystem implements System {
       }
       while (this.coinIdx < c.coins.length && c.coins[this.coinIdx].d < horizon && this.live.length < MAX_COINS) {
         const k = c.coins[this.coinIdx++];
-        if (k.d > D) this.live.push({ d: k.d, x: k.x, y: k.y, pop: -1 });
+        if (k.d > D) this.live.push({ d: k.d, x: k.x, y: k.y, pop: -1, kind: k.kind ?? 0 });
       }
       if (this.coinIdx < c.coins.length) break;
       if (ci + 1 >= chunks.length) break;
@@ -98,7 +107,8 @@ export class CoinSystem implements System {
       const c = this.live[i];
       if (c.pop >= 0) continue;
       if (c.d > D + reach) break; // live is in track order
-      if (magnet && c.d > D - 1.5) {
+      // The magnet doesn't reach through a vault divider.
+      if (magnet && c.d > D - 1.5 && !(c.kind === 1 && !ctx.run.vault && vaultGateAt(c.d) >= 0)) {
         c.d += (D - c.d) * pull;
         c.x += (p.x - c.x) * pull;
         c.y += (cy - c.y) * pull;
@@ -107,8 +117,10 @@ export class CoinSystem implements System {
       if (Math.abs(c.x - p.x) > r) continue;
       if (Math.abs(c.y - cy) > r + p.height * 0.35) continue;
       c.pop = 0;
-      ctx.run.coins++;
-      ctx.bus.emit('coin', { total: ctx.run.coins, x: c.x, y: c.y });
+      // Vault coins only pay out to a runner who is actually inside the vault.
+      const vault = c.kind === 1 && ctx.run.vault;
+      ctx.run.coins += vault ? Tuning.split.coinValue : 1;
+      ctx.bus.emit('coin', { total: ctx.run.coins, x: c.x, y: c.y, kind: vault ? 1 : 0 });
     }
   }
 
@@ -143,8 +155,10 @@ export class CoinSystem implements System {
       this.s.setScalar(Math.max(0.01, scale));
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(i, this.m);
+      this.mesh.setColorAt(i, c.kind ? VAULT : GOLD);
     }
     this.mesh.count = w;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
   }
 }
