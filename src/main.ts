@@ -1,7 +1,9 @@
 import './style.css';
+import { AdventureAudio } from './audio/AdventureAudio';
 import { Game } from './core/Game';
 import { AssetManager } from './graphics/AssetManager';
 import { Home } from './ui/Home';
+import { Hud } from './ui/Hud';
 import { SettingsPanel } from './ui/Settings';
 
 function hasWebGL2(): boolean {
@@ -13,7 +15,6 @@ function hasWebGL2(): boolean {
 }
 
 async function boot(): Promise<void> {
-  const app = document.getElementById('app') as HTMLDivElement;
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const bootEl = document.getElementById('boot') as HTMLDivElement;
   const bootMsg = bootEl.querySelector('.boot-msg') as HTMLDivElement;
@@ -26,91 +27,79 @@ async function boot(): Promise<void> {
 
   const params = new URLSearchParams(location.search);
   const dbg = params.get('debug');
-  const assets = await new AssetManager().loadAll();
-  const game = new Game(canvas, { overlay: dbg !== null, platforms: dbg === 'platforms', collision: dbg === 'collision', startD: Math.max(0, Number(params.get('from')) || 0) }, assets);
-  const run = game.ctx.run;
+  const assets = new AssetManager();
+  await assets.loadAll();
+  const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets);
+  const bus = game.bus;
+
+  // --- Audio and HUD are frame systems like any other.
+  const audio = new AdventureAudio(bus);
+  audio.setVolumes(game.save.data.settings);
+  const hud = new Hud(document.getElementById('hud') as HTMLDivElement, game);
+  game.extras.push(audio, hud);
 
   // --- Settings: one press away (gear or Esc) from the home page and the pause card.
   const settings = new SettingsPanel(document.getElementById('settings') as HTMLDivElement, {
     get: () => game.save.data.settings,
     set: (patch) => game.updateSettings(patch),
     ping: () => {
-      game.audio.unlock();
-      game.sfx.ping();
+      audio.unlock();
+      audio.ping();
     },
     resetSave: () => {
       settings.close();
       game.resetSave();
+      home.render();
     },
     onClose: () => home.render(),
   });
 
-  // --- Home page: a UI layer over the live scene (rigs, missions, style, RUN).
-  const home = new Home(
-    document.getElementById('home') as HTMLDivElement,
-    {
-      save: game.save,
-      rig: () => run.rig,
-      selectRig: (id) => game.selectRig(id),
-      restyle: () => game.ctx.bus.emit('cosmetic'),
-      ui: (kind) => game.sfx.ui(kind),
-      launch: () => game.launch(),
-      toggleMute: () => game.toggleMute(),
-      openSettings: () => settings.open(),
-      audioLive: () => game.audio.ready,
-      showcase: (mode) => game.menuCam.setShowcase(mode),
-      orbit: (dx) => game.menuCam.drag(dx, window.innerWidth),
-    },
-    app,
-  );
-  game.onRigChange = () => home.render();
-  game.onSettings = () => home.render();
+  // --- Home page: a thin layer of controls over the live island.
+  const home = new Home(document.getElementById('home') as HTMLDivElement, {
+    save: game.save,
+    goals: () => game.goals.report(),
+    launch: () => game.launch(),
+    toggleMute: () => game.toggleMute(),
+    openSettings: () => settings.open(),
+    setStyle: (cloak, glider) => game.setStyle(cloak, glider),
+    ui: (kind) => audio.ui(kind),
+    showcase: (on) => game.cam.setShowcase(on ? 'style' : 'none'),
+    orbit: (dx, held) => game.cam.drag(dx, held),
+  });
+
+  game.onSettings = () => audio.setVolumes(game.save.data.settings);
   game.uiBlocked = () => settings.isOpen;
   game.onEscape = () => {
     if (settings.isOpen) {
       settings.close();
       return true;
     }
-    if (run.phase === 'ready') {
-      if (game.launching) return true;
+    if (game.phase === 'ready') {
+      if (game.isLaunching) return true;
       if (home.openDrawer) home.open(null);
       else settings.open();
       return true;
     }
-    // Nothing to pause on the game-over card.
-    return run.phase === 'over';
+    // Nothing to pause on the results card.
+    return game.phase === 'over' || game.phase === 'dead';
   };
 
-  // What the last run banked, so the top bar can count it in when the player comes Home.
-  let earned: { coins: number; shards: number } | undefined;
-  const bus = game.ctx.bus;
-  bus.on('gameOver', (r) => (earned = { coins: r.coins, shards: run.shards }));
   bus.on('launch', () => home.launchOut());
-  bus.on('home', ({ fromRun }) => {
-    home.show(fromRun ? earned : undefined);
-    earned = undefined;
-  });
+  bus.on('home', () => home.show());
   game.onPhaseChange = (phase) => {
     pauseEl.classList.toggle('hidden', phase !== 'paused');
     if (phase === 'running') home.hide();
     if (phase !== 'paused' && phase !== 'ready') settings.close();
   };
 
-  // --- Audio unlock: the very first interaction anywhere (a tap, a key, the gear, a rig) resumes
-  // the AudioContext; the menu pad then fades in by itself. No "click to enable sound" step.
-  const unlock = (): void => {
-    const was = game.audio.ready;
-    game.audio.unlock();
-    if (!was) {
-      window.setTimeout(() => home.syncAudio(), 60);
-      window.setTimeout(() => home.syncAudio(), 700);
-    }
-  };
+  // --- Audio unlock: the very first interaction anywhere resumes the AudioContext. There is no
+  // "click to enable sound" step.
+  const unlock = (): void => audio.unlock();
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const) window.addEventListener(type, unlock, { capture: true });
 
   // --- Pause card: any tap or key resumes (keys are Game's), the buttons are explicit.
-  game.ctx.input.onAnyPress = () => {
-    if (run.phase === 'paused' && !settings.isOpen) game.resume();
+  game.input.onAnyPress = () => {
+    if (game.phase === 'paused' && !settings.isOpen) game.resume();
   };
   const pauseAct = (e: Event): void => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pz]');
@@ -123,15 +112,13 @@ async function boot(): Promise<void> {
   pauseEl.addEventListener('pointerdown', pauseAct);
   pauseEl.addEventListener('click', (e) => e.detail === 0 && pauseAct(e));
 
-  home.show();
-  game.run();
-  // The scene has rendered behind the boot card by the time it fades.
+  bus.emit('home', { fromRun: false });
+  game.start();
+  // The island has rendered behind the boot card by the time it fades.
   requestAnimationFrame(() => bootEl.classList.add('done'));
   window.setTimeout(() => bootEl.classList.add('done'), 400);
 
-  if (import.meta.env.DEV || dbg !== null) {
-    (window as unknown as { __vs: Game }).__vs = game;
-  }
+  if (import.meta.env.DEV || dbg !== null) (window as unknown as { __vs: Game }).__vs = game;
 }
 
 void boot();

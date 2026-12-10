@@ -22,6 +22,7 @@ const KEYMAP: Record<string, Action> = {
   KeyS: 'down',
   Space: 'ability',
   KeyE: 'ability',
+  ShiftLeft: 'ability',
 };
 
 /**
@@ -41,9 +42,19 @@ export class InputManager {
   onKey: ((code: string) => void) | null = null;
   /** Fired on any pointer press on the play field (the pause card resumes on it). */
   onAnyPress: (() => void) | null = null;
+  /** Jump keys currently down, and a finger still resting after an up-swipe: both mean "hold to glide". */
+  private readonly jumpKeys = new Set<string>();
+  private touchHold = -1;
+
+  /** Jump is being held (Canopy Glide). */
+  get jumpHeld(): boolean {
+    return this.enabled && (this.jumpKeys.size > 0 || this.touchHold >= 0);
+  }
 
   constructor(private readonly target: HTMLElement) {
     window.addEventListener('keydown', this.keydown, { passive: false });
+    window.addEventListener('keyup', (e) => this.jumpKeys.delete(e.code));
+    window.addEventListener('blur', () => this.releaseHolds());
     target.addEventListener('pointerdown', this.pointerdown, { passive: false });
     target.addEventListener('pointermove', this.pointermove, { passive: false });
     target.addEventListener('pointerup', this.pointerup, { passive: false });
@@ -78,6 +89,7 @@ export class InputManager {
     }
     const a = KEYMAP[e.code];
     if (a || e.code === 'Space') e.preventDefault();
+    if (a === 'jump') this.jumpKeys.add(e.code);
     if (e.repeat) return;
     this.onKey?.(e.code);
     if (a) this.emit(a);
@@ -114,12 +126,15 @@ export class InputManager {
     p.fired = true;
     if (a === p.last) return;
     p.last = a;
+    // The finger that swiped up is the one that holds the glider open.
+    this.touchHold = a === 'jump' ? p.id : this.touchHold === p.id ? -1 : this.touchHold;
     this.emit(a);
   };
 
   private readonly pointerup = (e: PointerEvent): void => {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    if (this.touchHold === e.pointerId) this.touchHold = -1;
     if (!p || p.fired) return;
     const now = performance.now();
     if (now - p.t0 > 250) return;
@@ -136,9 +151,16 @@ export class InputManager {
 
   private readonly pointercancel = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId);
+    if (this.touchHold === e.pointerId) this.touchHold = -1;
   };
 
+  private releaseHolds(): void {
+    this.jumpKeys.clear();
+    this.touchHold = -1;
+  }
+
   resetGestures(): void {
+    this.touchHold = -1;
     this.pointers.clear();
     this.queue.length = 0;
   }

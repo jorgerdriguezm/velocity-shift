@@ -1,4 +1,7 @@
-import type { QualityMode, Settings, ShakeMode } from '../meta/SaveSystem';
+import type { QualityMode, Settings } from '../meta/SaveSystem';
+
+const SHAKE: Record<string, number> = { full: 1, reduced: 0.5, off: 0 };
+const shakeName = (v: number): string => (v > 0.75 ? 'full' : v > 0.1 ? 'reduced' : 'off');
 
 export interface SettingsHost {
   get(): Settings;
@@ -25,7 +28,7 @@ const slider = (key: string, v: number, label: string): string =>
 
 /**
  * Settings: one overlay, one press away from anywhere on the home page or the pause card (gear
- * button or Esc). Four short groups — audio, graphics, controls, data — and every control applies
+ * button or Esc). Four short groups — audio, quality, controls, data — and every control applies
  * live, so there is no Save button.
  */
 export class SettingsPanel {
@@ -100,9 +103,9 @@ export class SettingsPanel {
     if (d.seg) {
       const [key, v] = d.seg.split(':');
       if (key === 'quality') host.set({ quality: v as QualityMode });
-      else if (key === 'shake') host.set({ shake: v as ShakeMode });
+      else if (key === 'shake') host.set({ shake: SHAKE[v] ?? 1 });
     } else if (d.toggle) {
-      const key = d.toggle as 'bloom' | 'fps' | 'haptics' | 'showAllTabs' | 'muted';
+      const key = d.toggle as 'shadows' | 'fps' | 'haptics' | 'muted';
       host.set({ [key]: !s[key] });
       if (key === 'haptics' && !s.haptics) {
         try {
@@ -142,12 +145,12 @@ export class SettingsPanel {
             </div>
           </section>
           <section>
-            <h3>GRAPHICS</h3>
-            <div class="st-row"><span>Quality<small>${s.quality === 'auto' ? 'adapts to hold 60 FPS' : s.quality === 'high' ? 'full resolution, full shadows' : 'lower resolution, lighter shadows'}</small></span>
+            <h3>QUALITY</h3>
+            <div class="st-row"><span>Quality<small>${s.quality === 'auto' ? 'adapts to hold 60 FPS' : s.quality === 'high' ? 'full resolution, 2048 shadows' : 'lower resolution, lighter shadows'}</small></span>
               ${seg('quality', s.quality, [['auto', 'Auto'], ['high', 'High'], ['performance', 'Performance']])}</div>
             <div class="st-row"><span>Camera shake</span>
-              ${seg('shake', s.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])}</div>
-            ${toggle('bloom', s.bloom, 'Bloom')}
+              ${seg('shake', shakeName(s.shake), [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])}</div>
+            ${toggle('shadows', s.shadows, 'Sun shadows')}
             ${toggle('fps', s.fps, 'FPS counter')}
           </section>
           <section>
@@ -158,9 +161,9 @@ export class SettingsPanel {
                 <div class="st-pad"><i></i><kbd>W</kbd><i></i><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
                 <ul>
                   <li><em><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></em><span>lane</span></li>
-                  <li><em><kbd>W</kbd> / <kbd>↑</kbd></em><span>jump</span></li>
-                  <li><em><kbd>S</kbd> / <kbd>↓</kbd></em><span>slam · roll</span></li>
-                  <li><em><kbd>Space</kbd> / <kbd>E</kbd></em><span>Tech Rig</span></li>
+                  <li><em><kbd>W</kbd> / <kbd>↑</kbd></em><span>jump · hold to glide</span></li>
+                  <li><em><kbd>S</kbd> / <kbd>↓</kbd></em><span>roll · slam in air</span></li>
+                  <li><em><kbd>Space</kbd> / <kbd>E</kbd></em><span>Dash-Shatter</span></li>
                 </ul>
               </div>
               <div class="st-diagram">
@@ -168,9 +171,9 @@ export class SettingsPanel {
                 <div class="st-swipe"><i class="u"></i><i class="l"></i><u></u><i class="r"></i><i class="d"></i></div>
                 <ul>
                   <li><em>Swipe ← →</em><span>lane</span></li>
-                  <li><em>Swipe ↑</em><span>jump</span></li>
-                  <li><em>Swipe ↓</em><span>slam · roll</span></li>
-                  <li><em>Double-tap</em><span>Tech Rig</span></li>
+                  <li><em>Swipe ↑</em><span>jump · keep holding to glide</span></li>
+                  <li><em>Swipe ↓</em><span>roll · slam in air</span></li>
+                  <li><em>Double-tap</em><span>Dash-Shatter</span></li>
                 </ul>
               </div>
             </div>
@@ -179,10 +182,9 @@ export class SettingsPanel {
           </section>
           <section>
             <h3>DATA</h3>
-            ${toggle('showAllTabs', s.showAllTabs, 'Show all menu tabs', 'preview the full home page before unlocking it')}
             ${
               this.confirming
-                ? `<div class="st-row st-confirm"><span>Erase all progress?<small>coins, shards, rank, missions, unlocks and best scores</small></span>
+                ? `<div class="st-row st-confirm"><span>Erase all progress?<small>coins, relic shards, rank, goals, styles and best scores</small></span>
                    <div class="st-pairb"><button class="st-btn" data-st="reset-no">Cancel</button><button class="st-btn danger" data-st="reset-yes">Erase</button></div></div>`
                 : `<div class="st-row"><span>Reset save<small>start again from a first launch</small></span><button class="st-btn danger" data-st="reset">Reset…</button></div>`
             }

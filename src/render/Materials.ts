@@ -1,98 +1,31 @@
-import {
-  AdditiveBlending,
-  Color,
-  DoubleSide,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  type ColorRepresentation,
-  type Material,
-} from 'three';
-import type { DrawKey } from '../world/GeometryKit';
-import { applyCurvedWorld } from './CurvedWorld';
-import type { WorldAtlas } from './WorldAtlas';
+import { DataTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, MeshToonMaterial, NearestFilter, RedFormat, type Material } from 'three';
+import { patch } from './CurvedWorld';
 
-export function makeAdditiveMaterial(): MeshBasicMaterial {
-  return applyCurvedWorld(
-    new MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      // Additive + no depth write is order-independent: one pass, not three's back-then-front two.
-      forceSinglePass: true,
-      fog: true,
-    }),
-  );
+/** Three-step toon ramp (a 4-texel data texture — the only texture in the game). */
+function ramp(): DataTexture {
+  const t = new DataTexture(new Uint8Array([96, 168, 226, 255]), 4, 1, RedFormat);
+  t.minFilter = t.magFilter = NearestFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
-/** What each draw key of a built mesh renders with (see GeometryKit.DrawKey). */
-export type WorldMaterials = Record<DrawKey, Material> & {
-  /** Stand-in for a group that should be skipped this frame (three ignores invisible materials). */
-  hidden: Material;
-};
-
-export function createWorldMaterials(atlas: WorldAtlas): WorldMaterials {
-  const hidden = new MeshBasicMaterial();
-  hidden.visible = false;
-  return {
-    world: atlas.material,
-    glass: applyCurvedWorld(
-      new MeshStandardMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.32,
-        roughness: 0.05,
-        metalness: 0.4,
-        envMapIntensity: 2.2,
-        depthWrite: false,
-        side: DoubleSide,
-        // Flat panes: a single pass looks the same and halves the draw calls of every glass group.
-        forceSinglePass: true,
-      }),
-    ),
-    additive: makeAdditiveMaterial(),
-    hidden,
-  };
-}
-
-// ---------------------------------------------------------------- characters
-
-const charCache = new Map<string, MeshStandardMaterial>();
-
-/** Character / hero-prop material: smooth stylised PBR + Fresnel rim. Cached. */
-export function characterMaterial(
-  color: ColorRepresentation,
-  o: { roughness?: number; metalness?: number; emissive?: ColorRepresentation; emissiveIntensity?: number } = {},
-): MeshStandardMaterial {
-  const key = `${new Color(color).getHexString()}|${o.roughness ?? 0.55}|${o.metalness ?? 0}|${o.emissive ?? ''}|${o.emissiveIntensity ?? 0}`;
-  let m = charCache.get(key);
-  if (!m) {
-    m = applyCurvedWorld(
-      new MeshStandardMaterial({
-        color,
-        roughness: o.roughness ?? 0.55,
-        metalness: o.metalness ?? 0,
-        emissive: o.emissive ?? 0x000000,
-        emissiveIntensity: o.emissiveIntensity ?? 1,
-        envMapIntensity: 0.9,
-      }),
-      { rim: true },
-    );
-    charCache.set(key, m);
-  }
-  return m;
-}
-
-const glowCache = new Map<string, MeshBasicMaterial>();
-
-/** Unlit HDR glow for small emissive parts (visor, heel lights, headlights). */
-export function glowMaterial(color: ColorRepresentation, intensity = 2.5): MeshBasicMaterial {
-  const key = `${new Color(color).getHexString()}|${intensity}`;
-  let m = glowCache.get(key);
-  if (!m) {
-    m = applyCurvedWorld(new MeshBasicMaterial({ color: new Color(color).multiplyScalar(intensity) }));
-    glowCache.set(key, m);
-  }
-  return m;
-}
+/**
+ * The whole game draws with a handful of programs: flat-shaded, vertex-coloured Lambert for the
+ * world (no textures, so nothing shimmers, filters or z-fights at distance), a toon ramp for the
+ * explorer, and unlit vertex colour for things that are their own light (scarf, sky props).
+ */
+export const Mats = {
+  /** Stone, iron, foliage, obstacles, collectibles. */
+  world: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true })),
+  /** Far scenery beyond the fog range: fog off, constant haze toward the horizon colour instead. */
+  far: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.42 }),
+  landmark: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.34, still: true }),
+  cloud: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.1, still: true }),
+  /** Waterfalls: unlit, with streaks sliding down (the `glow` attribute offsets each strand). */
+  water: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false, water: true }),
+  toon: patch(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp() })),
+  toonDouble: patch(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: DoubleSide })),
+  unlit: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false }),
+  /** Soft contact shadow: black with per-vertex alpha. */
+  blob: patch(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { lit: false }),
+} satisfies Record<string, Material>;

@@ -1,471 +1,226 @@
-import { Tuning } from '../config/Tuning';
-import type { RigId } from '../core/GameContext';
-import { RIGS } from '../gameplay/RigSystem';
-import { COLORWAYS, TRAILS, colorwayOf, cosmeticOwned, trailOf, useCosmetic, type CosmeticKind } from '../meta/Cosmetics';
-import { GEAR, useGear } from '../meta/Gear';
-import { DAILY_REWARD, MAX_RANK, claimDaily, missionDef, missionText } from '../meta/Missions';
-import { claimStreak, menuStage, streakInfo, type MissionState, type SaveSystem } from '../meta/SaveSystem';
-import type { Showcase } from '../render/MenuCameraRig';
-import { BIOMES } from '../world/biomes';
-
-export type DrawerId = 'loadout' | 'missions' | 'style';
+import { MAX_RANK, type GoalReport } from '../meta/Goals';
+import type { SaveSystem } from '../meta/SaveSystem';
+import { CLOAKS, GLIDERS, type Style } from '../meta/Styles';
 
 export interface HomeHost {
   save: SaveSystem;
-  rig(): RigId;
-  selectRig(id: RigId): void;
-  /** A colourway / trail was equipped: repaint the runner. */
-  restyle(): void;
-  ui(kind: 'tick' | 'buy' | 'deny'): void;
-  /** RUN. */
+  goals(): GoalReport[];
   launch(): void;
   toggleMute(): void;
   openSettings(): void;
-  /** The audio context is running (a gesture has unlocked it). */
-  audioLive(): boolean;
-  /** Frame the runner in the half of the screen the drawer leaves free. */
-  showcase(mode: Showcase): void;
-  /** Horizontal drag on the scene while a drawer is open. */
-  orbit(dxPixels: number): void;
+  /** Equip a style (already owned). */
+  setStyle(cloak: string, glider: string): void;
+  ui(kind: 'tap' | 'open' | 'deny' | 'buy'): void;
+  /** Swing the camera round to the explorer while the style drawer is open. */
+  showcase(on: boolean): void;
+  orbit(dx: number, held: boolean): void;
 }
+
+type Drawer = 'goals' | 'style' | null;
 
 const fmt = (n: number): string => Math.floor(n).toLocaleString('en-US');
-/** Top-bar pills stay slim: four digits in full, then 12.4K / 1.25M. */
-const fmtK = (n: number): string => {
-  const v = Math.floor(n);
-  if (v < 10_000) return v.toLocaleString('en-US');
-  return v < 1_000_000 ? `${(Math.floor(v / 100) / 10).toFixed(1)}K` : `${(Math.floor(v / 10_000) / 100).toFixed(2)}M`;
-};
+const fmtK = (n: number): string => (n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : fmt(n));
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
-export function missionRow(m: MissionState, daily = false): string {
-  const def = missionDef(m.id);
-  const unit = def?.unit ? ` ${def.unit}` : '';
-  const p = Math.min(1, m.progress / m.target);
-  const num = m.done ? '✓' : `${fmt(Math.min(m.progress, m.target))}/${fmt(m.target)}${unit}`;
-  return (
-    `<div class="ms${m.done ? ' done' : ''}${daily ? ' daily' : ''}">` +
-    `<div class="ms-t">${daily ? `<i>DAILY</i>` : ''}${missionText(m)}</div>` +
-    `<div class="ms-n">${num}</div>` +
-    `<div class="ms-bar"><div style="transform:scaleX(${p.toFixed(3)})"></div></div>` +
-    `</div>`
-  );
-}
-
 const ICON = {
-  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6.1-1.2-.1-1.2 2-1.5-2-3.4-2.3.9a8 8 0 0 0-2-1.2L15.5 3h-4l-.4 2.6a8 8 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5L4.7 12l.1 1.2-2 1.5 2 3.4 2.3-.9a8 8 0 0 0 2 1.2l.4 2.6h4l.4-2.6a8 8 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z" fill="currentColor"/><path class="mute-x" d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
-  loadout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2 8.6 10v4l3.4 1.8 3.4-1.8v-4z" fill="currentColor"/></svg>',
-  missions: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
-  style: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c-4.9 0-8.6 3.5-8.6 7.9 0 3.6 2.7 6 5.6 6 1.5 0 2 .9 2 1.8 0 .8.5 1.3 1.4 1.3 4.6 0 8.2-3.7 8.2-8.6 0-4.800-3.800-8.400-8.600-8.400Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.300" cy="10.200" r="1.300" fill="currentColor"/><circle cx="12.300" cy="7.800" r="1.300" fill="currentColor"/><circle cx="16.200" cy="10.400" r="1.300" fill="currentColor"/></svg>',
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.4 2.8c.5 3.400-2.900 4.700-2.900 8.100 0 .9.400 1.700 1 2.200-.200-1.900 1-3.100 1.900-3.800.300 2.300 2.800 3.200 2.800 6 0 2-1.500 3.400-3.400 3.400S8.200 17.300 8.200 15.300c0-.6.100-1.100.300-1.600-1.700 1-2.800 2.900-2.800 4.900 0 .9.200 1.700.600 2.400h11.400c.400-.800.600-1.600.600-2.600 0-6-5.300-7.400-5.900-15.600Z" fill="currentColor"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.9.1-1.5-.1-1.5 2-1.5-2-3.4-2.4.9a8 8 0 0 0-2.5-1.5L14.9 2h-3.8l-.4 2.5a8 8 0 0 0-2.5 1.5l-2.4-.9-2 3.4 2 1.5-.1 1.5.1 1.5-2 1.5 2 3.4 2.4-.9a8 8 0 0 0 2.5 1.5l.4 2.5h3.8l.4-2.5a8 8 0 0 0 2.5-1.5l2.4.9 2-3.4-2-1.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="x" d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  goals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h11l-2 3.5 2 3.5H5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  style: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 20h16L12 3Zm0 0v17M7.5 12.5h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 
-const RIG_SHORT: Record<RigId, string> = { aegis: 'Aegis', blink: 'Blink', pulse: 'Magnet' };
-
-const TABS: readonly { id: DrawerId; label: string; stage: 1 | 2 }[] = [
-  { id: 'loadout', label: 'LOADOUT', stage: 1 },
-  { id: 'missions', label: 'MISSIONS', stage: 1 },
-  { id: 'style', label: 'STYLE', stage: 2 },
-];
-
 /**
- * The home page: a thin HTML layer over the live 3D scene. Everything sits on the edges — slim
- * pills in the top corners, the emblem above the runner, RUN and the dock at the bottom — so the
- * middle of the screen is the diorama. What is shown grows with the player (`menuStage`): a first
- * launch has the emblem, RUN and two icons and nothing else.
+ * The home page is a thin layer of controls over the live island — the same scene the run happens
+ * in, never a separate screen.
  *
- * LOADOUT / MISSIONS / STYLE open a drawer in one half of the screen (right on desktop, the lower
- * half on a phone) and ask the camera to frame the runner in the other.
+ * First launch (no runs yet): only the vista, the emblem, EXPLORE and the settings gear.
+ * From the first finished run on: Expedition Goals, the Cloak / Glider style drawer (the camera
+ * swings round to the explorer while it is open), and the best-score, rank and relic counters.
  */
 export class Home {
-  private readonly el: Record<string, HTMLElement> = {};
-  private drawer: DrawerId | null = null;
-  private touch: boolean;
-  private shown = true;
-  private coinsShown = -1;
-  private shardsShown = -1;
-  private hintTimer = 0;
-  /** Pointer currently dragging the scene (orbit) and whether it has moved enough to be a drag. */
+  openDrawer: Drawer = null;
+  private readonly tl: HTMLElement;
+  private readonly tr: HTMLElement;
+  private readonly bottom: HTMLElement;
+  private readonly drawer: HTMLElement;
   private dragId = -1;
   private dragX = 0;
-  private dragMoved = 0;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly host: HomeHost,
-    scene: HTMLElement,
   ) {
-    this.touch = matchMedia('(pointer: coarse)').matches;
     root.innerHTML = `
-      <div class="hm-tl">
-        <div class="hm-pill rank s1" data-k="rank" title="Mission score multiplier"><b></b><span>SCORE</span></div>
-        <div class="hm-pill best s1" data-k="best"><span>BEST</span><b></b></div>
-        <button class="hm-pill streak s2" data-act="streak" data-k="streak"></button>
-      </div>
-      <div class="hm-tr">
-        <div class="hm-pill coins s1" data-k="coins" title="Banked coins"><i class="coin"></i><b></b></div>
-        <div class="hm-pill shards s1" data-k="shards" title="Vault Shards"><i class="shard"></i><b></b></div>
-        <button class="hm-ico snd" data-act="mute" data-k="snd" aria-label="Sound">${ICON.speaker}<i class="eq"><u></u><u></u><u></u></i></button>
-        <button class="hm-ico gear" data-act="settings" aria-label="Settings" title="Settings (Esc)">${ICON.gear}</button>
-      </div>
-      <div class="hm-emblem">
-        <div class="title"><span class="v">VELOCITY</span><span class="s">SHIFT</span></div>
-        <i class="kline"></i>
-        <div class="sub" data-k="sub"></div>
-      </div>
-      <div class="hm-bottom">
-        <div class="hm-rigs s1" data-k="rigs" role="group" aria-label="Tech Rig"></div>
-        <button class="hm-run" data-act="run"><i class="sheen"></i><b>RUN</b></button>
-        <div class="hm-hint" data-k="hint"></div>
-        <div class="hm-controls s0only" data-k="controls"></div>
-        <nav class="hm-dock s1" data-k="dock"></nav>
-      </div>
-      <aside class="hm-drawer" data-k="drawer" aria-hidden="true">
-        <header><h2 data-k="dtitle"></h2><button class="hm-ico close" data-act="close" aria-label="Close">${ICON.close}</button></header>
-        <div class="hm-dbody" data-k="dbody"></div>
-        <div class="hm-dhint" data-k="dhint"></div>
-      </aside>`;
-    for (const n of root.querySelectorAll<HTMLElement>('[data-k]')) this.el[n.dataset.k!] = n;
+      <div class="hm-tl"></div>
+      <div class="hm-tr"></div>
+      <div class="hm-emblem"><span class="v">VELOCITY</span><span class="s">SHIFT</span><span class="sub">LOST CANOPY</span></div>
+      <div class="hm-bottom"></div>
+      <aside class="hm-drawer" aria-hidden="true"></aside>`;
+    const q = (sel: string): HTMLElement => root.querySelector(sel) as HTMLElement;
+    this.tl = q('.hm-tl');
+    this.tr = q('.hm-tr');
+    this.bottom = q('.hm-bottom');
+    this.drawer = q('.hm-drawer');
 
-    const act = (e: Event): void => {
-      const t = e.target as HTMLElement;
-      // Anything inside the page's own panels is the page's: never a swipe, never a scene drag.
-      if (t.closest('.hm-tl,.hm-tr,.hm-bottom,.hm-drawer')) e.stopPropagation();
-      const el = t.closest<HTMLElement>('[data-act],[data-rig],[data-mod],[data-style],[data-tab]');
-      if (!el || !this.shown) return;
+    const press = (e: Event): void => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hm]');
+      if (!el) return;
+      e.stopPropagation();
       e.preventDefault();
-      this.press(el);
+      this.act(el);
     };
-    root.addEventListener('pointerdown', act);
-    // Keyboard activation (Tab + Enter / Space) arrives as a click with no pointer behind it.
-    root.addEventListener('click', (e) => e.detail === 0 && act(e));
-
-    // The scene itself: with a drawer open a horizontal drag orbits the runner and a tap closes it.
-    scene.addEventListener('pointerdown', (e) => {
-      if (!this.shown || !this.drawer || this.dragId >= 0 || (e.target as HTMLElement).closest('.hm-drawer')) return;
+    root.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('[data-hm]')) return press(e);
+      if ((e.target as HTMLElement).closest('.hm-drawer')) return e.stopPropagation();
+      // Anywhere else: drag to look around the island.
       this.dragId = e.pointerId;
       this.dragX = e.clientX;
-      this.dragMoved = 0;
+      host.orbit(0, true);
     });
-    scene.addEventListener('pointermove', (e) => {
+    root.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.dragId) return;
-      const dx = e.clientX - this.dragX;
+      host.orbit(this.dragX - e.clientX, true);
       this.dragX = e.clientX;
-      this.dragMoved += Math.abs(dx);
-      if (this.dragMoved > 6) host.orbit(dx);
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerId !== this.dragId) return;
       this.dragId = -1;
-      if (this.dragMoved <= 6 && e.type === 'pointerup') this.open(null);
+      host.orbit(0, false);
     };
-    scene.addEventListener('pointerup', end);
-    scene.addEventListener('pointercancel', end);
-
-    // The hint follows the device actually in use.
-    window.addEventListener('pointerdown', (e) => this.setTouch(e.pointerType === 'touch'), { capture: true });
-    window.addEventListener('keydown', () => this.setTouch(false), { capture: true });
-    matchMedia('(max-width: 760px), (orientation: portrait)').addEventListener('change', () => this.frame());
-    this.render();
+    root.addEventListener('pointerup', end);
+    root.addEventListener('pointercancel', end);
+    // Keyboard activation arrives as a click with no pointer behind it.
+    root.addEventListener('click', (e) => e.detail === 0 && press(e));
   }
 
-  get openDrawer(): DrawerId | null {
-    return this.drawer;
-  }
-
-  private setTouch(on: boolean): void {
-    if (on === this.touch) return;
-    this.touch = on;
-    this.hints();
-  }
-
-  private hints(): void {
-    this.el.hint.textContent = this.touch ? 'TAP TO RUN' : 'PRESS SPACE TO RUN';
-    this.el.controls.innerHTML = this.touch
-      ? 'SWIPE TO DODGE · JUMP · ROLL'
-      : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / ARROWS TO DODGE · JUMP · ROLL';
-    this.el.dhint.textContent = this.touch ? 'DRAG THE RUNNER TO TURN' : 'DRAG THE SCENE TO TURN THE RUNNER';
-  }
-
-  private press(el: HTMLElement): void {
+  private act(el: HTMLElement): void {
     const host = this.host;
     const d = el.dataset;
-    if (d.act === 'run') return host.launch();
-    if (d.act === 'mute') {
-      host.toggleMute();
-      return this.render();
+    switch (d.hm) {
+      case 'run':
+        return host.launch();
+      case 'gear':
+        host.ui('open');
+        return host.openSettings();
+      case 'mute':
+        host.toggleMute();
+        return this.render();
+      case 'tab':
+        return this.open(this.openDrawer === d.tab ? null : (d.tab as Drawer));
+      case 'close':
+        return this.open(null);
+      case 'cloak':
+      case 'glider':
+        return this.pick(d.hm, d.id ?? '');
     }
-    if (d.act === 'settings') return host.openSettings();
-    if (d.act === 'close') return this.open(null);
-    if (d.act === 'streak') {
-      const before = host.save.data.bank;
-      const got = claimStreak(host.save.data);
-      if (!got) return host.ui('tick');
-      host.save.commit();
-      host.ui('buy');
-      this.coinsShown = before;
-      this.shardsShown = host.save.data.shards - got.shards;
-      return this.render();
-    }
-    if (d.act === 'claim') {
-      const before = host.save.data.bank;
-      if (claimDaily(host.save) > 0) {
-        host.ui('buy');
-        this.coinsShown = before;
-      }
-      return this.render();
-    }
-    if (d.tab) {
-      host.ui('tick');
-      return this.open(this.drawer === d.tab ? null : (d.tab as DrawerId));
-    }
-    if (d.rig) {
-      host.selectRig(d.rig as RigId);
-      host.ui('tick');
-    } else if (d.mod) {
-      const r = useGear(host.save, d.mod);
-      host.ui(r === 'bought' ? 'buy' : r === 'poor' ? 'deny' : 'tick');
-      if (r === 'poor') return this.shake(el);
-      // Re-apply gear to the selected rig.
-      host.selectRig(host.rig());
-    } else if (d.style) {
-      const [kind, id] = d.style.split(':') as [CosmeticKind, string];
-      const r = useCosmetic(host.save, kind, id);
-      host.ui(r === 'bought' ? 'buy' : r === 'equipped' ? 'tick' : 'deny');
-      if (r === 'poor' || r === 'locked') return this.shake(el);
-      host.restyle();
-    }
+  }
+
+  /** Equip a style; a locked one is bought with Relic Shards if there are enough. */
+  private pick(slot: 'cloak' | 'glider', id: string): void {
+    const data = this.host.save.data;
+    const style = (slot === 'cloak' ? CLOAKS : GLIDERS).find((s) => s.id === id);
+    if (!style) return;
+    if (!this.unlocked(style)) {
+      if (data.shards < style.shards) return this.host.ui('deny');
+      data.shards -= style.shards;
+      data.owned.push(style.id);
+      this.host.ui('buy');
+    } else this.host.ui('tap');
+    if (!data.owned.includes(style.id)) data.owned.push(style.id);
+    this.host.setStyle(slot === 'cloak' ? id : data.cloak, slot === 'glider' ? id : data.glider);
     this.render();
   }
 
-  private shake(el: HTMLElement): void {
-    el.classList.remove('shake');
-    void el.offsetWidth;
-    el.classList.add('shake');
+  private unlocked(s: Style): boolean {
+    const d = this.host.save.data;
+    return d.owned.includes(s.id) || d.rank >= s.rank;
   }
 
-  /** Open a drawer (or close with null) and frame the runner in the free half. */
-  open(id: DrawerId | null): void {
-    if (id && menuStage(this.host.save.data) < (TABS.find((t) => t.id === id)?.stage ?? 1)) id = null;
-    this.drawer = id;
-    this.dragId = -1;
-    if (id === 'missions' && !this.host.save.data.seen.missions) {
-      this.host.save.data.seen.missions = true;
-      this.host.save.commit();
-    }
-    this.frame();
+  open(id: Drawer): void {
+    if (this.openDrawer === id) return;
+    this.openDrawer = id;
+    this.host.ui(id ? 'open' : 'tap');
+    this.host.showcase(id === 'style');
+    if (id === 'goals') this.host.save.data.seen.goals = true;
     this.render();
   }
 
-  private frame(): void {
-    const narrow = matchMedia('(max-width: 760px), (orientation: portrait)').matches;
-    this.host.showcase(this.drawer && this.shown ? (narrow ? 'top' : 'side') : 'none');
-  }
-
-  /** RUN pressed: every panel slides off its nearest edge (250 ms) while the camera arcs. */
+  /** RUN was pressed: the controls slide away while the camera swoops in. */
   launchOut(): void {
-    this.drawer = null;
-    this.root.classList.remove('drawer-open');
+    this.openDrawer = null;
+    this.host.showcase(false);
     this.root.classList.add('launching');
-    this.host.showcase('none');
-  }
-
-  /** The run has begun (or was restarted from the game-over card): the page is gone. */
-  hide(): void {
-    this.shown = false;
-    this.drawer = null;
-    this.root.classList.add('off', 'launching');
     this.root.classList.remove('drawer-open');
   }
 
-  /**
-   * Back on the home page. After a run, `earned` is what it banked: the counters start from the old
-   * totals and count up into the top bar.
-   */
-  show(earned?: { coins: number; shards: number }): void {
-    const d = this.host.save.data;
-    this.shown = true;
-    if (earned) {
-      this.coinsShown = d.bank - earned.coins;
-      this.shardsShown = d.shards - earned.shards;
-    }
-    this.root.classList.remove('off');
-    // Next frame, so the slide-in transition runs from the off-screen state.
-    void this.root.offsetWidth;
-    this.root.classList.remove('launching');
+  hide(): void {
+    this.root.classList.add('off');
+  }
+
+  show(): void {
+    this.openDrawer = null;
     this.render();
-    // One-time nudge the first time the Missions tab exists.
-    window.clearTimeout(this.hintTimer);
-    if (menuStage(d) >= 1 && !d.seen.missions) {
-      this.root.classList.add('hint-missions');
-      this.hintTimer = window.setTimeout(() => {
-        this.root.classList.remove('hint-missions');
-        d.seen.missions = true;
-        this.host.save.commit();
-      }, 5200);
-    } else this.root.classList.remove('hint-missions');
-  }
-
-  /** Audio came alive / was muted elsewhere (M key, Settings). */
-  syncAudio(): void {
-    const s = this.host.save.data.settings;
-    const snd = this.el.snd;
-    const live = this.host.audioLive();
-    snd.classList.toggle('muted', s.muted);
-    snd.classList.toggle('live', live && !s.muted);
-    snd.title = s.muted ? 'Sound off — tap to unmute (M)' : live ? 'Sound on — tap to mute (M)' : 'Sound starts on your first tap';
-  }
-
-  private count(el: HTMLElement, from: number, to: number): void {
-    if (from < 0 || from === to) {
-      el.textContent = fmtK(to);
-      return;
-    }
-    const t0 = performance.now();
-    const pill = el.parentElement!;
-    pill.classList.remove('gain');
-    void pill.offsetWidth;
-    pill.classList.add('gain');
-    const step = (): void => {
-      const u = Math.min(1, (performance.now() - t0) / 900);
-      el.textContent = fmtK(from + (to - from) * (1 - Math.pow(1 - u, 3)));
-      if (u < 1 && this.shown) requestAnimationFrame(step);
-      else el.textContent = fmtK(to);
-    };
-    step();
-    // rAF is throttled in background tabs: the total must still land.
-    window.setTimeout(() => (el.textContent = fmtK(to)), 1000);
-  }
-
-  /** Something that can be collected or bought right now — the only reason a pip ever shows. */
-  private pips(): Record<DrawerId, boolean> {
-    const d = this.host.save.data;
-    return {
-      loadout: GEAR.some((m) => !d.mods.owned.includes(m.id) && d.bank >= m.cost),
-      missions: !!d.daily && d.daily.done && !d.daily.claimed,
-      style: [...COLORWAYS, ...TRAILS].some((c) => c.cost > 0 && c.rank === 0 && !cosmeticOwned(this.host.save, c) && d.shards >= c.cost),
-    };
+    this.root.classList.remove('off');
+    // Next frame, so the slide-in transition runs.
+    requestAnimationFrame(() => this.root.classList.remove('launching'));
   }
 
   render(): void {
-    const host = this.host;
-    const d = host.save.data;
-    const stage = menuStage(d);
-    const rig = host.rig();
-    const root = this.root;
-    root.dataset.stage = String(stage);
-    root.classList.toggle('drawer-open', !!this.drawer);
-
-    // Top bar
-    this.el.rank.querySelector('b')!.textContent = `×${d.rank}`;
-    this.el.rank.classList.toggle('max', d.rank >= MAX_RANK);
-    this.el.best.querySelector('b')!.textContent = fmtK(d.best);
-    this.el.best.classList.toggle('none', d.best <= 0);
-    this.count(this.el.coins.querySelector('b')!, this.coinsShown, d.bank);
-    this.count(this.el.shards.querySelector('b')!, this.shardsShown, d.shards);
-    this.coinsShown = d.bank;
-    this.shardsShown = d.shards;
-    const st = streakInfo(d);
-    const rw = `+${st.reward.coins}${st.reward.shards ? ` · ${st.reward.shards}◆` : ''}`;
-    this.el.streak.classList.toggle('ready', st.ready);
-    this.el.streak.innerHTML = `${ICON.flame}<span>DAY ${st.day}</span><b>${st.ready ? `CLAIM ${rw}` : '✓'}</b>`;
-    this.el.streak.title = st.ready ? `Daily streak — day ${st.day} of 7: ${rw} coins` : `Daily streak — day ${st.day} of 7 collected. Come back tomorrow.`;
-    this.syncAudio();
-
-    // Emblem subtitle: the district the diorama (and the next run) stands in.
-    const biome = Math.min(BIOMES.length - 1, Math.max(0, d.lastBiome));
-    this.el.sub.textContent = `DISTRICT ${String(biome + 1).padStart(2, '0')} · ${BIOMES[biome].name.toUpperCase()}`;
-
-    // Quick-rig strip + dock
-    this.el.rigs.innerHTML = RIGS.map(
-      (r, i) =>
-        `<button class="hm-rig${r.id === rig ? ' on' : ''}" data-rig="${r.id}" title="${r.name} (${i + 1})" aria-pressed="${r.id === rig}">` +
-        `<span class="g">${r.glyph}</span><span class="nm">${RIG_SHORT[r.id]}</span></button>`,
-    ).join('');
-    const pips = this.pips();
-    this.el.dock.innerHTML = TABS.map(
-      (t) =>
-        `<button class="hm-tab${t.stage === 2 ? ' s2' : ''}${this.drawer === t.id ? ' on' : ''}" data-tab="${t.id}" aria-expanded="${this.drawer === t.id}">` +
-        `${ICON[t.id]}<span>${t.label}</span>${pips[t.id] ? '<i class="pip"></i>' : ''}</button>`,
-    ).join('');
-    this.hints();
-
-    // Drawer
-    this.el.drawer.setAttribute('aria-hidden', String(!this.drawer));
-    if (this.drawer) {
-      this.el.drawer.dataset.drawer = this.drawer;
-      this.el.dtitle.textContent = TABS.find((t) => t.id === this.drawer)!.label;
-      const keep = this.el.dbody.scrollTop;
-      this.el.dbody.innerHTML = this.drawer === 'loadout' ? this.loadoutHtml(rig) : this.drawer === 'missions' ? this.missionsHtml() : this.styleHtml();
-      this.el.dbody.scrollTop = keep;
-    }
-  }
-
-  private loadoutHtml(rig: RigId): string {
     const d = this.host.save.data;
-    const info = RIGS.find((r) => r.id === rig)!;
-    const rigs = RIGS.map(
-      (r, i) =>
-        `<button class="lo-rig${r.id === rig ? ' on' : ''}" data-rig="${r.id}"><span class="g">${r.glyph}</span>` +
-        `<span class="nm">${r.name}</span><kbd>${i + 1}</kbd></button>`,
-    ).join('');
-    const mods = GEAR.filter((m) => m.rig === rig)
-      .map((m) => {
-        const owned = d.mods.owned.includes(m.id);
-        const eq = d.mods.equipped[rig] === m.id;
-        const state = eq ? 'eq' : owned ? 'own' : d.bank >= m.cost ? 'buy' : 'locked';
-        const tag = eq ? 'EQUIPPED' : owned ? 'EQUIP' : `<i class="coin"></i>${fmt(m.cost)}`;
-        return `<button class="lo-mod ${state}" data-mod="${m.id}"><b>${m.name}</b><span>${m.desc}</span><em>${tag}</em></button>`;
-      })
-      .join('');
-    return `
-      <div class="lo-h">TECH RIG</div>
-      <div class="lo-rigs">${rigs}</div>
-      <div class="lo-blurb">${info.blurb} <span>· charges every ${Tuning.rigs.chargeMetres[rig]} m</span></div>
-      <div class="lo-h sm">GEAR MOD <span>one per rig · bought with banked coins</span></div>
-      <div class="lo-mods">${mods}</div>`;
-  }
+    const stage = d.onboardingStage;
+    this.root.dataset.stage = String(stage);
+    this.root.classList.toggle('drawer-open', this.openDrawer !== null);
 
-  private missionsHtml(): string {
-    const d = this.host.save.data;
-    const dl = d.daily;
-    const daily = dl
-      ? `<div class="lo-h sm">DAILY CHALLENGE <span>resets at midnight</span></div>${missionRow(dl, true)}` +
-        (dl.done
-          ? dl.claimed
-            ? `<div class="ms-claim done">COLLECTED <i class="coin"></i>${DAILY_REWARD}</div>`
-            : `<button class="ms-claim" data-act="claim">CLAIM <i class="coin"></i>${DAILY_REWARD}</button>`
-          : `<div class="ms-claim todo">REWARD <i class="coin"></i>${DAILY_REWARD}</div>`)
-      : '';
-    return `
-      <div class="lo-h">ACTIVE SET <span class="rank">SCORE ×${d.rank}${d.rank >= MAX_RANK ? ' MAX' : ''}</span></div>
-      ${d.missions.map((m) => missionRow(m)).join('')}
-      <div class="lo-note">Clear all three to raise your permanent score multiplier${d.rank >= MAX_RANK ? '' : ` to ×${d.rank + 1}`}.</div>
-      ${daily}`;
-  }
+    this.tl.innerHTML =
+      stage === 0
+        ? ''
+        : `<span class="hm-pill rank" title="Expedition Rank multiplier"><i>RANK</i><b>×${d.rank}</b></span>
+           <span class="hm-pill best" title="Best score"><i>BEST</i><b>${fmtK(d.best)}</b></span>
+           <span class="hm-pill coins" title="Sun-Coins"><u class="dot"></u><b>${fmtK(d.coins)}</b></span>
+           <span class="hm-pill relics" title="Relics found · Relic Shards to spend"><u class="gem"></u><b>${d.relics}</b><em>${d.shards} shards</em></span>`;
 
-  private styleHtml(): string {
-    const d = this.host.save.data;
-    const save = this.host.save;
-    const wornC = colorwayOf(save).id;
-    const wornT = trailOf(save).id;
-    const chip = (kind: CosmeticKind, it: { id: string; name: string; cost: number; rank: number }, sw: string, worn: boolean): string => {
-      const owned = cosmeticOwned(save, it);
-      const state = worn ? 'eq' : owned ? 'own' : it.rank > 0 ? 'locked' : d.shards >= it.cost ? 'buy' : 'locked';
-      const tag = worn ? 'ON' : owned ? 'OWNED' : it.rank > 0 ? `RANK ×${it.rank}` : `<i class="shard"></i>${it.cost}`;
-      return `<button class="lo-style ${state}" data-style="${kind}:${it.id}" title="${it.name}"><i class="sw" style="background:${sw}"></i><b>${it.name}</b><em>${tag}</em></button>`;
-    };
-    const ways = COLORWAYS.map((c) =>
-      chip('colorway', c, `linear-gradient(135deg, ${hex(c.colors.hoodie)} 0 50%, ${hex(c.colors.trim)} 50% 75%, ${hex(c.colors.pants)} 75%)`, c.id === wornC),
-    ).join('');
-    const trails = TRAILS.map((t) => chip('trail', t, `linear-gradient(90deg, ${hex(t.a)}, ${hex(t.b)})`, t.id === wornT)).join('');
-    return `
-      <div class="lo-h">COLOURWAY <span><i class="shard"></i><b>${fmt(d.shards)}</b> vault shards</span></div>
-      <div class="lo-styles">${ways}</div>
-      <div class="lo-h sm">TRAIL <span>scarf &amp; spark stream</span></div>
-      <div class="lo-styles">${trails}</div>
-      <div class="lo-note">Shards come from Flux Vaults and the daily streak. Rank styles unlock with your mission multiplier.</div>`;
+    this.tr.innerHTML = `${stage === 0 ? '' : `<button class="hm-ico${d.settings.muted ? ' muted' : ''}" data-hm="mute" aria-label="${d.settings.muted ? 'Unmute' : 'Mute'}">${ICON.sound}</button>`}
+      <button class="hm-ico" data-hm="gear" aria-label="Settings">${ICON.gear}</button>`;
+
+    const goals = stage === 0 ? [] : this.host.goals();
+    const open = goals.filter((g) => !g.done).length;
+    this.bottom.innerHTML = `
+      <button class="hm-run" data-hm="run"><b>${stage === 0 ? 'EXPLORE' : 'RUN'}</b><kbd>Space</kbd><i class="sheen"></i></button>
+      ${
+        stage === 0
+          ? '<p class="hm-hint">tap or press Space to set out</p>'
+          : `<nav class="hm-dock">
+               <button class="hm-tab${this.openDrawer === 'goals' ? ' on' : ''}${!d.seen.goals ? ' new' : ''}" data-hm="tab" data-tab="goals">${ICON.goals}<span>GOALS</span><em>${open}</em></button>
+               <button class="hm-tab${this.openDrawer === 'style' ? ' on' : ''}" data-hm="tab" data-tab="style">${ICON.style}<span>STYLE</span></button>
+             </nav>`
+      }`;
+
+    this.drawer.setAttribute('aria-hidden', String(this.openDrawer === null));
+    if (this.openDrawer === 'goals') {
+      this.drawer.innerHTML = `
+        <header><h2>EXPEDITION GOALS</h2><button class="hm-x" data-hm="close" aria-label="Close">${ICON.close}</button></header>
+        <p class="hm-note">Each goal completed raises your permanent Rank multiplier.</p>
+        <ul class="hm-goals">${goals
+          .map((g) => `<li class="${g.done ? 'done' : ''}"><span>${g.text}</span><em>${fmt(g.progress)} / ${fmt(g.target)}</em><u><s style="width:${Math.round(Math.min(1, g.progress / g.target) * 100)}%"></s></u></li>`)
+          .join('')}</ul>
+        <div class="hm-rankbar"><span>RANK</span><b>×${d.rank}</b><u><s style="width:${Math.round((d.rank / MAX_RANK) * 100)}%"></s></u><i>×${MAX_RANK}</i></div>`;
+    } else if (this.openDrawer === 'style') {
+      const grid = (slot: 'cloak' | 'glider', list: readonly Style[], current: string): string =>
+        list
+          .map((s) => {
+            const ok = this.unlocked(s);
+            const can = !ok && d.shards >= s.shards;
+            return `<button class="hm-style${s.id === current ? ' on' : ''}${ok ? '' : ' locked'}${can ? ' can' : ''}" data-hm="${slot}" data-id="${s.id}" aria-pressed="${s.id === current}">
+              <i style="--a:${hex(s.color)};--b:${hex(s.trim)}"></i><span>${s.name}</span>
+              <em>${ok ? (s.id === current ? 'equipped' : 'owned') : `rank ×${s.rank} · or ${s.shards} shards`}</em></button>`;
+          })
+          .join('');
+      this.drawer.innerHTML = `
+        <header><h2>STYLE</h2><button class="hm-x" data-hm="close" aria-label="Close">${ICON.close}</button></header>
+        <p class="hm-note">Unlock with Rank, or early with Relic Shards — you have <b>${d.shards}</b>.</p>
+        <h3>CLOAK</h3><div class="hm-styles">${grid('cloak', CLOAKS, d.cloak)}</div>
+        <h3>GLIDER</h3><div class="hm-styles">${grid('glider', GLIDERS, d.glider)}</div>`;
+    } else this.drawer.innerHTML = '';
   }
 }

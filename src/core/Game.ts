@@ -1,687 +1,494 @@
-import { MetroYardDusk } from '../config/Palettes';
-import { Tuning, setBiomeShift } from '../config/Tuning';
-import { Chaser } from '../actors/Chaser';
-import { CollisionDebug } from '../debug/CollisionDebug';
-import { DebugOverlay } from '../debug/DebugOverlay';
-import { CoinSystem } from '../gameplay/CoinSystem';
-import { FluxSystem } from '../gameplay/FluxSystem';
-import { NearMiss } from '../gameplay/NearMiss';
-import { RigSystem } from '../gameplay/RigSystem';
-import { Sparks } from '../graphics/Sparks';
-import { SplitGates } from '../gameplay/SplitGates';
-import { ObstacleSystem } from '../gameplay/ObstacleSystem';
-import { RunRules } from '../gameplay/RunRules';
-import { Hud } from '../ui/Hud';
-import { SaveSystem, earnedStage, type Settings } from '../meta/SaveSystem';
-import { baseGear } from '../meta/Gear';
-import { MissionSystem } from '../meta/Missions';
-import { AudioEngine } from '../audio/Synth';
-import { LAUNCH_LEAD, MusicEngine } from '../audio/MusicEngine';
-import { Sfx } from '../audio/Sfx';
-import { Effects } from '../fx/Effects';
-import { FloatingText } from '../fx/FloatingText';
-import type { LoadedAssets } from '../graphics/AssetManager';
-import { buildTextureLibrary } from '../graphics/ProceduralTextures';
-import { SpeedParticles } from '../graphics/SpeedParticles';
-import { TrainFactory } from '../graphics/TrainFactory';
-import { BatchRegistry } from '../render/InstanceBatch';
-import { createWorldMaterials } from '../render/Materials';
-import { WorldAtlas } from '../render/WorldAtlas';
+import { Guardian } from '../actors/Guardian';
+import { Tuning } from '../config/Tuning';
+import { Fx } from '../fx/Fx';
+import { Rules } from '../gameplay/Rules';
+import type { AssetManager } from '../graphics/AssetManager';
 import { InputManager } from '../input/InputManager';
-import { PlayerController } from '../player/PlayerController';
-import { PlayerSystem } from '../player/PlayerSystem';
-import { RigShowcase } from '../player/RigShowcase';
-import { RunnerAnimator } from '../player/RunnerAnimator';
+import { Goals } from '../meta/Goals';
+import { SaveSystem, type Settings } from '../meta/SaveSystem';
+import { ExplorerRig } from '../player/ExplorerRig';
+import { Player, PlayerSystem } from '../player/Player';
 import { CameraRig } from '../render/CameraRig';
-import { MenuCameraRig } from '../render/MenuCameraRig';
-import { RenderContext } from '../render/RenderContext';
-import { DebugPlatforms } from '../world/DebugPlatforms';
-import { SurfaceQuery } from '../world/SurfaceQuery';
-import { TrackSystem } from '../world/TrackSystem';
-import { Atmosphere } from '../world/Atmosphere';
-import { BiomeDirector } from '../world/BiomeDirector';
-import { SentinelDrone } from '../encounters/SentinelDrone';
-import { Group, Mesh, type Material, type Object3D } from 'three';
+import { Renderer } from '../render/Renderer';
+import { Course } from '../world/Course';
+import { CourseView } from '../world/CourseView';
+import { Generator } from '../world/Generator';
+import { Scenery } from '../world/Scenery';
+import { Sky } from '../world/Sky';
+import { ZoneDirector } from '../world/Zones';
 import { EventBus } from './EventBus';
-import type { DebugFlags, GameContext, RigId, RunState } from './GameContext';
 import { Rng } from './MathUtil';
-import type { FrameTime, System } from './System';
+import type { FrameTime, GameContext, RunPhase, RunState, System } from './Types';
+
+const H = Tuning.sim.step;
+/** RUN → control: the launch swoop is already under way when the runner starts moving. */
+export const LAUNCH_LEAD = 0.18;
+/** Length of the zero-cut camera move from the home page into the run. */
+export const LAUNCH_ARC = 0.55;
+const HOME_ARC = 0.8;
+const DEATH_BEAT = 1.15;
+/** Input is ignored this long after the results appear, so a late swipe cannot skip them. */
+const OVER_GUARD_MS = 180;
+
+const freshRun = (): RunState => ({
+  phase: 'ready',
+  distance: 0,
+  speed: 0,
+  speedNorm: 0,
+  simTime: 0,
+  speedMul: 1,
+  score: 0,
+  coins: 0,
+  relics: 0,
+  flow: 1,
+  chain: 0,
+  chainLeft: 0,
+  peakFlow: 1,
+  threat: 0,
+  threatLeft: 0,
+  invulnUntil: 0,
+  zoneMix: 0,
+  zoneIndex: 0,
+  rank: 1,
+  menu: 1,
+  deathCause: null,
+  deathTime: 0,
+  nearMisses: 0,
+  shatters: 0,
+  bounces: 0,
+});
 
 /**
- * Owns the frame loop and the ordered system list.
- *
- * Frame: clamp real dt (≤ 0.05 s) → apply time-scale (hitstop) → feed an accumulator that runs
- * `fixedUpdate` in exact 1/120 s steps → interpolate the runner / world scroll between the last two
- * steps by the accumulator remainder → `frameUpdate` (visuals, with the interpolated state swapped
- * in) → render. The simulation is therefore identical at 60, 90, 120 or 144 Hz, and motion stays
- * smooth when the display rate is not a multiple of the step.
+ * Owns the loop. Simulation advances in fixed 1/120 s steps from an accumulator (frame time clamped
+ * to 50 ms, so a hitch can never tunnel the runner through a wall); the picture is drawn once per
+ * display frame from state interpolated between the last two steps.
  */
 export class Game {
+  readonly rc: Renderer;
+  readonly bus = new EventBus();
+  readonly input: InputManager;
+  readonly save = new SaveSystem();
+  readonly course = new Course();
+  readonly gen = new Generator();
+  readonly player = new Player();
+  readonly run: RunState = freshRun();
+  readonly cam: CameraRig;
+  readonly goals: Goals;
+  readonly rig: ExplorerRig;
+  readonly guardian: Guardian;
   readonly ctx: GameContext;
-  readonly playerSystem: PlayerSystem;
-  readonly overlay: DebugOverlay;
-  readonly obstacles: ObstacleSystem | null;
-  private readonly splitGates: SplitGates | null;
-  readonly collisionDebug: CollisionDebug | null;
-  readonly flux: FluxSystem;
-  readonly rigs: RigSystem;
-  readonly hud: Hud;
-  readonly biomes: BiomeDirector;
-  readonly sentinel: SentinelDrone | null;
-  readonly save: SaveSystem;
-  readonly missions: MissionSystem;
-  readonly audio: AudioEngine;
-  readonly music: MusicEngine;
-  readonly sfx: Sfx;
-  readonly effects: Effects;
-  readonly floatingText: FloatingText;
-  private readonly showcase: RigShowcase;
-  /** The home page's hero camera (a pose blended over the chase camera). */
-  readonly menuCam: MenuCameraRig;
-  /** Rig changed from the keyboard / chips (the home page listens). */
-  onRigChange: ((id: RigId) => void) | null = null;
-  /** Settings changed (mute key, Settings overlay): the home page refreshes its indicators. */
-  onSettings: (() => void) | null = null;
-  /** Esc: the page gets first refusal (Settings overlay); false = not handled → pause. */
-  onEscape: (() => boolean) | null = null;
-  /** True while an overlay owns the keyboard (Settings): Space / Enter must not start a run. */
-  uiBlocked: (() => boolean) | null = null;
-  /** Seconds since RUN was pressed (−1 = not launching). Control begins at `LAUNCH_LEAD`. */
-  private launchT = -1;
-  /** Real-time stamp when the game-over card appeared (restart is ignored for a moment). */
-  private overAt = 0;
-  /** Mission rank when the current run began. */
-  private runStartRank = 1;
-  private readonly systems: System[] = [];
-  private readonly frame: FrameTime = { dt: 0, realDt: 0, simTime: 0, nowMs: 0, alpha: 1 };
-  private last = -1;
-  /** Unsimulated time carried between frames (always < one step). */
+  /** Extra per-frame systems (HUD, audio) registered by the boot code. */
+  readonly extras: System[] = [];
+  private readonly fixed: System[];
+  private readonly frame: System[];
+  private readonly time: FrameTime = { dt: H, realDt: 0, simTime: 0, nowMs: 0, alpha: 0 };
   private acc = 0;
-  /** State before the most recent fixed step (interpolation source). */
+  private last = 0;
+  private raf = 0;
+  private stopFor = 0;
+  private stopScale = 0;
+  private launching = false;
+  private launchT = 0;
+  private homing = false;
+  private deadT = 0;
+  private overAt = 0;
   private prevX = 0;
   private prevY = 0;
   private prevD = 0;
-  /** True state parked while the interpolated one is swapped in for the frame's visuals. */
-  private trueX = 0;
-  private trueY = 0;
-  private trueD = 0;
-  private swapped = false;
-  private hitstopLeft = 0;
-  private hitstopScale = 1;
-  private rafId = 0;
-  onPhaseChange: ((phase: RunState['phase']) => void) | null = null;
+  /** Smoothed frames per second (debug overlay / FPS counter). */
+  fps = 60;
 
-  constructor(canvas: HTMLCanvasElement, debug: DebugFlags, assets: LoadedAssets) {
-    const palette = MetroYardDusk;
-    const rc = new RenderContext(canvas, palette);
-    const bus = new EventBus();
-    const surfaces = new SurfaceQuery();
-    const input = new InputManager(canvas.parentElement ?? canvas);
-    const save = new SaveSystem();
-    this.save = save;
-    const run: RunState = {
-      phase: 'ready',
-      distance: 0,
-      speed: 0,
-      speedNorm: 0,
-      simTime: 0,
-      coins: 0,
-      lastStumble: -Infinity,
-      invulnUntil: 0,
-      speedMul: 1,
-      deathCause: null,
-      deathTime: 0,
-      score: 0,
-      flux: 0,
-      chain: 0,
-      chainLeft: 0,
-      flow: 1,
-      peakFlow: 1,
-      closeCalls: 0,
-      overdrive: 0,
-      boostMul: 1,
-      ghostUntil: 0,
-      shield: false,
-      magnet: 0,
-      rig: 'aegis',
-      rigCharge: 0,
-      rigActive: 0,
-      biome: 0,
-      district: 0,
-      sentinel: 'idle',
-      cells: 0,
-      encounter: 0,
-      speedTier: 0,
-      vault: false,
-      shards: 0,
-      links: 0,
-      scoreBoss: 0,
-      scoreVault: 0,
-      rank: save.data.rank,
-      menu: 1,
-    };
-    const textures = buildTextureLibrary(rc.maxAnisotropy);
-    const atlas = new WorldAtlas(textures, rc.maxAnisotropy, rc.isTouch);
-    const materials = createWorldMaterials(atlas);
-    const batches = new BatchRegistry();
-    const trains = batches.add(new TrainFactory(assets.train));
-    trains.attach(rc.scene, materials);
-    const gfx = { textures, atlas, materials, trains, batches, assets };
+  /** Esc handler supplied by the UI; return true if it consumed the key. */
+  onEscape: (() => boolean) | null = null;
+  /** True while a panel that owns the keyboard is open. */
+  uiBlocked: (() => boolean) | null = null;
+  onPhaseChange: ((phase: RunPhase) => void) | null = null;
+  /** Called after any setting changes (audio levels, UI refresh). */
+  onSettings: (() => void) | null = null;
 
+  constructor(canvas: HTMLCanvasElement, debug: { boxes: boolean; overlay: boolean }, assets: AssetManager) {
+    this.rc = new Renderer(canvas);
+    this.input = new InputManager(canvas);
+    this.cam = new CameraRig(this.rc);
+    this.goals = new Goals(this.save, this.bus);
     this.ctx = {
-      rc,
-      gfx,
-      cameraRig: new CameraRig(rc),
-      bus,
-      input,
-      surfaces,
-      player: new PlayerController(bus, surfaces),
-      run,
-      palette,
-      rng: new Rng((Math.random() * 2 ** 32) >>> 0),
+      rc: this.rc,
+      bus: this.bus,
+      input: this.input,
+      run: this.run,
+      player: this.player,
+      course: this.course,
+      cam: this.cam,
+      save: this.save,
+      rng: new Rng((Date.now() ^ 0x5f3759df) >>> 0),
       debug,
-      save,
-      gear: baseGear(),
-      hitstop: (s, scale = 0) => {
-        // Longest / strongest wins; never stack into a freeze.
-        if (s > this.hitstopLeft) this.hitstopLeft = s;
-        this.hitstopScale = Math.min(this.hitstopScale, scale);
+      hitstop: (seconds, scale = 0) => {
+        this.stopFor = Math.max(this.stopFor, seconds);
+        this.stopScale = scale;
       },
     };
 
-    let support = 0;
-    this.playerSystem = new PlayerSystem();
-    this.systems.push(this.playerSystem);
-    // Obstacles resolve contacts *after* the controller has moved this step.
-    this.obstacles = debug.platforms ? null : new ObstacleSystem(this.ctx);
-    if (this.obstacles) {
-      this.systems.push(this.obstacles);
-      this.systems.push(new CoinSystem(this.ctx, this.obstacles));
-      this.systems.push(new NearMiss(this.ctx, this.obstacles));
-    }
-    this.flux = new FluxSystem(this.ctx);
-    this.systems.push(this.flux);
-    this.rigs = new RigSystem(this.ctx, this.obstacles, this.flux);
-    this.systems.push(this.rigs);
-    const sparks = new Sparks(this.ctx);
-    this.sentinel = this.obstacles ? new SentinelDrone(this.ctx, this.obstacles, this.flux, sparks) : null;
-    if (this.sentinel) this.systems.push(this.sentinel);
-    this.splitGates = this.obstacles ? new SplitGates(this.ctx, this.obstacles, this.flux) : null;
-    if (this.splitGates) this.systems.push(this.splitGates);
-    this.systems.push(new RunRules(this.ctx, this.flux));
-    this.missions = new MissionSystem(this.ctx, save);
-    this.systems.push(this.missions);
-    const atmosphere = new Atmosphere(this.ctx);
-    this.biomes = new BiomeDirector(this.ctx, atmosphere);
-    this.systems.push(this.biomes);
-    this.systems.push(new TrackSystem(this.ctx, this.biomes));
-    if (debug.platforms) this.systems.push(new DebugPlatforms(this.ctx));
-    const animator = new RunnerAnimator(this.ctx);
-    this.systems.push(animator);
-    this.showcase = new RigShowcase(this.ctx, animator.rig);
-    this.systems.push(this.showcase);
-    this.systems.push(new Chaser(this.ctx));
-    this.systems.push(new SpeedParticles(this.ctx));
-    this.systems.push(atmosphere);
-    this.systems.push(sparks);
-    this.effects = new Effects(this.ctx);
-    this.systems.push(this.effects);
-    this.floatingText = new FloatingText(this.ctx);
-    this.systems.push(this.floatingText);
-    this.audio = new AudioEngine(save.data.settings);
-    const music = new MusicEngine(this.audio, this.ctx);
-    this.music = music;
-    this.systems.push(music);
-    this.sfx = new Sfx(this.audio, music, this.ctx);
-    this.systems.push(this.sfx);
-    let odLook = 0;
-    this.menuCam = new MenuCameraRig(rc.camera, this.ctx.cameraRig);
-    this.systems.push({
-      name: 'camera',
-      frameUpdate: (ctx, t) => {
-        const p = ctx.player;
-        // Overdrive look eases in/out (real time, so hitstop doesn't stall it).
-        const odOn = ctx.run.overdrive > 0 && ctx.run.phase !== 'over' ? 1 : 0;
-        odLook += (odOn - odLook) * (1 - Math.exp(-t.realDt * (odOn ? 7 : 3)));
-        if (odLook < 0.002 && !odOn) odLook = 0;
-        ctx.rc.setOverdrive(odLook, t.simTime);
-        ctx.cameraRig.setExtras(Tuning.overdrive.fovBonus * odLook, p.air === 'wall' ? -p.wallSide * 0.1 : 0);
-        // Lateral train avoidance: any car alongside the runner (adjacent lane, from behind the
-        // camera to a little ahead) pushes the camera away from it.
-        let push = 0;
-        let crowd = 0;
-        const list = this.obstacles?.field.list;
-        if (list && ctx.run.phase === 'running') {
-          const C = Tuning.camera;
-          const D = ctx.run.distance;
-          for (let i = 0; i < list.length; i++) {
-            const o = list[i];
-            if (o.kind !== 'train' || o.hit) continue;
-            if (o.d > D + C.avoidAhead || o.d + o.len < D - C.avoidBehind) continue;
-            const dx = o.x - p.x;
-            const ad = Math.abs(dx);
-            if (ad < 1.2 || ad > 3.6 || p.y > o.top - 0.6) continue;
-            push -= Math.sign(dx);
-            crowd = 1;
-          }
-        }
-        ctx.cameraRig.setAvoid(Math.max(-1, Math.min(1, push)), crowd);
-        // Support height: what the runner stands on; while airborne only ever lower (drop off a roof).
-        support = p.grounded ? p.y : Math.min(support, p.groundY);
-        ctx.cameraRig.update(t.realDt, p.x, p.y, support, p.bank, ctx.run.speedNorm);
-        // Home diorama / launch arc: a pose layered over the chase camera that was just computed.
-        this.menuCam.update(t.realDt, p.x, support);
-        ctx.run.menu = this.menuCam.weight;
-        ctx.rc.updateSun(p.x);
-        ctx.rc.sky.update(ctx.rc.camera, t.simTime);
-      },
-      reset: (ctx) => {
-        support = 0;
-        odLook = 0;
-        ctx.rc.setOverdrive(0, 0);
-        ctx.cameraRig.reset();
-      },
-    });
-    this.collisionDebug = this.obstacles ? new CollisionDebug(this.ctx, this.obstacles) : null;
-    if (this.collisionDebug) this.systems.push(this.collisionDebug);
-    this.hud = new Hud(this.ctx);
-    this.hud.onPickRig = (id) => this.selectRig(id);
-    this.hud.onHome = () => this.home();
-    this.hud.onAgain = () => this.primary();
-    this.systems.push(this.hud);
-    this.overlay = new DebugOverlay(this.ctx, this.playerSystem.buffer, () => {
-      const o = this.obstacles;
-      if (!o) return '';
-      const g = o.generator.stats;
-      const v = o.views.stats;
-      return (
-        `gen ok ${g.accepted} rej ${g.rejected} fb ${g.fallbacks} em ${g.emergency}  solve ${g.lastSolveMs.toFixed(1)}/${g.maxSolveMs.toFixed(1)}ms  slice ${g.sliceMs.toFixed(2)}ms\n` +
-        `horizon +${(o.generator.horizon - this.ctx.run.distance).toFixed(0)}m  live ${o.field.list.length}  cars ${v.cars}  props ${v.statics}  coins ${this.ctx.run.coins}\n` +
-        `chunk ${o.chunks.find((c) => c.endD > this.ctx.run.distance)?.name ?? '-'}  stumble ${RunRules.chaseLeft(this.ctx).toFixed(1)}s\n` +
-        `music ${music.modeName} ${music.tempo.toFixed(1)}bpm [${music.mix}] bars ${music.stats.bars} drops ${music.stats.drops} sweeps ${music.stats.sweeps}\n` +
-        `boss ${Math.floor(this.ctx.run.scoreBoss)} (${((100 * this.ctx.run.scoreBoss) / Math.max(1, this.ctx.run.score)).toFixed(0)}%)  vault ${Math.floor(this.ctx.run.scoreVault)}  shards ${this.ctx.run.shards}  links ${this.ctx.run.links}${this.ctx.run.vault ? ' IN-VAULT' : ''}\n` +
-        `score ${Math.floor(this.ctx.run.score)}  flow x${this.ctx.run.flow} (${this.ctx.run.chain})  flux ${(this.ctx.run.flux * 100).toFixed(0)}%  od ${this.ctx.run.overdrive.toFixed(1)}  rig ${this.ctx.run.rig} ${(this.ctx.run.rigCharge * 100).toFixed(0)}%${this.ctx.run.shield ? ' SHIELD' : ''}\n` +
-        `district ${this.ctx.run.district + 1} (${this.ctx.run.biome})  speed ${this.ctx.run.speed.toFixed(1)} tier ${this.ctx.run.speedTier}  sentinel ${this.ctx.run.sentinel} ${(this.ctx.run.encounter * 100).toFixed(0)}% cells ${this.ctx.run.cells}`
-      );
-    });
-    this.systems.push(this.overlay);
+    const sky = new Sky(this.rc.scene);
+    const fx = new Fx(this.rc, this.ctx);
+    this.rig = new ExplorerRig(this.rc, fx);
+    if (assets.explorer) this.rig.useModel(assets.explorer);
+    this.guardian = new Guardian(this.rc, fx);
+    const rules = new Rules(this.gen, this.goals);
+    this.fixed = [new PlayerSystem(), rules];
+    this.frame = [new ZoneDirector(sky), new CourseView(this.rc, fx), new Scenery(this.rc), this.rig, this.guardian, fx];
 
-    this.wireJuice();
+    this.wireFeel();
     this.wireKeys();
     this.applySettings();
-    this.resetSystems();
-    this.prewarm();
-  }
-
-  /** Upload every district's track, the tunnel, obstacle variants and the drone before play. */
-  private prewarm(): void {
-    const temp = new Group();
-    const mats = this.ctx.gfx.materials;
-    for (const t of this.biomes.allTemplates) {
-      for (const b of [t.main, t.fx]) {
-        if (!b.keys.length) continue;
-        temp.add(new Mesh(b.geometry, b.keys.map((k) => mats[k]) as Material[]));
-      }
-    }
-    const objs: Object3D[] = [temp, ...this.ctx.gfx.trains.objects];
-    if (this.obstacles) objs.push(...this.obstacles.views.samples);
-    if (this.sentinel) objs.push(...this.sentinel.objects);
-    if (this.splitGates) objs.push(...this.splitGates.objects);
-    objs.push(...this.effects.objects, ...this.floatingText.objects, ...this.showcase.objects);
-    const ms = this.ctx.rc.prewarm(objs);
-    console.info(`[gfx] pre-warmed ${temp.children.length} track meshes + effects in ${ms.toFixed(0)} ms`);
-  }
-
-  /** Camera/feel responses to movement events (audio & particles hook in here in Phase 5). */
-  private wireJuice(): void {
-    const { bus, cameraRig } = this.ctx;
-    bus.on('laneBlocked', () => cameraRig.addTrauma(0.22));
-    bus.on('slam', ({ impact }) => {
-      cameraRig.addTrauma(0.32 + Math.min(impact, 50) * 0.004);
-      cameraRig.addDip(0.32);
-      cameraRig.kickFov(-2.5);
-      // 25 ms micro-hitstop: the slam cancel lands with weight but never eats an input.
-      this.ctx.hitstop(0.025, 0.05);
-    });
-    bus.on('land', ({ impact }) => {
-      if (impact > 10) cameraRig.addDip(Math.min(0.18, impact * 0.008));
-    });
-    bus.on('jump', () => cameraRig.kickFov(1.2));
-    bus.on('mantle', () => cameraRig.addDip(0.12));
-    bus.on('death', () => this.setPhase('dead'));
-    bus.on('closeCall', () => {
-      cameraRig.addTrauma(0.12);
-      cameraRig.kickFov(1.5);
-    });
-    bus.on('blink', () => cameraRig.addDip(-0.1));
-    // Haptics (touch devices that support it; Settings can switch it off).
-    const buzz = (pattern: number | number[]): void => {
-      if (!this.save.data.settings.haptics) return;
-      // Browsers refuse (and log) a buzz before the first real tap.
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-      try {
-        navigator.vibrate?.(pattern);
-      } catch {
-        /* unsupported */
-      }
-    };
-    bus.on('slam', () => buzz(14));
-    bus.on('closeCall', () => buzz(8));
-    bus.on('laneBlocked', () => buzz(18));
-    bus.on('stumble', () => buzz(35));
-    bus.on('death', () => buzz([45, 40, 90]));
-    bus.on('launch', () => buzz(12));
-  }
-
-  selectRig(id: RigId): void {
-    this.rigs.select(id);
-    this.hud.syncRig(this.ctx.run.rig);
-    this.onRigChange?.(this.ctx.run.rig);
-  }
-
-  /** The run's death beat has played out → settle missions, bank coins, save, show the card. */
-  private finishRun(): void {
-    const run = this.ctx.run;
-    const d = this.save.data;
-    const prevBest = d.best;
-    const score = Math.floor(run.score);
-    const missions = this.missions.finish();
-    const place = this.save.recordRun(score, run.distance - this.ctx.debug.startD);
-    d.bank += run.coins;
-    d.shards += run.shards;
-    d.stats.runs++;
-    d.stats.distance += Math.floor(run.distance - this.ctx.debug.startD);
-    d.stats.coins += run.coins;
-    d.stats.closeCalls += run.closeCalls;
-    // Home page: the next diorama (and run) starts where this one ended, and the menu grows a stage.
-    d.lastBiome = run.biome;
-    d.runsCompleted++;
-    d.onboardingStage = Math.max(d.onboardingStage, earnedStage(d)) as typeof d.onboardingStage;
-    this.save.commit();
-    this.setPhase('over');
-    this.overAt = performance.now();
-    this.ctx.bus.emit('gameOver', {
-      distance: run.distance,
-      coins: run.coins,
-      score,
-      best: Math.max(prevBest, score),
-      newBest: score > prevBest,
-      peakFlow: run.peakFlow,
-      closeCalls: run.closeCalls,
-      missions,
-      bank: d.bank,
-      rank: d.rank,
-      rankedUp: d.rank > this.runStartRank,
-      place,
-    });
-  }
-
-  /** Push the saved settings into audio, renderer, camera and input. */
-  applySettings(): void {
-    const s = this.save.data.settings;
-    this.audio.applySettings(s);
-    this.ctx.rc.setQualityMode(s.quality);
-    this.ctx.rc.setBloom(s.bloom);
-    this.ctx.cameraRig.shakeScale = s.shake === 'full' ? 1 : s.shake === 'reduced' ? 0.45 : 0;
-    // Sensitivity 0..1 → swipe deadzone 40..10 px (0.5 ≈ the tuned default).
-    this.ctx.input.deadzonePx = Math.round(40 - 30 * s.swipe);
-    this.hud.showFps(s.fps);
-  }
-
-  /** Change settings (Settings overlay / mute button), apply and persist. */
-  updateSettings(patch: Partial<Settings>): void {
-    Object.assign(this.save.data.settings, patch);
-    this.applySettings();
-    this.save.commit();
-    this.onSettings?.();
-  }
-
-  toggleMute(): void {
-    const muted = !this.save.data.settings.muted;
-    this.updateSettings({ muted });
-    if (this.ctx.run.phase === 'running') this.hud.notice(muted ? 'SOUND OFF' : 'SOUND ON', 'M to toggle');
-  }
-
-  /** Settings → Reset Save: wipe progress and rebuild the home page from a first launch. */
-  resetSave(): void {
-    this.save.reset();
-    this.ctx.run.rank = this.save.data.rank;
-    this.rigs.select(this.save.data.rig);
-    this.ctx.bus.emit('cosmetic');
-    this.applySettings();
-    this.home();
-    this.onSettings?.();
-  }
-
-  /** Audio runs unless the tab is hidden or the run is paused. */
-  private syncAudioHold(): void {
-    this.audio.hold(document.hidden || this.ctx.run.phase === 'paused');
-  }
-
-  /** True once the game-over card has been up long enough that a press means "run again". */
-  get canRestart(): boolean {
-    return this.ctx.run.phase === 'over' && performance.now() - this.overAt > 180;
-  }
-
-  private wireKeys(): void {
-    this.ctx.input.onKey = (code) => {
-      if (code === 'F3' || code === 'Backquote') this.overlay.toggle(this.ctx);
-      else if (code === 'F4') this.collisionDebug?.toggle(this.ctx);
-      else if (code === 'Escape') {
-        if (!this.onEscape?.()) this.togglePause();
-      } else if (this.uiBlocked?.()) return;
-      else if (code === 'KeyM') this.toggleMute();
-      // Paused: any other key resumes.
-      else if (this.ctx.run.phase === 'paused') this.resume();
-      else if (code === 'KeyP') this.togglePause();
-      else if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') this.primary();
-      else if (code === 'KeyR' && (this.ctx.run.phase === 'over' || this.ctx.debug.overlay)) {
-        if (this.ctx.run.phase !== 'over' || this.canRestart) this.restart();
-      } else if (code === 'KeyH' && this.ctx.run.phase === 'over') this.home();
-      else if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') {
-        if (this.ctx.run.phase === 'running' || this.ctx.run.phase === 'dead') return;
-        const ids: RigId[] = ['aegis', 'blink', 'pulse'];
-        this.selectRig(ids[Number(code.slice(5)) - 1]);
-      }
-    };
+    this.resetRun();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
-      this.syncAudioHold();
     });
     window.addEventListener('blur', () => this.pause());
   }
 
-  private resetSystems(): void {
-    const run = this.ctx.run;
-    // District 0 is the biome the last run ended in (Metro Yard on a fresh save).
-    setBiomeShift(this.save.data.lastBiome);
-    this.launchT = -1;
-    run.distance = this.ctx.debug.startD;
-    run.speed = 0;
-    run.speedNorm = 0;
-    run.simTime = 0;
-    this.frame.simTime = 0;
-    this.acc = 0;
-    this.swapped = false;
-    this.hitstopLeft = 0;
-    this.hitstopScale = 1;
-    this.ctx.gfx.batches.begin();
-    for (const s of this.systems) s.reset?.(this.ctx);
-    this.ctx.gfx.batches.end();
-    this.prevX = this.ctx.player.x;
-    this.prevY = this.ctx.player.y;
-    this.prevD = run.distance;
-    this.runStartRank = this.save.data.rank;
-  }
+  // ---------------------------------------------------------------------------------------------
+  // Loop
 
-  private setPhase(phase: RunState['phase']): void {
-    if (this.ctx.run.phase === phase) return;
-    this.ctx.run.phase = phase;
-    this.ctx.input.resetGestures();
-    // Enable after the current event handler finishes so the "start" key isn't also an action.
-    this.ctx.input.enabled = false;
-    if (phase === 'running') queueMicrotask(() => (this.ctx.input.enabled = true));
-    this.onPhaseChange?.(phase);
-    this.syncAudioHold();
-  }
+  run_ = (now: number): void => {
+    this.raf = requestAnimationFrame(this.run_);
+    this.tick(now);
+  };
 
-  /** The one "go" action (Space / Enter / the big button): launch, run again, or resume. */
-  primary(): void {
-    const ph = this.ctx.run.phase;
-    if (ph === 'ready') this.launch();
-    else if (ph === 'paused') this.resume();
-    else if (ph === 'over' && this.canRestart) this.restart();
-  }
-
-  /** Kept for callers that just want "start a run" (tests, debug). */
   start(): void {
-    this.primary();
-  }
-
-  /**
-   * RUN from the home page. Nothing is reset and nothing cuts: the menu slides away, the camera
-   * arcs from the hero pose to the chase pose over 550 ms, the music drops out for `LAUNCH_LEAD`
-   * under a riser, and control (with the first downbeat) begins when that lead is up.
-   */
-  launch(): void {
-    if (this.ctx.run.phase !== 'ready' || this.launchT >= 0) return;
-    this.launchT = 0;
-    this.menuCam.launch();
-    this.ctx.bus.emit('launch');
-  }
-
-  /** True between pressing RUN and control beginning. */
-  get launching(): boolean {
-    return this.launchT >= 0;
-  }
-
-  private beginRun(): void {
-    this.launchT = -1;
-    this.setPhase('running');
-    this.ctx.bus.emit('runStart');
-  }
-
-  /** Run again, at once: no menu, no arc (the game-over card's primary button). */
-  restart(): void {
-    this.resetSystems();
-    this.ctx.run.phase = 'ready';
-    this.menuCam.release();
-    this.ctx.run.menu = 0;
-    this.beginRun();
-  }
-
-  /**
-   * Back to the home diorama without reloading anything: the world resets to the start of the
-   * district the run ended in and the camera sweeps from the chase pose round to the hero pose.
-   */
-  home(): void {
-    const from = this.ctx.run.phase;
-    if (from === 'running' || from === 'dead') return;
-    this.resetSystems();
-    this.ctx.run.phase = from === 'ready' ? 'paused' : from; // force the phase change below
-    if (from === 'ready') this.menuCam.snapHome();
-    else this.menuCam.comeHome();
-    this.setPhase('ready');
-    this.ctx.bus.emit('home', { fromRun: from !== 'ready' });
-  }
-
-  pause(): void {
-    if (this.ctx.run.phase !== 'running') return;
-    this.setPhase('paused');
-    this.ctx.bus.emit('pause', { paused: true });
-  }
-
-  resume(): void {
-    if (this.ctx.run.phase !== 'paused') return;
-    this.last = -1;
-    this.setPhase('running');
-    this.ctx.bus.emit('pause', { paused: false });
-  }
-
-  togglePause(): void {
-    if (this.ctx.run.phase === 'running') this.pause();
-    else if (this.ctx.run.phase === 'paused') this.resume();
-  }
-
-  run(): void {
-    const loop = (now: number): void => {
-      this.rafId = requestAnimationFrame(loop);
-      this.tick(now);
-    };
-    this.rafId = requestAnimationFrame(loop);
+    if (this.raf) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.run_);
   }
 
   stop(): void {
-    cancelAnimationFrame(this.rafId);
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
   }
 
-  /** One rendered frame. Public so tests can drive the game deterministically. */
+  /** One display frame. Public so tests can step the game deterministically. */
   tick(now: number): void {
-    const realDt = this.last < 0 ? 1 / 60 : Math.min(Math.max(0, (now - this.last) / 1000), Tuning.sim.maxFrameDt);
+    const run = this.run;
+    const p = this.player;
+    const t = this.time;
+    const realDt = Math.min(Tuning.sim.maxFrameDt, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    const f = this.frame;
-    const ctx = this.ctx;
-    const run = ctx.run;
-    const p = ctx.player;
-    f.realDt = realDt;
+    if (realDt > 0) this.fps += (1 / realDt - this.fps) * 0.05;
 
-    const paused = run.phase === 'paused';
-    let scale = 1;
-    if (this.hitstopLeft > 0) {
-      scale = this.hitstopScale;
-      this.hitstopLeft -= realDt;
-      if (this.hitstopLeft <= 0) this.hitstopScale = 1;
-    }
-    const simDt = paused ? 0 : realDt * scale;
-    if (this.launchT >= 0) {
+    // Home ⇄ run camera blend.
+    if (this.launching) {
       this.launchT += realDt;
-      if (this.launchT >= LAUNCH_LEAD) this.beginRun();
+      run.menu = Math.max(0, 1 - this.launchT / LAUNCH_ARC);
+      if (this.launchT >= LAUNCH_LEAD && run.phase === 'ready') this.beginRun();
+      if (this.launchT >= LAUNCH_ARC) this.launching = false;
+    } else if (this.homing) {
+      run.menu = Math.min(1, run.menu + realDt / HOME_ARC);
+      if (run.menu >= 1) this.homing = false;
     }
 
-    // --- fixed-step simulation
-    const H = Tuning.sim.step;
-    this.acc += simDt;
-    const steps = Math.floor(this.acc / H + 1e-6);
-    f.dt = H;
-    for (let i = 0; i < steps; i++) {
-      this.prevX = p.x;
-      this.prevY = p.y;
-      this.prevD = run.distance;
-      f.simTime += H;
-      run.simTime = f.simTime;
-      // Spread nowMs across the steps so input-buffer ages are accurate inside the frame.
-      f.nowMs = now - (steps - 1 - i) * H * 1000;
-      for (const s of this.systems) s.fixedUpdate?.(ctx, f);
+    // Hitstop scales simulation time only; the camera and UI keep real time.
+    let simDt = realDt;
+    if (this.stopFor > 0) {
+      this.stopFor -= realDt;
+      simDt *= this.stopScale;
     }
-    this.acc = Math.max(0, this.acc - steps * H);
+    const live = run.phase === 'running' || run.phase === 'dead';
+    if (!live) simDt = run.phase === 'paused' ? 0 : simDt;
 
-    // --- visuals see the state interpolated between the last two steps
-    const a = Math.min(1, this.acc / H);
-    f.alpha = a;
-    f.dt = simDt;
-    f.nowMs = now;
-    this.trueX = p.x;
-    this.trueY = p.y;
-    this.trueD = run.distance;
-    this.swapped = true;
-    // A teleport (blink, respawn) is not motion: never smear it across the step.
-    const jump = Math.abs(run.distance - this.prevD) > 4;
-    if (!jump) {
-      p.xSpring.value = this.prevX + (p.x - this.prevX) * a;
-      p.y = this.prevY + (p.y - this.prevY) * a;
-      run.distance = this.prevD + (run.distance - this.prevD) * a;
+    if (live) {
+      this.acc += simDt;
+      const steps = Math.floor(this.acc / H + 1e-6);
+      t.dt = H;
+      for (let i = 0; i < steps; i++) {
+        this.prevX = p.x;
+        this.prevY = p.y;
+        this.prevD = run.distance;
+        run.simTime += H;
+        t.simTime = run.simTime;
+        // Spread the frame's wall-clock span across its steps so input ages stay honest.
+        t.nowMs = now - (steps - 1 - i) * H * 1000;
+        for (let k = 0; k < this.fixed.length; k++) this.fixed[k].fixedUpdate!(this.ctx, t);
+        if (run.phase !== 'running' && run.phase !== 'dead') break;
+      }
+      this.acc -= steps * H;
+      if (run.phase === 'dead') {
+        this.deadT += realDt;
+        if (this.deadT >= DEATH_BEAT) this.finishRun();
+      }
+    } else this.acc = 0;
+
+    // Draw from interpolated state, then put the true state back.
+    const alpha = live ? this.acc / H : 1;
+    const tx = p.x;
+    const ty = p.y;
+    const td = run.distance;
+    if (live && Math.abs(td - this.prevD) < 4) {
+      p.x = this.prevX + (tx - this.prevX) * alpha;
+      p.y = this.prevY + (ty - this.prevY) * alpha;
+      run.distance = this.prevD + (td - this.prevD) * alpha;
     }
-    ctx.gfx.batches.begin();
-    for (const s of this.systems) s.frameUpdate?.(ctx, f);
-    ctx.gfx.batches.end();
-    ctx.rc.adapt(realDt);
-    ctx.rc.render();
-    if (this.swapped) {
-      p.xSpring.value = this.trueX;
-      p.y = this.trueY;
-      run.distance = this.trueD;
-      this.swapped = false;
-    }
-    if (run.phase === 'dead' && f.simTime - run.deathTime > 1.15) this.finishRun();
+    t.dt = simDt;
+    t.realDt = realDt;
+    t.alpha = alpha;
+    t.nowMs = now;
+    t.simTime = run.simTime;
+
+    this.cam.update(this.ctx, realDt);
+    this.rc.updateSun(p.x, p.supportY);
+    this.rc.batches.begin();
+    for (let k = 0; k < this.frame.length; k++) this.frame[k].frameUpdate!(this.ctx, t);
+    for (let k = 0; k < this.extras.length; k++) this.extras[k].frameUpdate!(this.ctx, t);
+    this.rc.batches.end();
+    this.rc.render();
+    this.rc.adapt(realDt);
+
+    p.x = tx;
+    p.y = ty;
+    run.distance = td;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Run lifecycle
+
+  private resetRun(): void {
+    const run = this.run;
+    Object.assign(run, RESET);
+    run.rank = this.save.data.rank;
+    this.gen.reset(this.course, (this.ctx.rng.next() * 0xffffffff) >>> 0);
+    this.gen.fill(this.course, 0);
+    this.cam.reset();
+    for (const s of this.fixed) s.reset?.(this.ctx);
+    for (const s of this.frame) s.reset?.(this.ctx);
+    for (const s of this.extras) s.reset?.(this.ctx);
+    this.acc = 0;
+    this.deadT = 0;
+    this.stopFor = 0;
+    this.prevX = this.prevY = this.prevD = 0;
+    this.rc.resetStats();
+  }
+
+  private setPhase(phase: RunPhase): void {
+    if (this.run.phase === phase) return;
+    this.run.phase = phase;
+    this.input.enabled = phase === 'running';
+    if (phase !== 'running') this.input.resetGestures();
+    this.onPhaseChange?.(phase);
+  }
+
+  get phase(): RunPhase {
+    return this.run.phase;
+  }
+
+  get isLaunching(): boolean {
+    return this.launching;
+  }
+
+  /** RUN on the home page. */
+  launch(): void {
+    if (this.run.phase !== 'ready' || this.launching) return;
+    this.launching = true;
+    this.homing = false;
+    this.launchT = 0;
+    this.cam.setShowcase('none');
+    this.bus.emit('launch');
+  }
+
+  private beginRun(): void {
+    this.run.rank = this.save.data.rank;
+    this.goals.startRun();
+    this.setPhase('running');
+    this.bus.emit('runStart');
+  }
+
+  /** Straight back into a fresh run from the results: synchronous, no fade, no home page. */
+  restart(): void {
+    if (this.run.phase !== 'over' || !this.canLeaveResults()) return;
+    this.run.menu = 0;
+    this.launching = this.homing = false;
+    this.resetRun();
+    this.setPhase('ready');
+    this.beginRun();
+  }
+
+  home(): void {
+    if (this.run.phase !== 'over' && this.run.phase !== 'paused') return;
+    if (this.run.phase === 'over' && !this.canLeaveResults()) return;
+    this.resetRun();
+    this.launching = false;
+    this.homing = true;
+    this.setPhase('ready');
+    this.bus.emit('home', { fromRun: true });
+  }
+
+  private canLeaveResults(): boolean {
+    return performance.now() - this.overAt > OVER_GUARD_MS;
+  }
+
+  pause(): void {
+    if (this.run.phase !== 'running') return;
+    this.setPhase('paused');
+    this.bus.emit('pause', { paused: true });
+  }
+
+  resume(): void {
+    if (this.run.phase !== 'paused') return;
+    this.last = performance.now();
+    this.setPhase('running');
+    this.bus.emit('pause', { paused: false });
+  }
+
+  togglePause(): void {
+    if (this.run.phase === 'running') this.pause();
+    else this.resume();
+  }
+
+  /** Space / Enter / tap on the big button, whatever the screen. */
+  primary(): void {
+    const ph = this.run.phase;
+    if (ph === 'ready') this.launch();
+    else if (ph === 'over') this.restart();
+    else if (ph === 'paused') this.resume();
+  }
+
+  private finishRun(): void {
+    const run = this.run;
+    const save = this.save;
+    const rankBefore = save.data.rank;
+    const { goals, gained } = this.goals.finishRun(run);
+    const newBest = save.recordRun(run.score, Math.floor(run.distance), run.coins, run.relics);
+    this.overAt = performance.now();
+    this.setPhase('over');
+    if (gained > 0) this.bus.emit('rankUp', { rank: save.data.rank });
+    this.bus.emit('gameOver', {
+      distance: Math.floor(run.distance),
+      coins: run.coins,
+      relics: run.relics,
+      score: run.score,
+      best: save.data.best,
+      newBest,
+      peakFlow: run.peakFlow,
+      cause: run.deathCause ?? 'crash',
+      goals,
+      rank: save.data.rank,
+      rankedUp: save.data.rank > rankBefore,
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Settings
+
+  applySettings(): void {
+    const s = this.save.data.settings;
+    this.rc.setQuality(s.quality);
+    this.rc.setShadows(s.shadows);
+    this.cam.shakeScale = s.shake;
+    this.input.deadzonePx = 40 - s.swipe * 26;
+    this.onSettings?.();
+  }
+
+  updateSettings(patch: Partial<Settings>): void {
+    Object.assign(this.save.data.settings, patch);
+    this.save.commit();
+    this.applySettings();
+  }
+
+  toggleMute(): void {
+    this.updateSettings({ muted: !this.save.data.settings.muted });
+  }
+
+  resetSave(): void {
+    this.save.reset();
+    this.applySettings();
+    this.rig.setStyle(this.save.data.cloak, this.save.data.glider);
+    this.bus.emit('style');
+  }
+
+  setStyle(cloak: string, glider: string): void {
+    const d = this.save.data;
+    d.cloak = cloak;
+    d.glider = glider;
+    this.save.commit();
+    this.rig.setStyle(cloak, glider);
+    this.bus.emit('style');
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Wiring
+
+  private buzz(ms: number): void {
+    if (!this.save.data.settings.haptics || !('vibrate' in navigator)) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    navigator.vibrate(ms);
+  }
+
+  /** Camera and haptic punctuation for gameplay events. */
+  private wireFeel(): void {
+    const bus = this.bus;
+    const cam = this.cam;
+    bus.on('land', (e) => cam.addDip(e.impact * 0.3));
+    bus.on('slam', () => {
+      cam.addTrauma(0.42);
+      cam.addDip(0.3);
+      this.buzz(18);
+    });
+    bus.on('shatter', () => {
+      cam.addTrauma(0.5);
+      cam.kickFov(3);
+      this.buzz(22);
+    });
+    bus.on('dash', () => cam.kickFov(5));
+    bus.on('bounce', () => cam.kickFov(4));
+    bus.on('ring', () => cam.kickFov(6));
+    bus.on('stumble', () => {
+      cam.addTrauma(0.6);
+      this.ctx.hitstop(0.06, 0.15);
+      this.buzz(40);
+    });
+    bus.on('death', () => {
+      this.deadT = 0;
+      cam.addTrauma(0.9);
+      this.ctx.hitstop(0.09, 0.05);
+      this.buzz(90);
+      this.setPhase('dead');
+    });
+  }
+
+  private wireKeys(): void {
+    this.input.onKey = (code) => {
+      if (code === 'Escape') {
+        if (this.onEscape?.()) return;
+        if (this.run.phase === 'running' || this.run.phase === 'paused') this.togglePause();
+        return;
+      }
+      if (this.uiBlocked?.()) return;
+      if (code === 'KeyM') return this.toggleMute();
+      if (code === 'F4') {
+        this.ctx.debug.boxes = !this.ctx.debug.boxes;
+        return;
+      }
+      if (code === 'F3') {
+        this.ctx.debug.overlay = !this.ctx.debug.overlay;
+        return;
+      }
+      const ph = this.run.phase;
+      if (ph === 'paused') return this.resume();
+      if (code === 'KeyP' && ph === 'running') return this.pause();
+      if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') {
+        if (ph === 'ready' || ph === 'over') this.primary();
+        return;
+      }
+      if (ph === 'over') {
+        if (code === 'KeyR') this.restart();
+        else if (code === 'KeyH') this.home();
+      }
+    };
   }
 }
+
+/** Everything a new run starts from. The phase and the camera blend belong to the screen flow, not the run. */
+const RESET: Partial<RunState> = (() => {
+  const r: Partial<RunState> = freshRun();
+  delete r.menu;
+  delete r.phase;
+  return r;
+})();
