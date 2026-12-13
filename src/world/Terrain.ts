@@ -30,7 +30,9 @@ export const HOUSE = { x: AXIS_X, z: zOf(PLAN.gate) };
 
 /** The lift wheel's rock table and the shelf pool under the gap. */
 export const BUTTE = { x: -26, z: -160, rx: 30, rz: 21, top: -19.2 };
-export const SHELF = { x: AXIS_X + 6, z: zOf(PLAN.lip) - 3, rx: 30, rz: 15, top: -24 };
+// Close under the broken span. A runner's sight line into the gap is shallow, so the pool has to lie only a
+// few metres down to be seen at all: at -6 it shows beside the bridge on the approach and under the bounce.
+export const SHELF = { x: AXIS_X + 6, z: zOf(PLAN.lip) - 3, rx: 30, rz: 15, top: -6.4 };
 
 const V = PLAN.valleyY;
 

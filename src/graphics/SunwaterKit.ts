@@ -168,7 +168,9 @@ function buildMaterials(tex: Record<TexName, Texture | null>): Record<string, Ma
     Water: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: 1.1, ripple: 0.5 }),
     /** The same running water seen from a module that had to be turned round: flows the other way along its UVs. */
     WaterBack: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: -1.1, ripple: 0.5 }),
-    WaterStill: patch(std('Water', 0.05, 0, { envMapIntensity: 1.8 }), { flow: 0, ripple: 0.22 }),
+    // Pools lie in the shade of the cliffs they sit under; open water there still shows the sky, so it carries
+    // a little light of its own instead of going to black.
+    WaterStill: patch(std('Water', 0.05, 0, { envMapIntensity: 1.8, emissive: 0x2f9c94, emissiveIntensity: 0.38 }), { flow: 0, ripple: 0.22 }),
     WaterFall: patch(new MeshBasicMaterial({ color: HEX.WaterFall, vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false }), { lit: false, fall: true }),
     Glow: patch(std('Glow', 0.5, 0, { emissiveIntensity: 1 }), { tag: 'glow' }),
     GlowPulse: patch(std('Glow', 0.4, 0.3), { pulse: true }),

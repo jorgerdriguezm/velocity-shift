@@ -135,14 +135,15 @@ export class Scenery implements System {
           this.crowns[Math.floor(hash1(id * 6.6) * 3)].put(x, top, D - d, 0.8 + hash1(id * 9.1) * 0.4, ry);
           if (hash1(id * 2.2) > 0.4) this.shrubs.put(x + 2.4 * s, top + 0.2, D - d + 1.5, 0.9, ry);
         }
-      const m0 = Math.max(Math.floor((WILD - 100) / MESA_STEP), Math.floor((D - 80) / MESA_STEP));
+      // The first mesas stand back from the court and well out to the sides, so none rises behind the dome.
+      const m0 = Math.max(Math.ceil((WILD + 40) / MESA_STEP), Math.floor((D - 80) / MESA_STEP));
       const m1 = Math.floor((D + VIEW) / MESA_STEP);
       for (let k = m0; k <= m1; k++)
         for (let j = 0; j < 2; j++) {
           const id = k * 2 + j;
           const side = j ? 1 : -1;
           const d = k * MESA_STEP + hash1(id * 4.7) * 26;
-          const x = side * (60 + hash1(id * 3.1) * 70);
+          const x = side * (60 + hash1(id * 3.1) * 70 + Math.max(0, 1 - (d - WILD) / 320) * 60);
           const s = 0.9 + hash1(id * 6.1) * 0.6;
           this.mesas[id & 1].put(x, -82 + hash1(id * 8.9) * 14, D - d, s, hash1(id) * 6.283, s * (0.85 + hash1(id * 2.1) * 0.3));
         }

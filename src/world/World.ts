@@ -372,6 +372,13 @@ export class World {
         const wx = x + (p.x * c + p.z * sn) * s;
         const wz = z + (-p.x * sn + p.z * c) * s;
         const wy = y + p.y * s;
+        // Nothing on the two corners of the landing: that is where the rills fall, and the runner must see them.
+        if (Math.abs(wx - AXIS_X) < 20 && Math.abs(wz - zOf(PLAN.landing)) < 14 && wy > -12) {
+          q();
+          q();
+          q();
+          continue;
+        }
         if (q() < 0.28) far.add(q() < 0.5 ? oaksLo[Math.floor(q() * 3)] : q() < 0.5 ? pinesLo[0] : cypsLo[0], wx, wy - 0.3, wz, 0.7 + q() * 0.5, q() * 6);
         else far.add(shrubs[Math.floor(q() * 2)], wx, wy - 0.2, wz, 1.2 + q() * 1.6, q() * 6);
       }
@@ -424,7 +431,9 @@ export class World {
         [-520, -760, 2.2, 0, 1.0],
         [-640, -430, 2.0, 1, 0.9],
         [-300, -1100, 2.4, 1, 1.2],
-        [200, -1150, 2.6, 0, 1.3],
+        // Kept low: this one lies straight behind the glasshouse as seen from the bridge, and the dome has to
+        // stand above the ridge line, against the sky.
+        [200, -1150, 2.6, 0, 0.42],
         [620, -900, 2.4, 1, 1.1],
       ] as const
     ).forEach(([x, z, s, k, sy], i) => far.add(ridgeA[k], x, -100, z, s, i * 1.3, sy * s * 0.6));
@@ -557,21 +566,22 @@ export class World {
     const zG = zOf(PLAN.gate);
 
     // Second layer of water: the shelf pool under the broken span, and its weir down to the river.
-    water.add(this.still, disc(SHELF.rx * 0.74, SHELF.rz * 0.7, this.tone[0], this.tone[1]), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
+    water.add(this.still, disc(SHELF.rx * 0.8, SHELF.rz * 0.8, this.tone[0], this.tone[1]), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
     if (st) {
       const fall = st.prop('AqFall45', { far: 600 });
-      fall.add(SHELF.x - 14, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.86, 0, 1.6, 1);
-      fall.add(SHELF.x + 10, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.9, 0.2, 1.2, 1);
+      fall.add(SHELF.x - 14, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.86, 0, 1.6, 1.5);
+      fall.add(SHELF.x + 10, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.9, 0.2, 1.2, 1.5);
     }
 
     // First layer, close enough to feel: the terrace rills overflow through spouts in the landing's face,
     // either side of the gap, and the wind carries their spray across the jump.
     for (const sx of [-1, 1]) {
       const fx = X + sx * RILL_X;
-      if (st) st.prop('AqFall20', { far: 420 }).add(fx, -0.9, zL + 1.0, Math.PI);
+      // A 20 m sheet cut to the 6 m between the spout and the pool.
+      if (st) st.prop('AqFall20', { far: 420 }).add(fx, -0.9, zL + 1.0, Math.PI, 1.5, 0.3);
       this.emitters.push(
         { x: fx, y: -1.2, z: zL + 1.6, spread: 0.7, vx: -sx * 1.6, vy: 3.2, vz: 3.6, jitter: 2.6, life: 1.7, size: 0.2, count: 26, weight: 0.7, opacity: 0.5 },
-        { x: fx - sx * 1.5, y: -3, z: zL + 4, spread: 2.2, vx: -sx * 1.4, vy: 2.6, vz: 0.6, jitter: 1.6, life: 4.2, size: 3.0, count: 9, weight: 0.02, opacity: 0.15 },
+        { x: fx - sx * 1.5, y: -2.4, z: zL + 4, spread: 2.2, vx: -sx * 1.4, vy: 2.6, vz: 0.6, jitter: 1.6, life: 4.2, size: 3.0, count: 9, weight: 0.02, opacity: 0.15 },
         ...splash(fx, SHELF.top + 0.8, zL + 2.5, 2.0, 1.1),
       );
     }
