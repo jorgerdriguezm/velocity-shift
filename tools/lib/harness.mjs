@@ -101,7 +101,8 @@ export async function openGame(ctx, url, { errors } = {}) {
     });
   }
   await page.goto(url);
-  await page.waitForFunction(() => !!window.__vs, null, { timeout: 30000 });
+  // The glasshouse models stream in after the first frame; a build from before that has no such flag.
+  await page.waitForFunction(() => !!window.__vs && window.__vs.assetsSettled !== false, null, { timeout: 60000 });
   await page.evaluate(() => {
     const b = document.getElementById('boot');
     if (b) b.style.display = 'none';

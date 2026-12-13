@@ -249,6 +249,20 @@ export class Renderer {
     }
   }
 
+  /**
+   * The same for objects added after boot (models that stream in): their programs are compiled in the
+   * background (parallel shader compile where the driver has it), so nothing waits on them mid-run.
+   */
+  warm(root: Object3D): void {
+    const saved: [Object3D, boolean][] = [];
+    root.traverse((o) => {
+      saved.push([o, o.visible]);
+      o.visible = true;
+    });
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    for (const [o, v] of saved) o.visible = v;
+  }
+
   render(): void {
     const info = this.renderer.info;
     info.reset();

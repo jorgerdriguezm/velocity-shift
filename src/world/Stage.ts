@@ -93,9 +93,13 @@ export class Prop {
     return out.fromArray(this.mats, i * 16);
   }
 
+  private built = false;
+
+  /** Make the meshes. Safe to call again: pieces that arrive later are built then, the rest are left alone. */
   build(root: Group): void {
     const n = this.count;
-    if (n === 0) return;
+    if (n === 0 || this.built) return;
+    this.built = true;
     this.e = Float32Array.from(this.mats);
     // One bound for every copy at every level: copies never leave their places.
     const bound = new Sphere();

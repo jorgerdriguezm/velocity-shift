@@ -62,7 +62,10 @@ for (const f of files) {
     fam.get(m[1])[m[2]] = n;
     have.add(m[1]);
   }
-  for (const n of r.nodes) have.add(n.name.replace(/_(LOD\d|SHADOW)$/, ''));
+  for (const n of r.nodes) {
+    have.add(n.name);
+    have.add(n.name.replace(/_(LOD\d|SHADOW)$/, ''));
+  }
   for (const [base, lv] of fam) {
     if (!lv.LOD0 && !lv.SHADOW && !lv.FAR) continue;
     if (!lv.LOD0 && lv.LOD1) err(f, `${base}: has _LOD1 but no _LOD0`);

@@ -106,7 +106,15 @@ async function boot(): Promise<void> {
   };
   const pauseAct = (e: Event): void => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pz]');
-    if (!el) return;
+    if (!el) {
+      // "any key or tap resumes": a tap on the dimmed scene beside the card counts; one on the card itself does not.
+      if (!(e.target as HTMLElement).closest('.pz-card') && !settings.isOpen) {
+        e.stopPropagation();
+        e.preventDefault();
+        game.resume();
+      }
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     if (el.dataset.pz === 'settings') settings.open();

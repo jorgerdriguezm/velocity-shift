@@ -110,7 +110,17 @@ export class Game {
   /** Called after any setting changes (audio levels, UI refresh). */
   onSettings: (() => void) | null = null;
 
+  /** The authored world and the endless scenery (tools reach the relic pulse through it). */
+  readonly scenery: Scenery;
+
+  /** False until every model that streams in behind the first screen has landed (or failed). Tools wait on it. */
+  assetsSettled = false;
+
+  /** F3 / F4 only exist in a `?debug` session: a normal player has no way into the debug views. */
+  private readonly debugKeys: boolean;
+
   constructor(canvas: HTMLCanvasElement, debug: { boxes: boolean; overlay: boolean }, assets: AssetManager) {
+    this.debugKeys = debug.overlay || debug.boxes;
     this.rc = new Renderer(canvas);
     this.input = new InputManager(canvas);
     this.cam = new CameraRig(this.rc);
@@ -143,7 +153,10 @@ export class Game {
     if (assets.explorer) this.rig.useModel(assets.explorer);
     this.guardian = new Guardian(this.rc, fx);
     const rules = new Rules(this.gen, this.goals);
-    const scenery = new Scenery(this.rc, assets.kit, assets.study);
+    const scenery = (this.scenery = new Scenery(this.rc, assets.kit, assets.study));
+    void (assets.kit?.late ?? Promise.resolve()).then(() => {
+      this.assetsSettled = true;
+    });
     // The relic on the landing wakes the pipes; the one under the dome is its own reward.
     this.bus.on('relic', () => {
       if (Math.abs(this.run.distance - PLAN.relic) < 12) scenery.world.firePulse();
@@ -479,12 +492,10 @@ export class Game {
       }
       if (this.uiBlocked?.()) return;
       if (code === 'KeyM') return this.toggleMute();
-      if (code === 'F4') {
-        this.ctx.debug.boxes = !this.ctx.debug.boxes;
-        return;
-      }
-      if (code === 'F3') {
-        this.ctx.debug.overlay = !this.ctx.debug.overlay;
+      if (code === 'F4' || code === 'F3') {
+        if (!this.debugKeys) return;
+        if (code === 'F4') this.ctx.debug.boxes = !this.ctx.debug.boxes;
+        else this.ctx.debug.overlay = !this.ctx.debug.overlay;
         return;
       }
       const ph = this.run.phase;

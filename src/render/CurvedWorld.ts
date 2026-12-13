@@ -324,9 +324,9 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
           float cwD = uPulse.y - vCwT.z;
           float cwP = uPulse.x - cwD;
           // A hot front with a tail that cools behind it; the pipe keeps a faint ember once lit.
-          float cwHot = exp( -cwP * cwP * 0.02 ) * step( 0.0, cwP ) + exp( -cwP * cwP * 0.4 ) * step( cwP, 0.0 );
+          float cwHot = exp( -cwP * cwP * 0.006 ) * step( 0.0, cwP ) + exp( -cwP * cwP * 0.4 ) * step( cwP, 0.0 );
           float cwLit = smoothstep( 0.0, 6.0, cwP ) * ( 0.55 + 0.25 * sin( uTime * 3.0 + cwD * 0.35 ) );
-          cwPulse = 0.12 + cwHot * 2.6 + cwLit * uPulse.z;
+          cwPulse = 0.12 + cwHot * 3.4 + cwLit * uPulse.z;
         }`;
       f = lit
         ? f.replace('#include <color_fragment>', `#include <color_fragment>

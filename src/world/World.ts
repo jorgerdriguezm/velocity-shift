@@ -105,13 +105,19 @@ const BX = (LEG2_END.x - TOWER.x) / leg2Len;
 const BZ = (LEG2_END.z - TOWER.z) / leg2Len;
 const LEG2_YAW = Math.atan2(-BZ, BX);
 /** The lift wheel: 7 m in front of the arcade (south), its axle west of the hero bay's west pier. */
-const WHEEL_BACK = 25.7;
+// Chosen so the wheel's delivery basin (14 m toward the bridge from the axle) lines up with the closure
+// block at the head of the channel, 0.9 m west of the terminal pier.
+const WHEEL_BACK = 26.9;
 const WHEEL_FRONT = 7;
 export const WHEEL = { x: CROSS.x - AX * WHEEL_BACK - AZ * WHEEL_FRONT, y: -1.5, z: CROSS.z - AZ * WHEEL_BACK + AX * WHEEL_FRONT, r: 15 };
 /** Channel water level above the deck datum. */
 const CHANNEL_Y = 13;
 
-const GLASS_FAR_UNTIL = 392;
+/** The terrace rills, and the water arches in the gate they run into (glasshouse manifest). */
+const RILL_X = 11;
+/** How fast the relic's pulse runs down the pipes (m/s): well ahead of any runner, slow enough to follow by eye. */
+const PULSE_SPEED = 40;
+const GLASS_FAR_UNTIL = 300;
 
 /** Pieces that move. */
 interface Spinner {
@@ -151,9 +157,14 @@ export class World {
   private readonly gTerrace = new Group();
   private readonly water: Material;
   private readonly still: Material;
+  /** Vertex tones of code-built water (deep middle, pale edge): the kit's water material brings its own base colour. */
+  private readonly tone: [number, number];
   /** Track distance of the relic's pulse front; negative while dormant. */
   private pulse = -1;
   private pulseLit = 0;
+  private houseUp = false;
+  /** Called when the glasshouse is stood up after boot (its shaders still have to be compiled). */
+  onRaise: (() => void) | null = null;
 
   /** Development comparison: the supplied study, shown instead of the shipped arcade's first leg. */
   private readonly study: Object3D | null;
@@ -178,6 +189,7 @@ export class World {
     this.stage = kit ? new Stage(this.root, kit) : null;
     this.water = kit?.mats.Water ?? Mats.pool;
     this.still = kit?.mats.WaterStill ?? Mats.pool;
+    this.tone = kit?.mats.Water ? [0xb9ddd6, 0xffffff] : [0x2f8f8a, 0x74c4b6];
     this.root.add(this.gGarden, this.gTerrace);
     const far = new Placer();
     const water = new Merger();
@@ -197,12 +209,15 @@ export class World {
       near.build(this.gTerrace, true);
       stone.build(this.gTerrace, true);
     }
-    this.buildGlasshouse();
     this.buildBeyond(far);
 
     far.build(this.root, false);
     water.build(this.root, false, 1);
     this.stage?.build();
+    // The glasshouse file streams in behind the first screen: stand it up now if it is already here,
+    // otherwise as soon as it lands.
+    if (kit?.loaded.has('glasshouse')) this.raiseHouse();
+    else void kit?.late.then(() => this.raiseHouse());
     if (SHAFTS.length) this.gGarden.add(lightShafts(SHAFTS));
     if (this.emitters.length) this.root.add(spray(this.emitters));
     WorldUniforms.uPulse.value.set(-1e6, AXIS_SLIP, 0, 0);
@@ -221,11 +236,15 @@ export class World {
       st.prop('RootWall_A', { near: 90, cast: true }).add(-6.6, 0, -30);
       st.prop('RootWall_B', { near: 90, cast: true }).add(6.6, 0, -50, Math.PI);
       st.prop('ExitGate', { near: 130, mid: 320, cast: true }).add(0, 0, -(PLAN.gardenEnd - 4));
-      // Rills behind railings along both sides of the walk, broken where the roots and walls come close.
+      // Rills behind railings along both sides of the walk.
+      // The module's railing is on its local +X and its water runs toward local −Z: the right-hand
+      // run is the same module turned round, with its water running back the other way to match.
       const rail = st.prop('RillRail', { near: 70, mid: 220, far: 460 });
+      const railR = st.prop('RillRail', { near: 70, mid: 220, far: 460, swap: { Water: 'WaterBack' } }, 'RillRail:right');
       for (let z = 22; z > -84; z -= 8) {
-        if (!(z <= -22 && z > -40)) rail.add(-4.75, 0, z);
-        if (!(z <= -42 && z > -58)) rail.add(4.75, 0, z - 8, Math.PI);
+        // Unbroken past the root walls: their toes stop at the trough's outer edge.
+        rail.add(-4.75, 0, z);
+        railR.add(4.75, 0, z - 8, Math.PI);
       }
       const fernA = st.prop('Fern_A', { near: 60, far: 160 });
       const fernB = st.prop('Fern_B', { near: 60, far: 160 });
@@ -237,10 +256,10 @@ export class World {
         const sx = i % 2 ? -1 : 1;
         const x = sx * (6.2 + rr() * 5.5);
         const k = rr();
-        if (k < 0.34) fernA.add(x, groundAt(x, z), z, rr() * 6.28, 0.8 + rr() * 0.6);
-        else if (k < 0.62) fernB.add(x, groundAt(x, z), z, rr() * 6.28, 0.8 + rr() * 0.6);
-        else if (k < 0.8) shA.add(x + sx * 1.5, groundAt(x, z) - 0.05, z, rr() * 6.28, 0.9 + rr() * 0.4);
-        else shB.add(x + sx * 3, groundAt(x, z) - 0.05, z, rr() * 6.28, 0.9 + rr() * 0.3);
+        if (k < 0.34) fernA.add(x, groundAt(x, z), z, rr() * 6.28, 0.5 + rr() * 0.3);
+        else if (k < 0.62) fernB.add(x, groundAt(x, z), z, rr() * 6.28, 0.5 + rr() * 0.3);
+        else if (k < 0.8) shA.add(x + sx * 1.5, groundAt(x, z) - 0.05, z, rr() * 6.28, 0.7 + rr() * 0.3);
+        else shB.add(x + sx * 3, groundAt(x, z) - 0.05, z, rr() * 6.28, 0.65 + rr() * 0.25);
       }
       for (const [x, z, ry] of [
         [-8.2, 8, 1.57],
@@ -251,8 +270,9 @@ export class World {
       ] as const)
         bed.add(x, 0, z, ry);
       const vineA = st.prop('HangingVine_A', { near: 70, far: 220 });
-      vineA.add(-6.1, 4.2, -27, Math.PI / 2);
-      vineA.add(6.1, 3.0, -52, -Math.PI / 2);
+      // Anchored on the coped wall sections (garden manifest: vineAnchors); +Y of the piece points out of the wall.
+      vineA.add(-6.45, 4.2, -35.2, -Math.PI / 2);
+      vineA.add(6.45, 3.06, -50.2, Math.PI / 2);
     }
 
     // Old masonry the garden grew around: a ruined colonnade and wall ends, kept well off the walk.
@@ -429,7 +449,7 @@ export class World {
     }
 
     // Water, third layer: the river on the gorge floor.
-    water.add(this.water, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.7, 7.5, 150, 0x2f8f8a, 0x74c4b6), 0, 0, 0);
+    water.add(this.water, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.7, 7.5, 150, this.tone[0], this.tone[1]), 0, 0, 0);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -471,24 +491,29 @@ export class World {
     // Face normals of a bay: +Y in its file is −Z in game axes, turned by the bay's yaw.
     const faceN = (yaw: number, side: 1 | -1): { x: number; z: number; yaw: number } => ({ x: -Math.sin(yaw) * side, z: -Math.cos(yaw) * side, yaw: side > 0 ? yaw : yaw + Math.PI });
     const HALF_DEPTH = 2.6;
+    /** Underside of the channel beam: leaks hang from here. */
+    const LEAK_Y = 10.9;
 
     // Leg 1: terminal pier, hero bay over the route, two bays to the corner tower.
     const w0 = { x: CROSS.x - AX * 12, z: CROSS.z - AZ * 12 };
     if (!this.study) standPier(w0.x, w0.z, AQ_YAW);
     if (!this.study) run(w0.x, w0.z, AX, AZ, AQ_YAW, [24, ...LEG1], (i, cx, cz) => {
       if (i === 1) {
-        // A leak on the approach face, where the runner looks straight at it.
+        // A leak on the approach face, where the runner looks straight at it: hung from the beam on a
+        // pier line, so the stain and the dribble have masonry behind them.
         const f = faceN(AQ_YAW, -1);
-        leaks[0].add(cx + f.x * HALF_DEPTH + AX * 5, 9.5, cz + f.z * HALF_DEPTH + AZ * 5, f.yaw);
+        leaks[0].add(cx + f.x * HALF_DEPTH + AX * 9, LEAK_Y, cz + f.z * HALF_DEPTH + AZ * 9, f.yaw);
       }
     });
+    // The head of the channel: a closure block on the terminal pier, where the lift's flume comes in.
+    if (!this.study) st.prop('AqEnd', { near: 150, mid: 2000 }).add(w0.x, 0, w0.z, AQ_YAW);
     st.prop('AqTower', { near: 190, mid: 2000, cast: true, shadowRange: 90 }).add(TOWER.x, 0, TOWER.z, AQ_YAW);
     feet[1].add(TOWER.x, -30, TOWER.z, 1.1, 1.5);
 
     // Leg 2: north along the wall. Spillways alternate sides; the last one feeds the shelf pool under the gap.
     const l0 = { x: TOWER.x + BX * TOWER_GAP, z: TOWER.z + BZ * TOWER_GAP };
     standPier(l0.x, l0.z, LEG2_YAW);
-    const end = run(l0.x, l0.z, BX, BZ, LEG2_YAW, LEG2, (i, cx, cz) => {
+    const end = run(l0.x, l0.z, BX, BZ, LEG2_YAW, LEG2, (i, cx, cz, len) => {
       const west = faceN(LEG2_YAW, 1);
       const east = faceN(LEG2_YAW, -1);
       if (i === 1 || i === 4) {
@@ -496,7 +521,7 @@ export class World {
         spill.add(cx + f.x * HALF_DEPTH, CHANNEL_Y, cz + f.z * HALF_DEPTH, f.yaw);
         (i === 1 ? fall90 : fall45).add(cx + f.x * (HALF_DEPTH + 1.1), CHANNEL_Y - 2.6, cz + f.z * (HALF_DEPTH + 1.1), f.yaw);
       }
-      if (i === 2 || i === 5) leaks[i === 2 ? 1 : 0].add(cx + west.x * HALF_DEPTH + BX * 4, 9.5, cz + west.z * HALF_DEPTH + BZ * 4, west.yaw);
+      if (i === 2 || i === 5) leaks[i === 2 ? 1 : 0].add(cx + west.x * HALF_DEPTH + (BX * len) / 2, LEAK_Y, cz + west.z * HALF_DEPTH + (BZ * len) / 2, west.yaw);
       if (i === LEG2.length - 1) {
         // First layer of water at the gap: the channel empties over the route's right shoulder.
         spill.add(cx + west.x * HALF_DEPTH, CHANNEL_Y, cz + west.z * HALF_DEPTH, west.yaw);
@@ -511,7 +536,8 @@ export class World {
     frame.add(WHEEL.x, WHEEL.y, WHEEL.z, AQ_YAW);
     const wheel = st.prop('LiftWheel', { near: 190, mid: 2000, cast: true, shadowRange: 110 });
     this.spinners.push({ prop: wheel, i: wheel.add(WHEEL.x, WHEEL.y, WHEEL.z, AQ_YAW), x: WHEEL.x, y: WHEEL.y, z: WHEEL.z, yaw: AQ_YAW, speed: 0.34 });
-    st.prop('LiftPool', { near: 190, mid: 2000 }).add(WHEEL.x - AX * 6, WHEEL.y - WHEEL.r + 0.9, WHEEL.z - AZ * 6, AQ_YAW);
+    // Set so the frame's long overflow veil (it lands 18–19 m toward the bridge) falls inside the basin.
+    st.prop('LiftPool', { near: 190, mid: 2000 }).add(WHEEL.x - AX * 3.5, WHEEL.y - WHEEL.r + 0.9, WHEEL.z - AZ * 3.5, AQ_YAW);
     const fl = faceN(AQ_YAW, 1);
     st.prop('LiftFlume', { near: 190, mid: 2000 }).add(WHEEL.x + AX * 14, CHANNEL_Y, WHEEL.z + AZ * 14, fl.yaw);
     // Where the wheel's buckets break the surface, and where the flume drops its water into the channel.
@@ -531,7 +557,7 @@ export class World {
     const zG = zOf(PLAN.gate);
 
     // Second layer of water: the shelf pool under the broken span, and its weir down to the river.
-    water.add(this.still, disc(SHELF.rx * 0.74, SHELF.rz * 0.7, 0x3aa39a, 0x8fd6c6), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
+    water.add(this.still, disc(SHELF.rx * 0.74, SHELF.rz * 0.7, this.tone[0], this.tone[1]), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
     if (st) {
       const fall = st.prop('AqFall45', { far: 600 });
       fall.add(SHELF.x - 14, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.86, 0, 1.6, 1);
@@ -541,7 +567,7 @@ export class World {
     // First layer, close enough to feel: the terrace rills overflow through spouts in the landing's face,
     // either side of the gap, and the wind carries their spray across the jump.
     for (const sx of [-1, 1]) {
-      const fx = X + sx * 8;
+      const fx = X + sx * RILL_X;
       if (st) st.prop('AqFall20', { far: 420 }).add(fx, -0.9, zL + 1.0, Math.PI);
       this.emitters.push(
         { x: fx, y: -1.2, z: zL + 1.6, spread: 0.7, vx: -sx * 1.6, vy: 3.2, vz: 3.6, jitter: 2.6, life: 1.7, size: 0.2, count: 26, weight: 0.7, opacity: 0.5 },
@@ -567,38 +593,17 @@ export class World {
 
     // Rills carry the aqueduct's water down both sides of the walk and in through the gate's water arches.
     for (const sx of [-1, 1]) {
-      stone.add(Mats.stone, rillTrough(zL - 12, zG + 2, X + sx * 8), 0, 0, 0);
-      water.add(this.water, ribbon(() => X + sx * 8, undefined, () => 0.34, 0.5, 2, 0x3fa69c, 0x9fe0d0, zL - 12.6, zG + 2), 0, 0, 0);
+      stone.add(Mats.stone, rillTrough(zL - 1.2, zG + 4, X + sx * RILL_X), 0, 0, 0);
+      water.add(this.water, ribbon(() => X + sx * RILL_X, undefined, () => 0.34, 0.5, 2, this.tone[0], this.tone[1], zL - 1.2, zG + 4), 0, 0, 0);
     }
 
     if (st) {
-      // The relic's pulse: a brass sun under the relic, pipes along the kerbs, three flowers at the portico.
-      const swap = { Glow: 'GlowPulse' };
-      st.prop('PulseSource', { near: 120, far: 400, swap }).add(X, 0.02, zOf(PLAN.relic));
-      const pipe = st.prop('PipeRun', { near: 90, mid: 260, far: 520, swap });
-      for (let d = PLAN.relic + 4; d < PORTICO[0] - 4; d += 8) for (const sx of [-1, 1]) pipe.add(X + sx * 4.35, 0, zOf(d));
-      const col = st.prop('PorticoColumn', { near: 150, mid: 420, cast: true, shadowRange: 100 });
-      const ring = st.prop('PetalRing', { near: 150, mid: 420 });
-      PORTICO.forEach((d, k) => {
-        for (const sx of [-1, 1]) col.add(X + sx * 7.5, 0, zOf(d), k * 2.1 + (sx > 0 ? 1.3 : 0));
-        ring.add(X, 10.5, zOf(d), 0);
-        for (let j = 0; j < 8; j++) {
-          const name = `Petal_0${j}`;
-          const node = st.kit.levels(name).lod[0];
-          if (!node) continue;
-          const prop = st.prop(name, { near: 400, far: 520 });
-          const base = new Matrix4().compose(new Vector3(X + node.home.x, 10.5 + node.home.y, zOf(d) + node.home.z), node.quat, new Vector3(1, 1, 1));
-          const i = prop.add(0, 0, 0);
-          prop.setMatrix(i, base);
-          this.petals.push({ prop, i, base, at: d - 20 - k * 2, phase: j * 0.05 });
-        }
-      });
       const fernA = st.prop('Fern_A', { near: 60, far: 160 });
       const bed = st.prop('FlowerBed_A', { near: 70, far: 200 });
-      for (let d = PLAN.landing + 12; d < PLAN.gate - 40; d += 14) for (const sx of [-1, 1]) bed.add(X + sx * 10.6, 0, zOf(d + (sx > 0 ? 5 : 0)), 1.57);
+      for (let d = PLAN.landing + 12; d < PLAN.gate - 40; d += 14) for (const sx of [-1, 1]) bed.add(X + sx * 8.6, 0, zOf(d + (sx > 0 ? 5 : 0)), 1.57);
       for (let i = 0; i < 20; i++) {
         const sx = i % 2 ? -1 : 1;
-        fernA.add(X + sx * (10 + rr() * 3), 0, zOf(PLAN.landing + 10 + rr() * 110), rr() * 6.28, 0.8 + rr() * 0.5);
+        fernA.add(X + sx * (12.6 + rr() * 2.4), 0, zOf(PLAN.landing + 10 + rr() * 110), rr() * 6.28, 0.5 + rr() * 0.3);
       }
     }
 
@@ -612,20 +617,55 @@ export class World {
         near.add(urnAsset, X + sx * 6.2, 0, zOf(d), 1, 0);
         near.add(shrubs[(d / 20) & 1], X + sx * 6.2, 1.45, zOf(d), 0.6, d);
       }
-    for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) near.add(cyps[i & 1], X + sx * 25, 0, zOf(PLAN.landing + 14 + i * 22), 0.8, i);
+    for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) near.add(cyps[i & 1], X + sx * 25.6, 0, zOf(PLAN.landing + 14 + i * 22), 0.8, i);
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 2; j++) {
-        near.add(hedgeB, X - 14 - j * 7, 0, zOf(398 + i * 9), 1, 0);
-        near.add(hedgeB, X + 14 + j * 7, 0, zOf(402 + i * 9), 1, 0);
+        near.add(hedgeB, X - 16.8 - j * 4.8, 0, zOf(398 + i * 9), 1, 0);
+        near.add(hedgeB, X + 16.8 + j * 4.8, 0, zOf(402 + i * 9), 1, 0);
       }
   }
 
   // -------------------------------------------------------------------------------------------
   // 484 … 746 m: the glasshouse, outside and in. One plan, one set of pieces.
 
-  private buildGlasshouse(): void {
+  /** Everything that comes from the glasshouse file. Runs at boot, or later when that file lands. */
+  private raiseHouse(): void {
     const st = this.stage;
-    if (!st) return;
+    if (!st || !st.kit.loaded.has('glasshouse') || this.houseUp) return;
+    this.houseUp = true;
+    this.buildGrounds(st);
+    this.buildGlasshouse(st);
+    st.build();
+    this.onRaise?.();
+  }
+
+  /** The relic's pulse on the terrace: a brass sun under the relic, pipes along the kerbs, three flowers at the portico. */
+  private buildGrounds(st: Stage): void {
+    const X = AXIS_X;
+    // The pipes' own brass carries the pulse as well as their glow windows: it has to read from 30 m back.
+    const swap = { Glow: 'GlowPulse', Brass: 'BrassPulse' };
+    st.prop('PulseSource', { near: 120, far: 400, swap }).add(X, 0.02, zOf(PLAN.relic));
+    const pipe = st.prop('PipeRun', { near: 90, mid: 260, far: 520, swap });
+    for (let d = PLAN.relic + 4; d < PORTICO[0] - 4; d += 8) for (const sx of [-1, 1]) pipe.add(X + sx * 4.35, 0, zOf(d));
+    const col = st.prop('PorticoColumn', { near: 150, mid: 420, cast: true, shadowRange: 100 });
+    const ring = st.prop('PetalRing', { near: 150, mid: 420 });
+    PORTICO.forEach((d, k) => {
+      for (const sx of [-1, 1]) col.add(X + sx * 7.5, 0, zOf(d), k * 2.1 + (sx > 0 ? 1.3 : 0));
+      ring.add(X, 10.5, zOf(d), 0);
+      for (let j = 0; j < 8; j++) {
+        const name = `Petal_0${j}`;
+        const node = st.kit.levels(name).lod[0];
+        if (!node) continue;
+        const prop = st.prop(name, { near: 400, far: 520 });
+        const base = new Matrix4().compose(new Vector3(X + node.home.x, 10.5 + node.home.y, zOf(d) + node.home.z), node.quat, new Vector3(1, 1, 1));
+        const i = prop.add(0, 0, 0);
+        prop.setMatrix(i, base);
+        this.petals.push({ prop, i, base, at: d - 20 - k * 2, phase: j * 0.05 });
+      }
+    });
+  }
+
+  private buildGlasshouse(st: Stage): void {
     const { x: X, z: Z } = HOUSE;
     const section = (name: string, d0: number, d1: number, out: number): void => {
       // Far away the whole building is one light mesh; then each wing steps up as the runner closes on it.
@@ -647,7 +687,8 @@ export class World {
     st.prop('CradleTree', { rule: (D) => (D < GLASS_FAR_UNTIL || D > 800 ? -1 : D > 500 && D < 720 ? 0 : 1), cast: true }).add(X, 0, Z - 156);
     st.prop('GalleryWheelFrame', { rule: inside, cast: true }).add(X + 12.5, 7.6, Z - 104);
     const gw = st.prop('GalleryWheel', { rule: inside, cast: true });
-    this.spinners.push({ prop: gw, i: gw.add(X + 12.5, 7.6, Z - 104), x: X + 12.5, y: 7.6, z: Z - 104, yaw: 0, speed: -0.5 });
+    // The trough delivers on the path side of the hub, so that rim travels downward.
+    this.spinners.push({ prop: gw, i: gw.add(X + 12.5, 7.6, Z - 104), x: X + 12.5, y: 7.6, z: Z - 104, yaw: 0, speed: 0.5 });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -697,7 +738,7 @@ export class World {
 
     // The pulse runs down the pipes well ahead of the runner; each flower opens as it arrives.
     if (this.pulse >= 0) {
-      this.pulse = Math.min(PLAN.gate + 30, this.pulse + dt * 52);
+      this.pulse = Math.min(PLAN.gate + 30, this.pulse + dt * PULSE_SPEED);
       this.pulseLit = Math.min(1, this.pulseLit + dt * 0.8);
       WorldUniforms.uPulse.value.set(this.pulse, AXIS_SLIP, this.pulseLit, 0);
       for (const p of this.petals) {
@@ -717,12 +758,18 @@ export class World {
  * Gaps in the monumental tree's canopy that the sun comes through (world coordinates of the gap).
  * Measured from the exported canopy: see the garden manifest notes.
  */
-const SHAFTS: readonly Shaft[] = [];
+const SHAFTS: readonly Shaft[] = [
+  // The convincing one: its pool lies on the walk at 37–42 m, straight ahead of the runner under the second limb.
+  { x: -11.74, y: 14, z: -52.9, r: 2.7, strength: 1 },
+  // Two thinner ones nearer the trunk, kept faint so the big one stays the event.
+  { x: -11.74, y: 14, z: -38.5, r: 2.2, strength: 0.45 },
+  { x: -11.74, y: 14, z: -28.25, r: 1.8, strength: 0.3 },
+];
 
 /** Portico column pairs (and the flower each pair carries), by track distance. */
 export const PORTICO: readonly number[] = [452, 464, 476];
 /** Swing of a petal about its hinge from closed bud to open flower (rad); sign per the glasshouse manifest. */
-export let PETAL_OPEN = (-115 * Math.PI) / 180;
+export let PETAL_OPEN = (-155 * Math.PI) / 180;
 export const setPetalOpen = (rad: number): void => {
   PETAL_OPEN = rad;
 };

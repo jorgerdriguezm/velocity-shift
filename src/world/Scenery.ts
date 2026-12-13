@@ -88,6 +88,7 @@ export class Scenery implements System {
 
   constructor(rc: Renderer, kit: SunwaterKit | null, study: Object3D | null = null) {
     this.world = new World(kit, study);
+    this.world.onRaise = () => rc.warm(this.world.root);
     rc.scene.add(this.world.root);
     this.spires = [rockFormation(201, 14, 52, 13, { strata: 5, inset: 0.16, taper: 0.5, block: 0.6, cap: 0.86 }), rockFormation(202, 18, 48, 16, { strata: 4, inset: 0.2, taper: 0.55, block: 0.5, cap: 0.84 })].map(
       (r) => new PropBatch(rc, [{ geo: r.geo, mat: Mats.rock }], 60),

@@ -7,6 +7,10 @@
 <script type="module">
   import * as THREE from 'three';
   import { GLTFLoader } from '/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+  import { DRACOLoader } from '/node_modules/three/examples/jsm/loaders/DRACOLoader.js';
+
+  // The same decoder the game bundles (three's own copy of Google Draco).
+  const draco = new DRACOLoader();
 
   /** Load one GLB through the same loader the game uses and measure what actually arrived. */
   window.inspect = async (url) => {
@@ -17,7 +21,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = await res.arrayBuffer();
       out.bytes = buf.byteLength;
-      gltf = await new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
+      gltf = await new GLTFLoader().setDRACOLoader(draco).parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
     } catch (e) {
       out.errors.push(`does not load: ${e.message ?? e}`);
       return out;

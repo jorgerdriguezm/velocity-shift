@@ -679,9 +679,15 @@ def master_for(name: str) -> Path | None:
     return p if p.exists() else None
 
 
-def export_glb(name: str, objs: list[bpy.types.Object], animations: bool = False) -> Path:
-    """Export the given objects (and only them) to public/models/<name>.glb: ordinary uncompressed GLB,
-    +Y up, modifiers applied, `Col` as COLOR_0, UVs, no cameras / lights."""
+# Draco mesh compression for the environment sets (the game decodes with three's DRACOLoader and the
+# decoder three.js bundles). Plain float GLBs of these sets were ~52 MB; quantised and entropy-coded they
+# are a few MB. Positions keep 16 bits over each mesh's own bounds (under 3 mm on the widest shell).
+DRACO = {"level": 7, "position": 16, "normal": 10, "texcoord": 14, "color": 8, "generic": 12}
+
+
+def export_glb(name: str, objs: list[bpy.types.Object], animations: bool = False, draco: bool = True) -> Path:
+    """Export the given objects (and only them) to public/models/<name>.glb: binary glTF, +Y up,
+    modifiers applied, `Col` as COLOR_0, UVs, no cameras / lights; Draco-compressed unless `draco=False`."""
     MODELS.mkdir(parents=True, exist_ok=True)
     for o in objs:
         me = o.data
@@ -714,6 +720,13 @@ def export_glb(name: str, objs: list[bpy.types.Object], animations: bool = False
         export_cameras=False,
         export_lights=False,
         export_extras=True,
+        export_draco_mesh_compression_enable=draco,
+        export_draco_mesh_compression_level=DRACO["level"],
+        export_draco_position_quantization=DRACO["position"],
+        export_draco_normal_quantization=DRACO["normal"],
+        export_draco_texcoord_quantization=DRACO["texcoord"],
+        export_draco_color_quantization=DRACO["color"],
+        export_draco_generic_quantization=DRACO["generic"],
     )
     return path
 

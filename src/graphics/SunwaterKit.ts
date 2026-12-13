@@ -17,7 +17,6 @@ import {
   type Texture,
 } from 'three';
 import { patch } from '../render/CurvedWorld';
-import { Mats } from '../render/Materials';
 
 /**
  * The Sunwater kit: the Blender-built models of the crossing, the garden and the glasshouse
@@ -51,6 +50,12 @@ const FILES = ['garden', 'crossing', 'glasshouse'] as const;
 /** Nodes animated about their own origin and axes. */
 const HINGED = /^Petal_\d/;
 export type KitFile = (typeof FILES)[number];
+/**
+ * Files that do not hold up the first screen. The glasshouse is two thirds of the download and nothing
+ * of it is closer than 300 m to the start, so it streams in while the player is on the home page or
+ * in the garden; the world stands it up when it lands (`World.raiseHouse`).
+ */
+const LATE: readonly KitFile[] = ['glasshouse'];
 
 const TEXTURES = {
   limestone: 'limestone_n.png',
@@ -85,8 +90,40 @@ async function loadTexture(name: TexName, anisotropy: number): Promise<Texture |
   }
 }
 
-const std = (roughness: number, metalness = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
-  new MeshStandardMaterial({ vertexColors: true, roughness, metalness, ...extra });
+/**
+ * Base colours, exactly as in `art/scripts/sunwater/common.py: PALETTE` (sRGB hex). The models carry
+ * only shading in their vertex colours (tint, weathering, baked occlusion); the base colour is the
+ * material's, multiplied in — the same product the Blender previews show.
+ */
+const HEX: Record<string, number> = {
+  Limestone: 0xe9dcc0,
+  LimestoneCarved: 0xf1e6ce,
+  LimestoneDark: 0xb9a482,
+  Rock: 0xa89878,
+  Paving: 0xdccba6,
+  TileTurquoise: 0x2fb5a6,
+  TileDeep: 0x14746f,
+  TileCream: 0xf2e7c9,
+  Copper: 0xc8774a,
+  CopperPatina: 0x5fa892,
+  Brass: 0xe0a94a,
+  Iron: 0x2e4a4c,
+  FoliageJade: 0x2f6b45,
+  FoliageLight: 0x7fa850,
+  LeafCard: 0xffffff,
+  // Lifted from the palette's 6B4A34: under the game's sky light the shaded bole read as black.
+  Bark: 0x8c6547,
+  Moss: 0x6e8a45,
+  Blossom: 0xf27a63,
+  CoralFabric: 0xe8604c,
+  Glass: 0xcfede6,
+  Water: 0x3fae9f,
+  WaterFall: 0xbfede4,
+  Glow: 0xffe7a8,
+};
+
+const std = (name: string, roughness: number, metalness = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
+  new MeshStandardMaterial({ color: HEX[name] ?? 0xffffff, vertexColors: true, roughness, metalness, ...extra });
 
 /** A normal-detail map on UVs measured in metres: `size` is the width of one repeat. */
 function detail(mat: MeshStandardMaterial, tex: Texture | null, size: number, strength: number): MeshStandardMaterial {
@@ -101,37 +138,42 @@ function detail(mat: MeshStandardMaterial, tex: Texture | null, size: number, st
 
 /** Palette name → material. Names come from `art/scripts/sunwater/common.py: PALETTE`. */
 function buildMaterials(tex: Record<TexName, Texture | null>): Record<string, Material> {
-  const lime = (courses: number | undefined, rough = 0.9): Material =>
-    patch(detail(std(rough, 0, { envMapIntensity: 0.9 }), tex.limestone, 2.4, 0.55), { detail: 0.13, detailScale: 3, courses, tag: 'n' });
-  const tile = (): Material => patch(detail(std(0.2, 0, { envMapIntensity: 1.35 }), tex.tile, 1, 0.9), { detail: 0.07, detailScale: 1.4, tag: 'n' });
-  const leafCard = std(0.86, 0, { envMapIntensity: 0.7, side: DoubleSide, alphaTest: 0.4 });
+  const lime = (name: string, courses: number | undefined, rough = 0.9): Material =>
+    patch(detail(std(name, rough, 0, { envMapIntensity: 0.9 }), tex.limestone, 2.4, 0.55), { detail: 0.13, detailScale: 3, courses, tag: 'n' });
+  const tile = (name: string): Material => patch(detail(std(name, 0.2, 0, { envMapIntensity: 1.35 }), tex.tile, 1, 0.9), { detail: 0.07, detailScale: 1.4, tag: 'n' });
+  const leafCard = std('LeafCard', 0.86, 0, { envMapIntensity: 0.7, side: DoubleSide, alphaTest: 0.4 });
   if (tex.leaves) leafCard.map = tex.leaves;
+  const leaf = (name: string): Material => patch(std(name, 0.86, 0, { envMapIntensity: 0.7 }), { detail: 0.2, detailScale: 1.2, foliage: true });
   return {
-    Limestone: lime(0.56),
-    LimestoneDark: lime(0.56, 0.94),
-    LimestoneCarved: lime(undefined, 0.86),
-    Rock: Mats.rock,
-    Paving: patch(detail(std(0.88, 0, { envMapIntensity: 0.85 }), tex.limestone, 1.6, 0.4), { detail: 0.16, detailScale: 0.9, tag: 'n' }),
-    TileTurquoise: tile(),
-    TileDeep: tile(),
-    TileCream: tile(),
-    Copper: patch(detail(std(0.36, 0.92, { envMapIntensity: 1.25 }), tex.copper, 0.6, 0.6), { tag: 'n' }),
-    CopperPatina: patch(detail(std(0.78, 0.2, { envMapIntensity: 0.9 }), tex.copper, 0.6, 0.45), { detail: 0.16, detailScale: 0.8, tag: 'n' }),
-    Brass: patch(detail(std(0.32, 0.9, { envMapIntensity: 1.3 }), tex.copper, 0.6, 0.3), { tag: 'n' }),
-    Iron: patch(std(0.58, 0.65, { envMapIntensity: 0.9 })),
-    FoliageJade: Mats.foliage,
-    FoliageLight: Mats.foliage,
-    Moss: patch(std(0.96, 0, { envMapIntensity: 0.6 }), { detail: 0.22, detailScale: 0.7, foliage: true }),
+    Limestone: lime('Limestone', 0.56),
+    LimestoneDark: lime('LimestoneDark', 0.56, 0.94),
+    LimestoneCarved: lime('LimestoneCarved', undefined, 0.86),
+    Rock: patch(std('Rock', 0.96, 0, { envMapIntensity: 0.7 }), { detail: 0.26, detailScale: 3.5 }),
+    Paving: patch(detail(std('Paving', 0.88, 0, { envMapIntensity: 0.85 }), tex.limestone, 1.6, 0.4), { detail: 0.16, detailScale: 0.9, tag: 'n' }),
+    TileTurquoise: tile('TileTurquoise'),
+    TileDeep: tile('TileDeep'),
+    TileCream: tile('TileCream'),
+    Copper: patch(detail(std('Copper', 0.36, 0.92, { envMapIntensity: 1.25 }), tex.copper, 0.6, 0.6), { tag: 'n' }),
+    CopperPatina: patch(detail(std('CopperPatina', 0.78, 0.2, { envMapIntensity: 0.9 }), tex.copper, 0.6, 0.45), { detail: 0.16, detailScale: 0.8, tag: 'n' }),
+    Brass: patch(detail(std('Brass', 0.32, 0.9, { envMapIntensity: 1.3 }), tex.copper, 0.6, 0.3), { tag: 'n' }),
+    Iron: patch(std('Iron', 0.58, 0.65, { envMapIntensity: 0.9 })),
+    FoliageJade: leaf('FoliageJade'),
+    FoliageLight: leaf('FoliageLight'),
+    Moss: patch(std('Moss', 0.96, 0, { envMapIntensity: 0.6 }), { detail: 0.22, detailScale: 0.7, foliage: true }),
     LeafCard: patch(leafCard, { foliage: true, tag: tex.leaves ? 'm' : '' }),
-    Bark: patch(detail(std(0.95), tex.bark, 1.5, 0.8), { detail: 0.2, detailScale: 0.5, tag: 'n' }),
-    Blossom: patch(std(0.7, 0, { envMapIntensity: 0.8, side: DoubleSide })),
-    CoralFabric: patch(std(0.84, 0, { envMapIntensity: 0.7, side: DoubleSide }), { detail: 0.06, detailScale: 0.5 }),
-    Glass: patch(std(0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 2.1, side: DoubleSide }), { glass: true }),
-    Water: patch(std(0.07, 0, { envMapIntensity: 1.7 }), { flow: 1.1, ripple: 0.5 }),
-    WaterStill: patch(std(0.05, 0, { envMapIntensity: 1.8 }), { flow: 0, ripple: 0.22 }),
-    WaterFall: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false }), { lit: false, fall: true }),
-    Glow: patch(std(0.5, 0, { emissiveIntensity: 1 }), { tag: 'glow' }),
-    GlowPulse: patch(std(0.4, 0.3), { pulse: true }),
+    Bark: patch(detail(std('Bark', 0.95), tex.bark, 1.5, 0.8), { detail: 0.2, detailScale: 0.5, tag: 'n' }),
+    Blossom: patch(std('Blossom', 0.7, 0, { envMapIntensity: 0.8, side: DoubleSide })),
+    CoralFabric: patch(std('CoralFabric', 0.84, 0, { envMapIntensity: 0.7, side: DoubleSide }), { detail: 0.06, detailScale: 0.5 }),
+    Glass: patch(std('Glass', 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 2.1, side: DoubleSide }), { glass: true }),
+    Water: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: 1.1, ripple: 0.5 }),
+    /** The same running water seen from a module that had to be turned round: flows the other way along its UVs. */
+    WaterBack: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: -1.1, ripple: 0.5 }),
+    WaterStill: patch(std('Water', 0.05, 0, { envMapIntensity: 1.8 }), { flow: 0, ripple: 0.22 }),
+    WaterFall: patch(new MeshBasicMaterial({ color: HEX.WaterFall, vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false }), { lit: false, fall: true }),
+    Glow: patch(std('Glow', 0.5, 0, { emissiveIntensity: 1 }), { tag: 'glow' }),
+    GlowPulse: patch(std('Glow', 0.4, 0.3), { pulse: true }),
+    /** The pulse pipes themselves: brass that the relic's pulse heats as it passes, and leaves warm. */
+    BrassPulse: patch(detail(std('Brass', 0.32, 0.9, { envMapIntensity: 1.3 }), tex.copper, 0.6, 0.3), { pulse: true, tag: 'np' }),
   };
 }
 
@@ -151,6 +193,11 @@ export class SunwaterKit {
   readonly problems = problems;
   private readonly fallback: Material;
   private readonly warned = new Set<string>();
+  /**
+   * Settles when the files that stream in behind the first screen (see `LATE`) are in, or have failed
+   * and been reported. Everything else is already loaded when the kit is handed out.
+   */
+  late: Promise<void> = Promise.resolve();
 
   constructor(tex: Record<TexName, Texture | null>) {
     this.mats = buildMaterials(tex);
@@ -198,12 +245,17 @@ export class SunwaterKit {
     return { lod, shadow: this.nodes.get(`${base}_SHADOW`) ?? null };
   }
 
-  /** Read one GLB into nodes. Geometry keeps each node's own rotation and scale; its position is `home`. */
-  ingest(file: KitFile, scene: Object3D): void {
+  /**
+   * Read one GLB into nodes. Geometry keeps each node's own rotation and scale; its position is `home`.
+   * `gentle` hands the frame back between nodes: a file that arrives while the game is already running
+   * must not hold up a frame for as long as the whole file takes.
+   */
+  async ingest(file: KitFile, scene: Object3D, gentle = false): Promise<void> {
     scene.updateMatrixWorld(true);
     const inv = new Matrix4();
     const rel = new Matrix4();
     for (const top of [...scene.children]) {
+      if (gentle) await new Promise<void>((done) => setTimeout(done, 0));
       const parts: KitPart[] = [];
       let tris = 0;
       // Undo only the node's translation: rotation and scale stay baked into the vertices. Hinged
@@ -214,7 +266,7 @@ export class SunwaterKit {
       top.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
-        const geo = mesh.geometry.clone();
+        const geo = mesh.geometry;
         rel.multiplyMatrices(inv, mesh.matrixWorld);
         geo.applyMatrix4(rel);
         if (!geo.getAttribute('normal')) geo.computeVertexNormals();
@@ -242,22 +294,33 @@ export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
   const texList = await Promise.all(names.map((n) => loadTexture(n, anisotropy)));
   const tex = Object.fromEntries(names.map((n, i) => [n, texList[i]])) as Record<TexName, Texture | null>;
   const kit = new SunwaterKit(tex);
-  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-  await Promise.all(
-    FILES.map(async (file) => {
-      try {
-        const res = await fetch(`${import.meta.env.BASE_URL}models/${file}.glb`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const buf = await res.arrayBuffer();
-        if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB');
-        const gltf = await new GLTFLoader().parseAsync(buf, '');
-        kit.ingest(file, gltf.scene);
-        console.info(`[assets] ${file}.glb loaded (${(buf.byteLength / 1048576).toFixed(1)} MB)`);
-      } catch (err) {
-        problem(`${file}.glb could not be loaded (${(err as Error).message}): that part of the route is drawn without its models`);
-      }
-    }),
-  );
+  const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('three/examples/jsm/loaders/DRACOLoader.js'),
+  ]);
+  // The models are Draco-compressed (about a third of the plain size). three's loader carries its own
+  // decoder (Google Draco, Apache-2.0): the bundler emits the WebAssembly build next to the game's code
+  // and the loader fetches it from there, whatever base path the game is hosted under.
+  const draco = new DRACOLoader();
+  const load = async (file: KitFile, gentle: boolean): Promise<void> => {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}models/${file}.glb`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB');
+      const gltf = await new GLTFLoader().setDRACOLoader(draco).parseAsync(buf, '');
+      await kit.ingest(file, gltf.scene, gentle);
+      console.info(`[assets] ${file}.glb loaded (${(buf.byteLength / 1048576).toFixed(1)} MB)`);
+    } catch (err) {
+      problem(`${file}.glb could not be loaded (${(err as Error).message}): that part of the route is drawn without its models`);
+    }
+  };
+  // Both groups start downloading at once; only the first holds up the start.
+  kit.late = Promise.all(LATE.map((file) => load(file, true))).then(() => {
+    draco.dispose();
+    showProblems();
+  });
+  await Promise.all(FILES.filter((file) => !LATE.includes(file)).map((file) => load(file, false)));
   return kit;
 }
 
@@ -266,11 +329,20 @@ export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
  * a published build without `?debug` only logs to the console.
  */
 export function reportProblems(show: boolean): void {
-  if (problems.length === 0 || !show) return;
-  const el = document.createElement('div');
-  el.id = 'asset-warning';
-  el.style.cssText =
-    'position:fixed;left:0;right:0;top:0;z-index:9999;background:#c8102e;color:#fff;font:600 13px/1.4 ui-monospace,monospace;padding:8px 12px;white-space:pre-wrap;pointer-events:none';
+  banner = show;
+  showProblems();
+}
+
+let banner = false;
+function showProblems(): void {
+  if (problems.length === 0 || !banner) return;
+  let el = document.getElementById('asset-warning');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'asset-warning';
+    el.style.cssText =
+      'position:fixed;left:0;right:0;top:0;z-index:9999;background:#c8102e;color:#fff;font:600 13px/1.4 ui-monospace,monospace;padding:8px 12px;white-space:pre-wrap;pointer-events:none';
+    document.body.appendChild(el);
+  }
   el.textContent = `ASSET FALLBACK (${problems.length})\n${problems.slice(0, 8).join('\n')}`;
-  document.body.appendChild(el);
 }

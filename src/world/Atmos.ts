@@ -108,8 +108,9 @@ export function lightShafts(list: readonly Shaft[]): Mesh {
         float facing = smoothstep( 0.06, 0.5, abs( dot( normalize( vN ), normalize( vV ) ) ) );
         // Fade as the runner passes through it, so a beam never washes out the whole screen.
         float near = smoothstep( 2.5, 11.0, vDist );
-        float a = across * rays * dust * along * facing * near * vSeed.y * uGain * 0.2;
-        gl_FragColor = vec4( vec3( 1.0, 0.88, 0.62 ) * a, a );
+        float a = across * rays * dust * along * facing * near * vSeed.y * uGain * 0.3;
+        // Additive (source alpha, one): the colour is the light's, alpha is how much of it there is.
+        gl_FragColor = vec4( 1.0, 0.86, 0.58, a );
       }`,
   });
   const m = new Mesh(g, mat);
