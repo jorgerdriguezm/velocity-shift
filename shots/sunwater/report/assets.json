@@ -1,0 +1,3895 @@
+{
+  "when": "2026-12-13T20:04:26.882Z",
+  "files": {
+    "crossing.glb": {
+      "url": "http://127.0.0.1:64508/public/models/crossing.glb",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "nodes": [
+        {
+          "name": "AqBay14_LOD0",
+          "tris": 9784,
+          "verts": 16098,
+          "parts": 10,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Limestone",
+            "LimestoneDark",
+            "Copper",
+            "TileDeep",
+            "TileCream",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.018,
+            2,
+            -3.051
+          ],
+          "max": [
+            7.018,
+            15.794,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay14_LOD1",
+          "tris": 3150,
+          "verts": 5440,
+          "parts": 9,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Limestone",
+            "LimestoneDark",
+            "Copper",
+            "TileDeep",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7,
+            2,
+            -3.051
+          ],
+          "max": [
+            7,
+            15.75,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay14_LOD2",
+          "tris": 414,
+          "verts": 888,
+          "parts": 5,
+          "materials": [
+            "LimestoneCarved",
+            "Limestone",
+            "LimestoneDark",
+            "TileTurquoise",
+            "Copper"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7,
+            2,
+            -2.62
+          ],
+          "max": [
+            7,
+            15.75,
+            2.62
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay14_SHADOW",
+          "tris": 332,
+          "verts": 712,
+          "parts": 1,
+          "materials": [
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7,
+            2,
+            -2.6
+          ],
+          "max": [
+            7,
+            15.75,
+            2.6
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay18_LOD0",
+          "tris": 11291,
+          "verts": 18227,
+          "parts": 10,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Limestone",
+            "LimestoneDark",
+            "Copper",
+            "TileDeep",
+            "TileCream",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9.018,
+            2,
+            -3.051
+          ],
+          "max": [
+            9.018,
+            15.794,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay18_LOD1",
+          "tris": 3842,
+          "verts": 6338,
+          "parts": 9,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Limestone",
+            "LimestoneDark",
+            "Copper",
+            "TileDeep",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9,
+            2,
+            -3.051
+          ],
+          "max": [
+            9,
+            15.75,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay18_LOD2",
+          "tris": 446,
+          "verts": 960,
+          "parts": 5,
+          "materials": [
+            "LimestoneCarved",
+            "Limestone",
+            "LimestoneDark",
+            "TileTurquoise",
+            "Copper"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9,
+            2,
+            -2.62
+          ],
+          "max": [
+            9,
+            15.75,
+            2.62
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBay18_SHADOW",
+          "tris": 332,
+          "verts": 712,
+          "parts": 1,
+          "materials": [
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9,
+            2,
+            -2.6
+          ],
+          "max": [
+            9,
+            15.75,
+            2.6
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBayHero_LOD0",
+          "tris": 18714,
+          "verts": 31096,
+          "parts": 11,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Brass",
+            "Limestone",
+            "TileDeep",
+            "LimestoneDark",
+            "Copper",
+            "TileCream",
+            "Blossom",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12.018,
+            2,
+            -3.051
+          ],
+          "max": [
+            12.018,
+            18.446,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBayHero_LOD1",
+          "tris": 6454,
+          "verts": 10752,
+          "parts": 10,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Limestone",
+            "LimestoneDark",
+            "Copper",
+            "TileDeep",
+            "Brass",
+            "Blossom",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12,
+            2,
+            -3.051
+          ],
+          "max": [
+            12,
+            18.113,
+            3.051
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBayHero_LOD2",
+          "tris": 870,
+          "verts": 1788,
+          "parts": 6,
+          "materials": [
+            "LimestoneCarved",
+            "Limestone",
+            "LimestoneDark",
+            "TileTurquoise",
+            "Copper",
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12,
+            2,
+            -2.62
+          ],
+          "max": [
+            12,
+            15.75,
+            2.62
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqBayHero_SHADOW",
+          "tris": 432,
+          "verts": 940,
+          "parts": 1,
+          "materials": [
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12,
+            2,
+            -2.6
+          ],
+          "max": [
+            12,
+            15.75,
+            2.6
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqEnd_LOD0",
+          "tris": 1494,
+          "verts": 2632,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Copper",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Brass",
+            "Blossom",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -2.12,
+            2.85,
+            -2.7
+          ],
+          "max": [
+            0.018,
+            15.794,
+            2.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqEnd_LOD1",
+          "tris": 681,
+          "verts": 1387,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Copper",
+            "TileDeep",
+            "TileTurquoise",
+            "Brass",
+            "Blossom",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -2.12,
+            2.85,
+            -2.7
+          ],
+          "max": [
+            0,
+            15.75,
+            2.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqFall20_LOD0",
+          "tris": 232,
+          "verts": 198,
+          "parts": 1,
+          "materials": [
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.397,
+            -20,
+            -0.993
+          ],
+          "max": [
+            1.22,
+            0,
+            0.093
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqFall45_LOD0",
+          "tris": 580,
+          "verts": 477,
+          "parts": 1,
+          "materials": [
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.555,
+            -45,
+            -1.202
+          ],
+          "max": [
+            1.612,
+            0,
+            0.11
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqFall90_LOD0",
+          "tris": 940,
+          "verts": 758,
+          "parts": 1,
+          "materials": [
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -2.08,
+            -90,
+            -1.766
+          ],
+          "max": [
+            1.917,
+            0,
+            0.113
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqLeak_A_LOD0",
+          "tris": 434,
+          "verts": 916,
+          "parts": 7,
+          "materials": [
+            "Moss",
+            "CopperPatina",
+            "Copper",
+            "FoliageJade",
+            "FoliageLight",
+            "WaterFall",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.918,
+            -10.6,
+            -1.206
+          ],
+          "max": [
+            2.386,
+            0.864,
+            0.706
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqLeak_B_LOD0",
+          "tris": 678,
+          "verts": 1452,
+          "parts": 7,
+          "materials": [
+            "Moss",
+            "CopperPatina",
+            "Copper",
+            "FoliageJade",
+            "FoliageLight",
+            "WaterFall",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -3.955,
+            -15.6,
+            -1.186
+          ],
+          "max": [
+            3.66,
+            0.908,
+            0.646
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqPier_LOD0",
+          "tris": 4840,
+          "verts": 6262,
+          "parts": 9,
+          "materials": [
+            "LimestoneCarved",
+            "Limestone",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Brass",
+            "Copper",
+            "CoralFabric",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.744,
+            -100,
+            -5.752
+          ],
+          "max": [
+            4.744,
+            5.508,
+            5.752
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqPier_LOD1",
+          "tris": 1070,
+          "verts": 2036,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "Brass",
+            "Copper",
+            "CoralFabric",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.744,
+            -100,
+            -5.752
+          ],
+          "max": [
+            4.744,
+            5.55,
+            5.752
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqPier_LOD2",
+          "tris": 60,
+          "verts": 120,
+          "parts": 4,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "CoralFabric"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.744,
+            -100,
+            -5.752
+          ],
+          "max": [
+            4.744,
+            2.85,
+            5.752
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqPier_SHADOW",
+          "tris": 28,
+          "verts": 56,
+          "parts": 1,
+          "materials": [
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.744,
+            -100,
+            -5.752
+          ],
+          "max": [
+            4.745,
+            2.85,
+            5.752
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqSpillway_LOD0",
+          "tris": 564,
+          "verts": 1102,
+          "parts": 10,
+          "materials": [
+            "LimestoneCarved",
+            "Copper",
+            "LimestoneDark",
+            "TileTurquoise",
+            "TileDeep",
+            "TileCream",
+            "Brass",
+            "Water",
+            "WaterFall",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.83,
+            -3.08,
+            -1.335
+          ],
+          "max": [
+            1.83,
+            1.25,
+            0.55
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqSpillway_LOD1",
+          "tris": 296,
+          "verts": 590,
+          "parts": 7,
+          "materials": [
+            "LimestoneCarved",
+            "Copper",
+            "LimestoneDark",
+            "TileTurquoise",
+            "Water",
+            "WaterFall",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.83,
+            -3.08,
+            -1.335
+          ],
+          "max": [
+            1.83,
+            1.25,
+            0.55
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqTower_LOD0",
+          "tris": 14674,
+          "verts": 20887,
+          "parts": 10,
+          "materials": [
+            "LimestoneCarved",
+            "Limestone",
+            "TileDeep",
+            "TileTurquoise",
+            "LimestoneDark",
+            "TileCream",
+            "Brass",
+            "Copper",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.92,
+            -100,
+            -6.92
+          ],
+          "max": [
+            6.92,
+            22.27,
+            6.92
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqTower_LOD1",
+          "tris": 3786,
+          "verts": 7404,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "LimestoneDark",
+            "Copper",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.92,
+            -100,
+            -6.92
+          ],
+          "max": [
+            6.92,
+            21.968,
+            6.92
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "AqTower_SHADOW",
+          "tris": 312,
+          "verts": 632,
+          "parts": 1,
+          "materials": [
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.92,
+            -100,
+            -6.92
+          ],
+          "max": [
+            6.921,
+            19.3,
+            6.921
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftFlume_LOD0",
+          "tris": 638,
+          "verts": 1180,
+          "parts": 6,
+          "materials": [
+            "Copper",
+            "TileTurquoise",
+            "LimestoneCarved",
+            "Brass",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.112,
+            -5.699,
+            -7.5
+          ],
+          "max": [
+            1.112,
+            1,
+            -0.8
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftFlume_LOD1",
+          "tris": 310,
+          "verts": 598,
+          "parts": 5,
+          "materials": [
+            "LimestoneCarved",
+            "Copper",
+            "TileTurquoise",
+            "Water",
+            "CopperPatina"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.112,
+            -5.68,
+            -7.5
+          ],
+          "max": [
+            1.112,
+            1,
+            -0.8
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftPool_LOD0",
+          "tris": 3558,
+          "verts": 4784,
+          "parts": 10,
+          "materials": [
+            "Limestone",
+            "TileTurquoise",
+            "TileDeep",
+            "TileCream",
+            "CopperPatina",
+            "Copper",
+            "LimestoneCarved",
+            "Brass",
+            "Water",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -20.5,
+            -9.08,
+            -9.742
+          ],
+          "max": [
+            24.819,
+            0.86,
+            9.732
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftPool_LOD1",
+          "tris": 678,
+          "verts": 1344,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "TileDeep",
+            "CopperPatina",
+            "Copper",
+            "Water",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -20.5,
+            -9.08,
+            -9.768
+          ],
+          "max": [
+            24.839,
+            0.86,
+            9.759
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheel_LOD0",
+          "tris": 18920,
+          "verts": 36732,
+          "parts": 8,
+          "materials": [
+            "Copper",
+            "CopperPatina",
+            "Brass",
+            "TileTurquoise",
+            "TileCream",
+            "Iron",
+            "TileDeep",
+            "Blossom"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -16.519,
+            -16.519,
+            -4.02
+          ],
+          "max": [
+            16.519,
+            16.519,
+            4.02
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheel_LOD1",
+          "tris": 7618,
+          "verts": 15258,
+          "parts": 7,
+          "materials": [
+            "Copper",
+            "CopperPatina",
+            "Brass",
+            "TileTurquoise",
+            "Iron",
+            "TileDeep",
+            "Blossom"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -16.494,
+            -16.494,
+            -4.02
+          ],
+          "max": [
+            16.494,
+            16.494,
+            4.02
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheel_SHADOW",
+          "tris": 1844,
+          "verts": 3636,
+          "parts": 1,
+          "materials": [
+            "Iron"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -16.494,
+            -16.494,
+            -3.7
+          ],
+          "max": [
+            16.494,
+            16.494,
+            3.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheelFrame_LOD0",
+          "tris": 7812,
+          "verts": 11540,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Brass",
+            "Copper",
+            "CopperPatina",
+            "Iron",
+            "Water",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.5,
+            -59.999,
+            -5.492
+          ],
+          "max": [
+            19.254,
+            15.5,
+            5.492
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheelFrame_LOD1",
+          "tris": 2850,
+          "verts": 4374,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Iron",
+            "Brass",
+            "Copper",
+            "TileTurquoise",
+            "CopperPatina",
+            "Water",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.5,
+            -59.999,
+            -5.492
+          ],
+          "max": [
+            19.225,
+            15.5,
+            5.492
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "LiftWheelFrame_SHADOW",
+          "tris": 736,
+          "verts": 1456,
+          "parts": 1,
+          "materials": [
+            "Iron"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.5,
+            -59.999,
+            -5.492
+          ],
+          "max": [
+            15.1,
+            15.5,
+            5.492
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_A_LOD0",
+          "tris": 2838,
+          "verts": 5640,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -10.256,
+            -36.812,
+            -16.892
+          ],
+          "max": [
+            13.331,
+            0,
+            12.965
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_A_LOD1",
+          "tris": 348,
+          "verts": 686,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -10.065,
+            -36.826,
+            -16.018
+          ],
+          "max": [
+            12.851,
+            0,
+            13.19
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_B_LOD0",
+          "tris": 3718,
+          "verts": 7400,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -19.864,
+            -44.738,
+            -15.258
+          ],
+          "max": [
+            15.638,
+            0,
+            14.333
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_B_LOD1",
+          "tris": 460,
+          "verts": 910,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -19.494,
+            -44.676,
+            -14.514
+          ],
+          "max": [
+            14.887,
+            0,
+            13.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_C_LOD0",
+          "tris": 2598,
+          "verts": 5160,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9.69,
+            -32.068,
+            -15.439
+          ],
+          "max": [
+            13.005,
+            0,
+            11.857
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockFoot_C_LOD1",
+          "tris": 292,
+          "verts": 574,
+          "parts": 2,
+          "materials": [
+            "Rock",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9.431,
+            -32.095,
+            -15.603
+          ],
+          "max": [
+            12.134,
+            0,
+            12.014
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        }
+      ],
+      "clips": [],
+      "materials": [
+        "Blossom",
+        "Brass",
+        "Copper",
+        "CopperPatina",
+        "CoralFabric",
+        "FoliageJade",
+        "FoliageLight",
+        "Iron",
+        "LeafCard",
+        "Limestone",
+        "LimestoneCarved",
+        "LimestoneDark",
+        "Moss",
+        "Rock",
+        "TileCream",
+        "TileDeep",
+        "TileTurquoise",
+        "Water",
+        "WaterFall"
+      ],
+      "bytes": 3448948,
+      "skins": 0,
+      "bones": 0
+    },
+    "explorer.glb": {
+      "url": "http://127.0.0.1:64508/public/models/explorer.glb",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "nodes": [
+        {
+          "name": "Explorer_LOD0",
+          "tris": 12648,
+          "verts": 10777,
+          "parts": 6,
+          "materials": [
+            "Explorer_Cloth",
+            "Explorer_Fabric",
+            "Explorer_Leather",
+            "Explorer_Brass",
+            "Explorer_Skin",
+            "Explorer_Hat"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.385,
+            0,
+            -0.227
+          ],
+          "max": [
+            0.385,
+            1.5,
+            0.747
+          ],
+          "skinned": true,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Explorer_LOD1",
+          "tris": 4337,
+          "verts": 4428,
+          "parts": 6,
+          "materials": [
+            "Explorer_Cloth",
+            "Explorer_Fabric",
+            "Explorer_Leather",
+            "Explorer_Brass",
+            "Explorer_Skin",
+            "Explorer_Hat"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.383,
+            0.001,
+            -0.227
+          ],
+          "max": [
+            0.383,
+            1.5,
+            0.746
+          ],
+          "skinned": true,
+          "uv": true,
+          "colour": true
+        }
+      ],
+      "clips": [
+        {
+          "name": "Idle",
+          "duration": 4,
+          "tracks": 96,
+          "bad": 0
+        },
+        {
+          "name": "Run",
+          "duration": 0.8,
+          "tracks": 96,
+          "bad": 0
+        },
+        {
+          "name": "Jump",
+          "duration": 0.5,
+          "tracks": 96,
+          "bad": 0
+        },
+        {
+          "name": "Fall",
+          "duration": 0.8,
+          "tracks": 96,
+          "bad": 0
+        },
+        {
+          "name": "Roll",
+          "duration": 0.6,
+          "tracks": 96,
+          "bad": 0
+        },
+        {
+          "name": "Glide",
+          "duration": 1.6,
+          "tracks": 96,
+          "bad": 0
+        }
+      ],
+      "materials": [
+        "Explorer_Brass",
+        "Explorer_Cloth",
+        "Explorer_Fabric",
+        "Explorer_Hat",
+        "Explorer_Leather",
+        "Explorer_Skin"
+      ],
+      "bytes": 1992984,
+      "skins": 12,
+      "bones": 32
+    },
+    "garden.glb": {
+      "url": "http://127.0.0.1:64508/public/models/garden.glb",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "nodes": [
+        {
+          "name": "ExitGate_LOD0",
+          "tris": 5772,
+          "verts": 12020,
+          "parts": 9,
+          "materials": [
+            "LimestoneDark",
+            "LimestoneCarved",
+            "Limestone",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Brass",
+            "Glow",
+            "CoralFabric"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -8.118,
+            0,
+            -3.482
+          ],
+          "max": [
+            8.118,
+            12.864,
+            3.482
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "ExitGate_LOD1",
+          "tris": 1328,
+          "verts": 2712,
+          "parts": 8,
+          "materials": [
+            "LimestoneDark",
+            "LimestoneCarved",
+            "Limestone",
+            "TileDeep",
+            "TileTurquoise",
+            "Brass",
+            "Glow",
+            "CoralFabric"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.847,
+            0,
+            -2.289
+          ],
+          "max": [
+            7.839,
+            12.423,
+            2.289
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "ExitGate_SHADOW",
+          "tris": 396,
+          "verts": 816,
+          "parts": 3,
+          "materials": [
+            "Limestone",
+            "Brass",
+            "CoralFabric"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.618,
+            0,
+            -2.346
+          ],
+          "max": [
+            7.618,
+            11.992,
+            2.346
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Fern_A_LOD0",
+          "tris": 66,
+          "verts": 132,
+          "parts": 1,
+          "materials": [
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.298,
+            0.03,
+            -1.009
+          ],
+          "max": [
+            1.097,
+            0.656,
+            1.296
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Fern_B_LOD0",
+          "tris": 90,
+          "verts": 180,
+          "parts": 1,
+          "materials": [
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.372,
+            0.03,
+            -1.373
+          ],
+          "max": [
+            1.379,
+            0.765,
+            1.174
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "FlowerBed_A_LOD0",
+          "tris": 122,
+          "verts": 294,
+          "parts": 3,
+          "materials": [
+            "FoliageJade",
+            "LeafCard",
+            "Blossom"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.634,
+            -0.047,
+            -0.954
+          ],
+          "max": [
+            1.69,
+            0.976,
+            0.87
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "HangingVine_A_LOD0",
+          "tris": 72,
+          "verts": 144,
+          "parts": 1,
+          "materials": [
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.604,
+            -6.061,
+            -1.126
+          ],
+          "max": [
+            1.469,
+            1.164,
+            0.238
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "HangingVine_B_LOD0",
+          "tris": 184,
+          "verts": 368,
+          "parts": 1,
+          "materials": [
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -2.115,
+            -11.899,
+            -0.724
+          ],
+          "max": [
+            2.197,
+            1.325,
+            0.138
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RillRail_LOD0",
+          "tris": 1838,
+          "verts": 3878,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Water",
+            "Iron",
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.48,
+            -0.012,
+            -8
+          ],
+          "max": [
+            0.73,
+            1.19,
+            0.07
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RillRail_LOD1",
+          "tris": 380,
+          "verts": 760,
+          "parts": 5,
+          "materials": [
+            "Limestone",
+            "TileTurquoise",
+            "Water",
+            "Iron",
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.45,
+            0,
+            -8
+          ],
+          "max": [
+            0.69,
+            1.074,
+            0.03
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_A_LOD0",
+          "tris": 1338,
+          "verts": 2071,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -8.546,
+            0,
+            -8.814
+          ],
+          "max": [
+            22.523,
+            80.521,
+            14.988
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_A_LOD1",
+          "tris": 274,
+          "verts": 419,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -8.26,
+            0,
+            -8.796
+          ],
+          "max": [
+            21.912,
+            81.4,
+            14.988
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_B_LOD0",
+          "tris": 2417,
+          "verts": 3771,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -21.681,
+            0,
+            -15.573
+          ],
+          "max": [
+            25.578,
+            123.028,
+            16.226
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_B_LOD1",
+          "tris": 536,
+          "verts": 934,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -14.659,
+            0,
+            -12.267
+          ],
+          "max": [
+            23.139,
+            120.521,
+            15.41
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_C_LOD0",
+          "tris": 2659,
+          "verts": 4215,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -20.935,
+            0,
+            -17.997
+          ],
+          "max": [
+            15.349,
+            162.641,
+            17.509
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RockTower_C_LOD1",
+          "tris": 704,
+          "verts": 1176,
+          "parts": 4,
+          "materials": [
+            "Rock",
+            "FoliageJade",
+            "LeafCard",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -19.691,
+            0,
+            -15.149
+          ],
+          "max": [
+            19.472,
+            160.913,
+            17.508
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RootWall_A_LOD0",
+          "tris": 4148,
+          "verts": 6722,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Moss",
+            "Rock",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -5.463,
+            -0.254,
+            -7.5
+          ],
+          "max": [
+            1.351,
+            5.67,
+            7.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RootWall_A_LOD1",
+          "tris": 1104,
+          "verts": 1464,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "Moss",
+            "Rock",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -5.472,
+            -0.254,
+            -7.5
+          ],
+          "max": [
+            1.226,
+            5.67,
+            7.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RootWall_B_LOD0",
+          "tris": 2480,
+          "verts": 4265,
+          "parts": 9,
+          "materials": [
+            "Limestone",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "TileCream",
+            "Paving",
+            "Moss",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.2,
+            -0.48,
+            -5.3
+          ],
+          "max": [
+            1.73,
+            3.82,
+            5.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "RootWall_B_LOD1",
+          "tris": 711,
+          "verts": 937,
+          "parts": 8,
+          "materials": [
+            "Limestone",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "TileDeep",
+            "TileTurquoise",
+            "Paving",
+            "Moss",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -4.2,
+            -0.48,
+            -5.3
+          ],
+          "max": [
+            1.705,
+            3.82,
+            5.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shrub_Jade_A_LOD0",
+          "tris": 230,
+          "verts": 488,
+          "parts": 3,
+          "materials": [
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.086,
+            0.103,
+            -1.334
+          ],
+          "max": [
+            1.105,
+            1.924,
+            1.423
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shrub_Jade_B_LOD0",
+          "tris": 288,
+          "verts": 604,
+          "parts": 3,
+          "materials": [
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.898,
+            -0.197,
+            -2.245
+          ],
+          "max": [
+            2.231,
+            3.045,
+            2.03
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Tree_Canopy_LOD0",
+          "tris": 24856,
+          "verts": 51304,
+          "parts": 3,
+          "materials": [
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -38.236,
+            6.8,
+            -76.31
+          ],
+          "max": [
+            19.984,
+            35.648,
+            16.983
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Tree_Canopy_LOD1",
+          "tris": 5388,
+          "verts": 11526,
+          "parts": 3,
+          "materials": [
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -38.869,
+            6.8,
+            -77.494
+          ],
+          "max": [
+            20.523,
+            36.703,
+            18.918
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Tree_SHADOW",
+          "tris": 2654,
+          "verts": 6136,
+          "parts": 2,
+          "materials": [
+            "FoliageJade",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -35.97,
+            -0.3,
+            -74.733
+          ],
+          "max": [
+            18.646,
+            33.24,
+            16.107
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Tree_Trunk_LOD0",
+          "tris": 21807,
+          "verts": 28081,
+          "parts": 2,
+          "materials": [
+            "Bark",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -34.926,
+            -0.952,
+            -73.391
+          ],
+          "max": [
+            15.794,
+            32.355,
+            13.193
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Tree_Trunk_LOD1",
+          "tris": 5710,
+          "verts": 6703,
+          "parts": 2,
+          "materials": [
+            "Bark",
+            "Moss"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -33.169,
+            -0.966,
+            -72.213
+          ],
+          "max": [
+            14.054,
+            29.906,
+            11.79
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        }
+      ],
+      "clips": [],
+      "materials": [
+        "Bark",
+        "Blossom",
+        "Brass",
+        "CoralFabric",
+        "FoliageJade",
+        "FoliageLight",
+        "Glow",
+        "Iron",
+        "LeafCard",
+        "Limestone",
+        "LimestoneCarved",
+        "LimestoneDark",
+        "Moss",
+        "Paving",
+        "Rock",
+        "TileCream",
+        "TileDeep",
+        "TileTurquoise",
+        "Water"
+      ],
+      "bytes": 2240532,
+      "skins": 0,
+      "bones": 0
+    },
+    "glasshouse.glb": {
+      "url": "http://127.0.0.1:64508/public/models/glasshouse.glb",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "nodes": [
+        {
+          "name": "CradleTree_LOD0",
+          "tris": 20954,
+          "verts": 47920,
+          "parts": 8,
+          "materials": [
+            "Brass",
+            "TileTurquoise",
+            "Moss",
+            "Bark",
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -17.566,
+            -0.45,
+            -15.221
+          ],
+          "max": [
+            15.945,
+            45.25,
+            16.064
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "CradleTree_LOD1",
+          "tris": 6566,
+          "verts": 16156,
+          "parts": 8,
+          "materials": [
+            "Brass",
+            "TileTurquoise",
+            "Moss",
+            "Bark",
+            "FoliageJade",
+            "FoliageLight",
+            "LeafCard",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -17.965,
+            -0.45,
+            -14.871
+          ],
+          "max": [
+            16.108,
+            45.25,
+            15.61
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "CradleTree_SHADOW",
+          "tris": 984,
+          "verts": 2268,
+          "parts": 4,
+          "materials": [
+            "Brass",
+            "Moss",
+            "Bark",
+            "FoliageJade"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -14.871,
+            9.178,
+            -13.848
+          ],
+          "max": [
+            13.808,
+            44.18,
+            14.576
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "GalleryWheel_LOD0",
+          "tris": 10568,
+          "verts": 21248,
+          "parts": 4,
+          "materials": [
+            "Copper",
+            "Brass",
+            "CopperPatina",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.992,
+            -6.992,
+            -2.15
+          ],
+          "max": [
+            6.992,
+            6.992,
+            2.15
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "GalleryWheel_LOD1",
+          "tris": 2952,
+          "verts": 5936,
+          "parts": 4,
+          "materials": [
+            "Copper",
+            "Brass",
+            "CopperPatina",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.947,
+            -6.947,
+            -2.15
+          ],
+          "max": [
+            6.947,
+            6.947,
+            2.15
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "GalleryWheel_SHADOW",
+          "tris": 680,
+          "verts": 1468,
+          "parts": 3,
+          "materials": [
+            "Copper",
+            "CopperPatina",
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.947,
+            -6.947,
+            -2.15
+          ],
+          "max": [
+            6.947,
+            6.947,
+            2.15
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "GalleryWheelFrame_LOD0",
+          "tris": 3235,
+          "verts": 6179,
+          "parts": 10,
+          "materials": [
+            "Brass",
+            "TileTurquoise",
+            "Copper",
+            "CopperPatina",
+            "TileDeep",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "Water",
+            "WaterFall",
+            "Glow"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.22,
+            -7.7,
+            -2.6
+          ],
+          "max": [
+            4.25,
+            7.42,
+            15.98
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "GalleryWheelFrame_LOD1",
+          "tris": 1322,
+          "verts": 2694,
+          "parts": 10,
+          "materials": [
+            "Brass",
+            "TileTurquoise",
+            "Copper",
+            "CopperPatina",
+            "TileDeep",
+            "LimestoneDark",
+            "LimestoneCarved",
+            "Water",
+            "WaterFall",
+            "Glow"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.22,
+            -7.7,
+            -2.6
+          ],
+          "max": [
+            4.25,
+            7.42,
+            15.98
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Glass_FAR",
+          "tris": 422,
+          "verts": 858,
+          "parts": 1,
+          "materials": [
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -82.699,
+            2.2,
+            -186.5
+          ],
+          "max": [
+            82.7,
+            57.519,
+            -3.2
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Glass_Nave_LOD0",
+          "tris": 912,
+          "verts": 1832,
+          "parts": 1,
+          "materials": [
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12.25,
+            2.2,
+            -123.5
+          ],
+          "max": [
+            20.45,
+            21.001,
+            -3.2
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Glass_Rotunda_LOD0",
+          "tris": 656,
+          "verts": 1312,
+          "parts": 1,
+          "materials": [
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -30.5,
+            3.2,
+            -186.5
+          ],
+          "max": [
+            30.5,
+            62.6,
+            -125.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Glass_WingL_LOD0",
+          "tris": 218,
+          "verts": 442,
+          "parts": 1,
+          "materials": [
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -84.2,
+            2.2,
+            -167.2
+          ],
+          "max": [
+            -32.5,
+            19,
+            -144.8
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Glass_WingR_LOD0",
+          "tris": 218,
+          "verts": 442,
+          "parts": 1,
+          "materials": [
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            32.5,
+            2.2,
+            -167.2
+          ],
+          "max": [
+            84.2,
+            19,
+            -144.8
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_00_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            4.6194,
+            0,
+            -1.9134
+          ],
+          "min": [
+            -0.683,
+            -3.55,
+            -3.621
+          ],
+          "max": [
+            5.457,
+            0.17,
+            1.644
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_01_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            1.9134,
+            0,
+            -4.6194
+          ],
+          "min": [
+            -1.644,
+            -3.55,
+            -5.457
+          ],
+          "max": [
+            3.621,
+            0.17,
+            0.683
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_02_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            -1.9134,
+            0,
+            -4.6194
+          ],
+          "min": [
+            -3.621,
+            -3.55,
+            -5.457
+          ],
+          "max": [
+            1.644,
+            0.17,
+            0.683
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_03_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            -4.6194,
+            0,
+            -1.9134
+          ],
+          "min": [
+            -5.457,
+            -3.55,
+            -3.621
+          ],
+          "max": [
+            0.683,
+            0.17,
+            1.644
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_04_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            -4.6194,
+            0,
+            1.9134
+          ],
+          "min": [
+            -5.457,
+            -3.55,
+            -1.644
+          ],
+          "max": [
+            0.683,
+            0.17,
+            3.621
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_05_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            -1.9134,
+            0,
+            4.6194
+          ],
+          "min": [
+            -3.621,
+            -3.55,
+            -0.683
+          ],
+          "max": [
+            1.644,
+            0.17,
+            5.457
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_06_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            1.9134,
+            0,
+            4.6194
+          ],
+          "min": [
+            -1.644,
+            -3.55,
+            -0.683
+          ],
+          "max": [
+            3.621,
+            0.17,
+            5.457
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Petal_07_LOD0",
+          "tris": 542,
+          "verts": 1100,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            4.6194,
+            0,
+            1.9134
+          ],
+          "min": [
+            -0.683,
+            -3.55,
+            -1.644
+          ],
+          "max": [
+            5.457,
+            0.17,
+            3.621
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PetalRing_LOD0",
+          "tris": 3688,
+          "verts": 7664,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "TileTurquoise"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.8,
+            -1.311,
+            -5.605
+          ],
+          "max": [
+            7.8,
+            1.509,
+            5.606
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PetalRing_LOD1",
+          "tris": 840,
+          "verts": 1872,
+          "parts": 1,
+          "materials": [
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -7.579,
+            -1.252,
+            -5.309
+          ],
+          "max": [
+            7.579,
+            0.418,
+            5.309
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PipeElbow_LOD0",
+          "tris": 468,
+          "verts": 840,
+          "parts": 3,
+          "materials": [
+            "Brass",
+            "Glow",
+            "LimestoneCarved"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.195,
+            -0.02,
+            -1.395
+          ],
+          "max": [
+            1.2,
+            0.635,
+            0
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PipeRun_LOD0",
+          "tris": 456,
+          "verts": 858,
+          "parts": 3,
+          "materials": [
+            "Brass",
+            "Glow",
+            "LimestoneCarved"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.36,
+            0,
+            -8
+          ],
+          "max": [
+            0.36,
+            0.635,
+            0
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PipeRun_LOD1",
+          "tris": 62,
+          "verts": 124,
+          "parts": 3,
+          "materials": [
+            "Brass",
+            "Glow",
+            "LimestoneCarved"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -0.3,
+            0,
+            -8
+          ],
+          "max": [
+            0.3,
+            0.584,
+            0
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PorticoColumn_LOD0",
+          "tris": 8980,
+          "verts": 17920,
+          "parts": 7,
+          "materials": [
+            "LimestoneCarved",
+            "TileTurquoise",
+            "TileDeep",
+            "TileCream",
+            "Brass",
+            "LimestoneDark",
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.769,
+            0,
+            -7.46
+          ],
+          "max": [
+            8.156,
+            27.082,
+            6.958
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PorticoColumn_LOD1",
+          "tris": 2394,
+          "verts": 4862,
+          "parts": 5,
+          "materials": [
+            "LimestoneDark",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "Brass",
+            "Glass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.769,
+            0,
+            -7.461
+          ],
+          "max": [
+            8.156,
+            27.081,
+            6.959
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PorticoColumn_SHADOW",
+          "tris": 232,
+          "verts": 488,
+          "parts": 2,
+          "materials": [
+            "Limestone",
+            "Brass"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -6.775,
+            0,
+            -7.517
+          ],
+          "max": [
+            8.17,
+            27.034,
+            7.016
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "PulseSource_LOD0",
+          "tris": 1156,
+          "verts": 2340,
+          "parts": 3,
+          "materials": [
+            "Brass",
+            "TileTurquoise",
+            "Glow"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -1.6,
+            0,
+            -1.6
+          ],
+          "max": [
+            1.6,
+            0.03,
+            1.6
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Cistern_LOD0",
+          "tris": 39838,
+          "verts": 79872,
+          "parts": 17,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "TileDeep",
+            "Copper",
+            "Brass",
+            "Paving",
+            "TileCream",
+            "CopperPatina",
+            "CoralFabric",
+            "LeafCard",
+            "Moss",
+            "FoliageJade",
+            "FoliageLight",
+            "Bark",
+            "Iron",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -44.634,
+            -1.7,
+            -262
+          ],
+          "max": [
+            44.634,
+            23.021,
+            -170
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Cistern_LOD1",
+          "tris": 9695,
+          "verts": 20561,
+          "parts": 15,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "TileTurquoise",
+            "TileDeep",
+            "Copper",
+            "Brass",
+            "Paving",
+            "CopperPatina",
+            "LimestoneDark",
+            "CoralFabric",
+            "Moss",
+            "FoliageJade",
+            "LeafCard",
+            "FoliageLight",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -44.634,
+            -1.7,
+            -262
+          ],
+          "max": [
+            44.634,
+            23.02,
+            -170
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_FAR",
+          "tris": 13579,
+          "verts": 29349,
+          "parts": 13,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Copper",
+            "TileTurquoise",
+            "CoralFabric",
+            "Blossom",
+            "Iron",
+            "Brass",
+            "FoliageJade",
+            "Paving",
+            "LimestoneDark",
+            "Moss",
+            "Bark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -87.05,
+            -2.245,
+            -262
+          ],
+          "max": [
+            87.05,
+            67.585,
+            3.4
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Nave_LOD0",
+          "tris": 86566,
+          "verts": 176244,
+          "parts": 18,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Copper",
+            "TileTurquoise",
+            "TileDeep",
+            "TileCream",
+            "Brass",
+            "CoralFabric",
+            "Blossom",
+            "Iron",
+            "Paving",
+            "CopperPatina",
+            "Moss",
+            "FoliageJade",
+            "LeafCard",
+            "FoliageLight",
+            "Bark",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -15.55,
+            -0.5,
+            -126
+          ],
+          "max": [
+            21.05,
+            30.266,
+            4
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Nave_LOD1",
+          "tris": 21339,
+          "verts": 45849,
+          "parts": 18,
+          "materials": [
+            "Limestone",
+            "LimestoneCarved",
+            "Copper",
+            "TileTurquoise",
+            "TileDeep",
+            "Brass",
+            "CoralFabric",
+            "TileCream",
+            "Blossom",
+            "Iron",
+            "Paving",
+            "CopperPatina",
+            "Moss",
+            "FoliageJade",
+            "LeafCard",
+            "FoliageLight",
+            "Bark",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -15.55,
+            -0.5,
+            -126
+          ],
+          "max": [
+            21.05,
+            30.266,
+            4
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Nave_SHADOW",
+          "tris": 2598,
+          "verts": 5202,
+          "parts": 2,
+          "materials": [
+            "Brass",
+            "Limestone"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -12.6,
+            0,
+            -123.5
+          ],
+          "max": [
+            12.599,
+            21.201,
+            -3.2
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Rotunda_LOD0",
+          "tris": 82574,
+          "verts": 163382,
+          "parts": 16,
+          "materials": [
+            "Limestone",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "TileDeep",
+            "Brass",
+            "Copper",
+            "CopperPatina",
+            "Iron",
+            "Paving",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -41.285,
+            -1.3,
+            -191.481
+          ],
+          "max": [
+            41.285,
+            67.6,
+            -119.729
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Rotunda_LOD1",
+          "tris": 21337,
+          "verts": 45539,
+          "parts": 16,
+          "materials": [
+            "Limestone",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "TileDeep",
+            "Brass",
+            "Copper",
+            "CopperPatina",
+            "Iron",
+            "Paving",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -41.309,
+            -1.3,
+            -191.5
+          ],
+          "max": [
+            41.309,
+            67.585,
+            -119.718
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_Rotunda_SHADOW",
+          "tris": 1924,
+          "verts": 3856,
+          "parts": 3,
+          "materials": [
+            "Brass",
+            "Limestone",
+            "Copper"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -32.5,
+            0,
+            -188.5
+          ],
+          "max": [
+            32.5,
+            66,
+            -123.5
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_WingL_LOD0",
+          "tris": 28523,
+          "verts": 58247,
+          "parts": 16,
+          "materials": [
+            "Paving",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "TileDeep",
+            "Brass",
+            "Limestone",
+            "Iron",
+            "Copper",
+            "CopperPatina",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -87.3,
+            0,
+            -170.3
+          ],
+          "max": [
+            -30,
+            24.6,
+            -141.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_WingL_LOD1",
+          "tris": 7759,
+          "verts": 16607,
+          "parts": 15,
+          "materials": [
+            "Paving",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "Brass",
+            "Limestone",
+            "Iron",
+            "Copper",
+            "CopperPatina",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -87.3,
+            0,
+            -170.3
+          ],
+          "max": [
+            -30,
+            24.592,
+            -141.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_WingR_LOD0",
+          "tris": 28565,
+          "verts": 58359,
+          "parts": 16,
+          "materials": [
+            "Paving",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "TileDeep",
+            "Brass",
+            "Limestone",
+            "Iron",
+            "Copper",
+            "CopperPatina",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            30,
+            0,
+            -170.3
+          ],
+          "max": [
+            87.3,
+            24.6,
+            -141.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Shell_WingR_LOD1",
+          "tris": 7759,
+          "verts": 16601,
+          "parts": 15,
+          "materials": [
+            "Paving",
+            "TileTurquoise",
+            "TileCream",
+            "LimestoneCarved",
+            "Brass",
+            "Limestone",
+            "Iron",
+            "Copper",
+            "CopperPatina",
+            "Moss",
+            "Bark",
+            "FoliageLight",
+            "FoliageJade",
+            "LeafCard",
+            "LimestoneDark"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            30,
+            0,
+            -170.3
+          ],
+          "max": [
+            87.3,
+            24.588,
+            -141.7
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Water_Cistern",
+          "tris": 260,
+          "verts": 474,
+          "parts": 2,
+          "materials": [
+            "Water",
+            "WaterFall"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -22.88,
+            -0.93,
+            -236.6
+          ],
+          "max": [
+            22.88,
+            7.8,
+            -195.1
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        },
+        {
+          "name": "Water_Rotunda",
+          "tris": 84,
+          "verts": 172,
+          "parts": 1,
+          "materials": [
+            "Water"
+          ],
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "min": [
+            -9,
+            -0.45,
+            -164.071
+          ],
+          "max": [
+            9,
+            -0.45,
+            -147.929
+          ],
+          "skinned": false,
+          "uv": true,
+          "colour": true
+        }
+      ],
+      "clips": [],
+      "materials": [
+        "Bark",
+        "Blossom",
+        "Brass",
+        "Copper",
+        "CopperPatina",
+        "CoralFabric",
+        "FoliageJade",
+        "FoliageLight",
+        "Glass",
+        "Glow",
+        "Iron",
+        "LeafCard",
+        "Limestone",
+        "LimestoneCarved",
+        "LimestoneDark",
+        "Moss",
+        "Paving",
+        "TileCream",
+        "TileDeep",
+        "TileTurquoise",
+        "Water",
+        "WaterFall"
+      ],
+      "bytes": 11466376,
+      "skins": 0,
+      "bones": 0
+    }
+  },
+  "errors": [],
+  "warnings": [
+    "glasshouse.glb: CradleTree: _SHADOW bounds differ from _LOD0 by 9.63 m (size 45.7 m)"
+  ]
+}

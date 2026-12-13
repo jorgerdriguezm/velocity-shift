@@ -229,6 +229,8 @@ export class Renderer {
     mat.dispose();
   }
 
+  private readonly warmed = new WeakSet<Object3D>();
+
   /**
    * Compile every program (shadow-depth variants included) and upload every buffer before the first
    * frame is shown: one hidden frame with culling off and everything visible. Without it, ANGLE/Metal
@@ -237,6 +239,7 @@ export class Renderer {
   prewarm(): void {
     const saved: [Object3D, boolean, boolean][] = [];
     this.scene.traverse((o) => {
+      this.warmed.add(o);
       saved.push([o, o.visible, o.frustumCulled]);
       o.visible = true;
       o.frustumCulled = false;
@@ -250,17 +253,46 @@ export class Renderer {
   }
 
   /**
-   * The same for objects added after boot (models that stream in): their programs are compiled in the
-   * background (parallel shader compile where the driver has it), so nothing waits on them mid-run.
+   * The same for objects added after boot (models that stream in). Their colour programs are compiled in
+   * the background first (parallel shader compile where the driver has it); then one hidden frame, drawn
+   * into a single pixel, compiles the shadow-depth variants and uploads the buffers of every level of
+   * detail, and the real frame is drawn again over it. Without the hidden frame a depth program was
+   * compiled the first time a new shadow caster came into range: a 125 ms stall at 571 m.
    */
   warm(root: Object3D): void {
-    const saved: [Object3D, boolean][] = [];
+    const fresh: Object3D[] = [];
     root.traverse((o) => {
-      saved.push([o, o.visible]);
-      o.visible = true;
+      if (!this.warmed.has(o)) fresh.push(o);
     });
-    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
-    for (const [o, v] of saved) o.visible = v;
+    if (!fresh.length) return;
+    for (const o of fresh) this.warmed.add(o);
+    const shown = (fn: () => void): void => {
+      const saved = fresh.map((o) => [o.visible, o.frustumCulled] as const);
+      for (const o of fresh) {
+        o.visible = true;
+        o.frustumCulled = false;
+      }
+      try {
+        fn();
+      } finally {
+        fresh.forEach((o, i) => {
+          o.visible = saved[i][0];
+          o.frustumCulled = saved[i][1];
+        });
+      }
+    };
+    let compiled: Promise<unknown> = Promise.resolve();
+    shown(() => {
+      compiled = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    });
+    void compiled.then(() => {
+      const r = this.renderer;
+      r.setScissor(0, 0, 1, 1);
+      r.setScissorTest(true);
+      shown(() => r.render(this.scene, this.camera));
+      r.setScissorTest(false);
+      r.render(this.scene, this.camera);
+    });
   }
 
   render(): void {

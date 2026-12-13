@@ -30,6 +30,23 @@ What the game expects from the file (`src/graphics/ExplorerLoader.ts`, `src/play
 
 The `vs_*` values are custom properties on the `Explorer` armature node (glTF extras).
 
-Export as an uncompressed binary glTF (`.glb`): Draco / meshopt compression is not loaded. If the file
-is missing or fails to parse, the procedural explorer is used instead, and dev builds and `?debug`
+Export the hero as an uncompressed binary glTF (`.glb`): its loader does not decode Draco or meshopt.
+If the file is missing or fails to parse, the procedural explorer is used instead, and dev builds and `?debug`
 sessions print a `console.warn` that starts with `[assets]` and contains `FALLBACK`.
+
+## `garden.glb`, `crossing.glb`, `glasshouse.glb` — the Sunwater sets
+
+Built by `art/scripts/build_crossing.py` (see [art/README.md](../../art/README.md) for the recipe and
+the conventions). Draco-compressed; loaded by `src/graphics/SunwaterKit.ts` with three's `DRACOLoader`
+and the decoder three.js bundles.
+
+| | |
+|---|---|
+| Loading | `garden` and `crossing` are fetched before the home screen appears. `glasshouse` streams in afterwards and is built when it lands (`World.raiseHouse`); a run reaches it no sooner than about 20 s after launch. |
+| Nodes | `Name_LOD0 / _LOD1 / _LOD2`, `Name_SHADOW` (shadow-pass proxy), `_FAR` (distant stand-in). `Petal_NN` keep their hinge frame. |
+| Materials | By palette name only; the game supplies the shader and the base colour. `COLOR_0` is shading. |
+| Missing or broken file | The code-built stand-ins are used for that set, and dev builds and `?debug` sessions show a red `#asset-warning` banner and print `[assets] FALLBACK`. `tools/playtest.mjs` fails on it. |
+
+`manifest.json` (merged from `manifest.d/*.json`) lists, for every file, the bytes on disk, dimensions,
+materials, triangles per level of detail, clip names and licence. `node tools/validate-assets.mjs`
+loads each file through Three.js and compares it with the manifest and with what the world places.

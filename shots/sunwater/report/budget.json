@@ -1,0 +1,4468 @@
+[
+  {
+    "d": 150,
+    "st": {
+      "phase": "running",
+      "d": 150.07488692793842,
+      "speed": 14.169671725622118,
+      "lane": 0,
+      "x": 0,
+      "y": 0,
+      "vy": 0,
+      "grounded": true,
+      "rolling": false,
+      "gliding": false,
+      "alive": true,
+      "cause": null,
+      "coins": 23,
+      "relics": 0,
+      "score": 265
+    },
+    "stats": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "calls": 340,
+      "tris": 1358297,
+      "ratio": 1
+    },
+    "rows": [
+      {
+        "name": "115032 tris/copy (casts)",
+        "copies": 1,
+        "colour": 115032,
+        "shadow": 115032,
+        "total": 230064
+      },
+      {
+        "name": "deck:pave",
+        "copies": 17,
+        "colour": 188880,
+        "shadow": 0,
+        "total": 188880
+      },
+      {
+        "name": "deck:trim",
+        "copies": 17,
+        "colour": 59296,
+        "shadow": 59296,
+        "total": 118592
+      },
+      {
+        "name": "1120 tris/copy",
+        "copies": 90,
+        "colour": 100800,
+        "shadow": 0,
+        "total": 100800
+      },
+      {
+        "name": "837 tris/copy",
+        "copies": 90,
+        "colour": 75330,
+        "shadow": 0,
+        "total": 75330
+      },
+      {
+        "name": "36648 tris/copy (casts)",
+        "copies": 1,
+        "colour": 36648,
+        "shadow": 36648,
+        "total": 73296
+      },
+      {
+        "name": "58192 tris/copy",
+        "copies": 1,
+        "colour": 58192,
+        "shadow": 0,
+        "total": 58192
+      },
+      {
+        "name": "1980 tris/copy (casts)",
+        "copies": 13,
+        "colour": 25740,
+        "shadow": 25740,
+        "total": 51480
+      },
+      {
+        "name": "480 tris/copy",
+        "copies": 80,
+        "colour": 38400,
+        "shadow": 0,
+        "total": 38400
+      },
+      {
+        "name": "2520 tris/copy (casts)",
+        "copies": 7,
+        "colour": 17640,
+        "shadow": 17640,
+        "total": 35280
+      },
+      {
+        "name": "880 tris/copy",
+        "copies": 37,
+        "colour": 32560,
+        "shadow": 0,
+        "total": 32560
+      },
+      {
+        "name": "684 tris/copy (casts)",
+        "copies": 23,
+        "colour": 15732,
+        "shadow": 15732,
+        "total": 31464
+      },
+      {
+        "name": "AqBay18_LOD0:LimestoneCarved",
+        "copies": 4,
+        "colour": 31360,
+        "shadow": 0,
+        "total": 31360
+      },
+      {
+        "name": "392 tris/copy",
+        "copies": 67,
+        "colour": 26264,
+        "shadow": 0,
+        "total": 26264
+      },
+      {
+        "name": "690 tris/copy",
+        "copies": 37,
+        "colour": 25530,
+        "shadow": 0,
+        "total": 25530
+      },
+      {
+        "name": "311 tris/copy",
+        "copies": 80,
+        "colour": 24880,
+        "shadow": 0,
+        "total": 24880
+      },
+      {
+        "name": "500 tris/copy",
+        "copies": 49,
+        "colour": 24500,
+        "shadow": 0,
+        "total": 24500
+      },
+      {
+        "name": "deck:trimMid",
+        "copies": 21,
+        "colour": 22848,
+        "shadow": 0,
+        "total": 22848
+      },
+      {
+        "name": "Tree_Canopy_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 20952,
+        "shadow": 0,
+        "total": 20952
+      },
+      {
+        "name": "Tree_Trunk_LOD0:Bark",
+        "copies": 1,
+        "colour": 20831,
+        "shadow": 0,
+        "total": 20831
+      },
+      {
+        "name": "690 tris/copy (casts)",
+        "copies": 13,
+        "colour": 8970,
+        "shadow": 8970,
+        "total": 17940
+      },
+      {
+        "name": "RockFoot_B_LOD0:Rock",
+        "copies": 5,
+        "colour": 17530,
+        "shadow": 0,
+        "total": 17530
+      },
+      {
+        "name": "AqPier_LOD0:Limestone",
+        "copies": 8,
+        "colour": 16576,
+        "shadow": 0,
+        "total": 16576
+      },
+      {
+        "name": "AqTower_LOD0:LimestoneCarved",
+        "copies": 2,
+        "colour": 16312,
+        "shadow": 0,
+        "total": 16312
+      },
+      {
+        "name": "240 tris/copy",
+        "copies": 66,
+        "colour": 15840,
+        "shadow": 0,
+        "total": 15840
+      },
+      {
+        "name": "1260 tris/copy",
+        "copies": 12,
+        "colour": 15120,
+        "shadow": 0,
+        "total": 15120
+      },
+      {
+        "name": "AqBay14_LOD0:LimestoneCarved",
+        "copies": 2,
+        "colour": 13508,
+        "shadow": 0,
+        "total": 13508
+      },
+      {
+        "name": "1080 tris/copy (casts)",
+        "copies": 6,
+        "colour": 6480,
+        "shadow": 6480,
+        "total": 12960
+      },
+      {
+        "name": "1280 tris/copy (casts)",
+        "copies": 5,
+        "colour": 6400,
+        "shadow": 6400,
+        "total": 12800
+      },
+      {
+        "name": "240 tris/copy (casts)",
+        "copies": 26,
+        "colour": 6240,
+        "shadow": 6240,
+        "total": 12480
+      },
+      {
+        "name": "AqBayHero_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 12004,
+        "shadow": 0,
+        "total": 12004
+      },
+      {
+        "name": "837 tris/copy (casts)",
+        "copies": 7,
+        "colour": 5859,
+        "shadow": 5859,
+        "total": 11718
+      },
+      {
+        "name": "LiftWheel_LOD0:Iron",
+        "copies": 1,
+        "colour": 11252,
+        "shadow": 0,
+        "total": 11252
+      },
+      {
+        "name": "PorticoColumn_LOD1:Brass",
+        "copies": 6,
+        "colour": 9924,
+        "shadow": 0,
+        "total": 9924
+      },
+      {
+        "name": "RockFoot_C_LOD0:Rock",
+        "copies": 4,
+        "colour": 9888,
+        "shadow": 0,
+        "total": 9888
+      },
+      {
+        "name": "300 tris/copy (casts)",
+        "copies": 16,
+        "colour": 4800,
+        "shadow": 4800,
+        "total": 9600
+      },
+      {
+        "name": "AqPier_LOD0:LimestoneCarved",
+        "copies": 8,
+        "colour": 9504,
+        "shadow": 0,
+        "total": 9504
+      },
+      {
+        "name": "4516 tris/copy (casts)",
+        "copies": 1,
+        "colour": 4516,
+        "shadow": 4516,
+        "total": 9032
+      },
+      {
+        "name": "RillRail_LOD1:Iron",
+        "copies": 25,
+        "colour": 8700,
+        "shadow": 0,
+        "total": 8700
+      },
+      {
+        "name": "1440 tris/copy (casts)",
+        "copies": 3,
+        "colour": 4320,
+        "shadow": 4320,
+        "total": 8640
+      },
+      {
+        "name": "1028 tris/copy (casts)",
+        "copies": 4,
+        "colour": 4112,
+        "shadow": 4112,
+        "total": 8224
+      },
+      {
+        "name": "RockFoot_A_LOD0:Rock",
+        "copies": 3,
+        "colour": 8208,
+        "shadow": 0,
+        "total": 8208
+      },
+      {
+        "name": "AqTower_LOD0:Limestone",
+        "copies": 2,
+        "colour": 7608,
+        "shadow": 0,
+        "total": 7608
+      },
+      {
+        "name": "AqPier_LOD0:Brass",
+        "copies": 8,
+        "colour": 7584,
+        "shadow": 0,
+        "total": 7584
+      },
+      {
+        "name": "Shell_FAR:Brass",
+        "copies": 1,
+        "colour": 6990,
+        "shadow": 0,
+        "total": 6990
+      },
+      {
+        "name": "Explorer_LOD0_3",
+        "copies": 1,
+        "colour": 3364,
+        "shadow": 3364,
+        "total": 6728
+      },
+      {
+        "name": "276 tris/copy (casts)",
+        "copies": 10,
+        "colour": 2760,
+        "shadow": 2760,
+        "total": 5520
+      },
+      {
+        "name": "Explorer_LOD0_1",
+        "copies": 1,
+        "colour": 2644,
+        "shadow": 2644,
+        "total": 5288
+      },
+      {
+        "name": "LiftWheel_LOD0:Brass",
+        "copies": 1,
+        "colour": 5256,
+        "shadow": 0,
+        "total": 5256
+      },
+      {
+        "name": "180 tris/copy (casts)",
+        "copies": 14,
+        "colour": 2520,
+        "shadow": 2520,
+        "total": 5040
+      },
+      {
+        "name": "Explorer_LOD0_5",
+        "copies": 1,
+        "colour": 2484,
+        "shadow": 2484,
+        "total": 4968
+      },
+      {
+        "name": "408 tris/copy (casts)",
+        "copies": 6,
+        "colour": 2448,
+        "shadow": 2448,
+        "total": 4896
+      },
+      {
+        "name": "AqBay18_LOD1:LimestoneCarved",
+        "copies": 2,
+        "colour": 4796,
+        "shadow": 0,
+        "total": 4796
+      },
+      {
+        "name": "AqBay18_LOD0:Limestone",
+        "copies": 4,
+        "colour": 4408,
+        "shadow": 0,
+        "total": 4408
+      },
+      {
+        "name": "72 tris/copy",
+        "copies": 58,
+        "colour": 4176,
+        "shadow": 0,
+        "total": 4176
+      },
+      {
+        "name": "AqBay14_LOD1:LimestoneCarved",
+        "copies": 2,
+        "colour": 4060,
+        "shadow": 0,
+        "total": 4060
+      },
+      {
+        "name": "deck:trimFar",
+        "copies": 99,
+        "colour": 4056,
+        "shadow": 0,
+        "total": 4056
+      },
+      {
+        "name": "viaduct bays",
+        "copies": 17,
+        "colour": 3876,
+        "shadow": 0,
+        "total": 3876
+      },
+      {
+        "name": "468 tris/copy (casts)",
+        "copies": 4,
+        "colour": 1872,
+        "shadow": 1872,
+        "total": 3744
+      },
+      {
+        "name": "311 tris/copy (casts)",
+        "copies": 6,
+        "colour": 1866,
+        "shadow": 1866,
+        "total": 3732
+      },
+      {
+        "name": "LiftWheel_SHADOW:Iron",
+        "copies": 1,
+        "colour": 1844,
+        "shadow": 1844,
+        "total": 3688
+      },
+      {
+        "name": "deck:paveMid",
+        "copies": 21,
+        "colour": 3538,
+        "shadow": 0,
+        "total": 3538
+      },
+      {
+        "name": "Tree_Canopy_LOD0:FoliageJade",
+        "copies": 1,
+        "colour": 3400,
+        "shadow": 0,
+        "total": 3400
+      },
+      {
+        "name": "AqTower_LOD0:Brass",
+        "copies": 2,
+        "colour": 3256,
+        "shadow": 0,
+        "total": 3256
+      },
+      {
+        "name": "Explorer_LOD0_2",
+        "copies": 1,
+        "colour": 1608,
+        "shadow": 1608,
+        "total": 3216
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Limestone",
+        "copies": 1,
+        "colour": 2917,
+        "shadow": 0,
+        "total": 2917
+      },
+      {
+        "name": "AqFall45_LOD0:WaterFall",
+        "copies": 5,
+        "colour": 2900,
+        "shadow": 0,
+        "total": 2900
+      },
+      {
+        "name": "Explorer_LOD0_6",
+        "copies": 1,
+        "colour": 1416,
+        "shadow": 1416,
+        "total": 2832
+      },
+      {
+        "name": "AqBay18_LOD0:Copper",
+        "copies": 4,
+        "colour": 2720,
+        "shadow": 0,
+        "total": 2720
+      },
+      {
+        "name": "436 tris/copy (casts)",
+        "copies": 3,
+        "colour": 1308,
+        "shadow": 1308,
+        "total": 2616
+      },
+      {
+        "name": "320 tris/copy",
+        "copies": 8,
+        "colour": 2560,
+        "shadow": 0,
+        "total": 2560
+      },
+      {
+        "name": "RillRail_LOD0:Iron",
+        "copies": 3,
+        "colour": 2550,
+        "shadow": 0,
+        "total": 2550
+      },
+      {
+        "name": "PetalRing_LOD1:Brass",
+        "copies": 3,
+        "colour": 2520,
+        "shadow": 0,
+        "total": 2520
+      },
+      {
+        "name": "Shell_FAR:Limestone",
+        "copies": 1,
+        "colour": 2431,
+        "shadow": 0,
+        "total": 2431
+      },
+      {
+        "name": "ExitGate_LOD0:Brass",
+        "copies": 1,
+        "colour": 2312,
+        "shadow": 0,
+        "total": 2312
+      },
+      {
+        "name": "381 tris/copy (casts)",
+        "copies": 3,
+        "colour": 1143,
+        "shadow": 1143,
+        "total": 2286
+      },
+      {
+        "name": "Explorer_LOD0_4",
+        "copies": 1,
+        "colour": 1132,
+        "shadow": 1132,
+        "total": 2264
+      },
+      {
+        "name": "PorticoColumn_LOD1:LimestoneCarved",
+        "copies": 6,
+        "colour": 2232,
+        "shadow": 0,
+        "total": 2232
+      },
+      {
+        "name": "AqBay14_LOD0:Limestone",
+        "copies": 2,
+        "colour": 2208,
+        "shadow": 0,
+        "total": 2208
+      },
+      {
+        "name": "AqBay18_LOD0:Brass",
+        "copies": 4,
+        "colour": 2200,
+        "shadow": 0,
+        "total": 2200
+      },
+      {
+        "name": "deck:paveFar",
+        "copies": 99,
+        "colour": 2178,
+        "shadow": 0,
+        "total": 2178
+      },
+      {
+        "name": "ExitGate_LOD0:TileCream",
+        "copies": 1,
+        "colour": 2112,
+        "shadow": 0,
+        "total": 2112
+      },
+      {
+        "name": "RockTower_B_LOD0:Rock",
+        "copies": 1,
+        "colour": 1991,
+        "shadow": 0,
+        "total": 1991
+      },
+      {
+        "name": "AqBayHero_LOD0:Brass",
+        "copies": 1,
+        "colour": 1874,
+        "shadow": 0,
+        "total": 1874
+      },
+      {
+        "name": "AqPier_LOD0:CoralFabric",
+        "copies": 8,
+        "colour": 1792,
+        "shadow": 0,
+        "total": 1792
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:LeafCard",
+        "copies": 8,
+        "colour": 1728,
+        "shadow": 0,
+        "total": 1728
+      },
+      {
+        "name": "AqPier_LOD1:Brass",
+        "copies": 5,
+        "colour": 1660,
+        "shadow": 0,
+        "total": 1660
+      },
+      {
+        "name": "AqBay18_LOD0:TileTurquoise",
+        "copies": 4,
+        "colour": 1624,
+        "shadow": 0,
+        "total": 1624
+      },
+      {
+        "name": "Petal_00_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_01_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_02_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_03_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_04_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_05_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_06_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_07_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "AqBayHero_LOD0:Limestone",
+        "copies": 1,
+        "colour": 1564,
+        "shadow": 0,
+        "total": 1564
+      },
+      {
+        "name": "LiftWheelFrame_SHADOW:Iron",
+        "copies": 1,
+        "colour": 736,
+        "shadow": 736,
+        "total": 1472
+      },
+      {
+        "name": "LiftPool_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 1472,
+        "shadow": 0,
+        "total": 1472
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 1451,
+        "shadow": 0,
+        "total": 1451
+      },
+      {
+        "name": "Shell_FAR:LimestoneCarved",
+        "copies": 1,
+        "colour": 1400,
+        "shadow": 0,
+        "total": 1400
+      },
+      {
+        "name": "AqBay18_LOD0:CopperPatina",
+        "copies": 4,
+        "colour": 1360,
+        "shadow": 0,
+        "total": 1360
+      },
+      {
+        "name": "Fern_B_LOD0:LeafCard",
+        "copies": 15,
+        "colour": 1350,
+        "shadow": 0,
+        "total": 1350
+      },
+      {
+        "name": "LiftPool_LOD0:Limestone",
+        "copies": 1,
+        "colour": 1340,
+        "shadow": 0,
+        "total": 1340
+      },
+      {
+        "name": "PorticoColumn_LOD1:TileTurquoise",
+        "copies": 6,
+        "colour": 1296,
+        "shadow": 0,
+        "total": 1296
+      },
+      {
+        "name": "Shell_FAR:Copper",
+        "copies": 1,
+        "colour": 1250,
+        "shadow": 0,
+        "total": 1250
+      },
+      {
+        "name": "AqPier_LOD0:Copper",
+        "copies": 8,
+        "colour": 1248,
+        "shadow": 0,
+        "total": 1248
+      },
+      {
+        "name": "AqPier_LOD0:CopperPatina",
+        "copies": 8,
+        "colour": 1248,
+        "shadow": 0,
+        "total": 1248
+      },
+      {
+        "name": "AqPier_LOD1:LimestoneCarved",
+        "copies": 5,
+        "colour": 1230,
+        "shadow": 0,
+        "total": 1230
+      },
+      {
+        "name": "RillRail_LOD0:Brass",
+        "copies": 3,
+        "colour": 1212,
+        "shadow": 0,
+        "total": 1212
+      },
+      {
+        "name": "Shell_FAR:FoliageJade",
+        "copies": 1,
+        "colour": 1200,
+        "shadow": 0,
+        "total": 1200
+      },
+      {
+        "name": "RockTower_C_LOD1:Rock",
+        "copies": 2,
+        "colour": 1178,
+        "shadow": 0,
+        "total": 1178
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Brass",
+        "copies": 1,
+        "colour": 1088,
+        "shadow": 0,
+        "total": 1088
+      },
+      {
+        "name": "AqBay14_LOD0:Copper",
+        "copies": 2,
+        "colour": 1084,
+        "shadow": 0,
+        "total": 1084
+      },
+      {
+        "name": "AqBay14_LOD0:Brass",
+        "copies": 2,
+        "colour": 1072,
+        "shadow": 0,
+        "total": 1072
+      },
+      {
+        "name": "RockFoot_B_LOD0:Moss",
+        "copies": 5,
+        "colour": 1060,
+        "shadow": 0,
+        "total": 1060
+      },
+      {
+        "name": "PipeRun_LOD1:LimestoneCarved",
+        "copies": 22,
+        "colour": 1056,
+        "shadow": 0,
+        "total": 1056
+      },
+      {
+        "name": "PulseSource_LOD0:Brass",
+        "copies": 1,
+        "colour": 1032,
+        "shadow": 0,
+        "total": 1032
+      },
+      {
+        "name": "AqBay18_LOD1:Limestone",
+        "copies": 2,
+        "colour": 1008,
+        "shadow": 0,
+        "total": 1008
+      },
+      {
+        "name": "Tree_Trunk_LOD0:Moss",
+        "copies": 1,
+        "colour": 976,
+        "shadow": 0,
+        "total": 976
+      },
+      {
+        "name": "AqPier_LOD1:Limestone",
+        "copies": 5,
+        "colour": 960,
+        "shadow": 0,
+        "total": 960
+      },
+      {
+        "name": "AqBayHero_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 954,
+        "shadow": 0,
+        "total": 954
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:LeafCard",
+        "copies": 6,
+        "colour": 948,
+        "shadow": 0,
+        "total": 948
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 942,
+        "shadow": 0,
+        "total": 942
+      },
+      {
+        "name": "AqFall90_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 940,
+        "shadow": 0,
+        "total": 940
+      },
+      {
+        "name": "Fern_A_LOD0:LeafCard",
+        "copies": 14,
+        "colour": 924,
+        "shadow": 0,
+        "total": 924
+      },
+      {
+        "name": "434 tris/copy (casts)",
+        "copies": 1,
+        "colour": 434,
+        "shadow": 434,
+        "total": 868
+      },
+      {
+        "name": "RockTower_B_LOD1:Rock",
+        "copies": 2,
+        "colour": 866,
+        "shadow": 0,
+        "total": 866
+      },
+      {
+        "name": "AqBayHero_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 432,
+        "shadow": 432,
+        "total": 864
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Copper",
+        "copies": 1,
+        "colour": 836,
+        "shadow": 0,
+        "total": 836
+      },
+      {
+        "name": "12 tris/copy",
+        "copies": 67,
+        "colour": 804,
+        "shadow": 0,
+        "total": 804
+      },
+      {
+        "name": "AqEnd_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 797,
+        "shadow": 0,
+        "total": 797
+      },
+      {
+        "name": "AqBay14_LOD1:Limestone",
+        "copies": 2,
+        "colour": 784,
+        "shadow": 0,
+        "total": 784
+      },
+      {
+        "name": "LiftWheel_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 780,
+        "shadow": 0,
+        "total": 780
+      },
+      {
+        "name": "AqSpillway_LOD0:LimestoneCarved",
+        "copies": 2,
+        "colour": 768,
+        "shadow": 0,
+        "total": 768
+      },
+      {
+        "name": "AqBay18_LOD0:TileDeep",
+        "copies": 4,
+        "colour": 756,
+        "shadow": 0,
+        "total": 756
+      },
+      {
+        "name": "AqBay18_LOD1:Copper",
+        "copies": 2,
+        "colour": 744,
+        "shadow": 0,
+        "total": 744
+      },
+      {
+        "name": "LiftWheel_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 720,
+        "shadow": 0,
+        "total": 720
+      },
+      {
+        "name": "AqBayHero_LOD0:Copper",
+        "copies": 1,
+        "colour": 715,
+        "shadow": 0,
+        "total": 715
+      },
+      {
+        "name": "ExitGate_SHADOW:Brass",
+        "copies": 1,
+        "colour": 348,
+        "shadow": 348,
+        "total": 696
+      },
+      {
+        "name": "RockTower_A_LOD1:Rock",
+        "copies": 3,
+        "colour": 690,
+        "shadow": 0,
+        "total": 690
+      },
+      {
+        "name": "AqBay18_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 332,
+        "shadow": 332,
+        "total": 664
+      },
+      {
+        "name": "AqBay14_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 332,
+        "shadow": 332,
+        "total": 664
+      },
+      {
+        "name": "RillRail_LOD0:LimestoneCarved",
+        "copies": 3,
+        "colour": 660,
+        "shadow": 0,
+        "total": 660
+      },
+      {
+        "name": "AqBay14_LOD0:TileTurquoise",
+        "copies": 2,
+        "colour": 640,
+        "shadow": 0,
+        "total": 640
+      },
+      {
+        "name": "624 tris/copy",
+        "copies": 1,
+        "colour": 624,
+        "shadow": 0,
+        "total": 624
+      },
+      {
+        "name": "AqTower_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 312,
+        "shadow": 312,
+        "total": 624
+      },
+      {
+        "name": "PorticoColumn_LOD1:Glass",
+        "copies": 6,
+        "colour": 624,
+        "shadow": 0,
+        "total": 624
+      },
+      {
+        "name": "616 tris/copy",
+        "copies": 1,
+        "colour": 616,
+        "shadow": 0,
+        "total": 616
+      },
+      {
+        "name": "RootWall_A_LOD1:Bark",
+        "copies": 1,
+        "colour": 600,
+        "shadow": 0,
+        "total": 600
+      },
+      {
+        "name": "AqBayHero_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 567,
+        "shadow": 0,
+        "total": 567
+      },
+      {
+        "name": "AqBay14_LOD1:Copper",
+        "copies": 2,
+        "colour": 564,
+        "shadow": 0,
+        "total": 564
+      },
+      {
+        "name": "AqBayHero_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 555,
+        "shadow": 0,
+        "total": 555
+      },
+      {
+        "name": "12 tris/copy (casts)",
+        "copies": 23,
+        "colour": 276,
+        "shadow": 276,
+        "total": 552
+      },
+      {
+        "name": "LiftFlume_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 540,
+        "shadow": 0,
+        "total": 540
+      },
+      {
+        "name": "AqTower_LOD0:TileDeep",
+        "copies": 2,
+        "colour": 528,
+        "shadow": 0,
+        "total": 528
+      },
+      {
+        "name": "AqBay14_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 512,
+        "shadow": 0,
+        "total": 512
+      },
+      {
+        "name": "Tree_Canopy_LOD0:FoliageLight",
+        "copies": 1,
+        "colour": 504,
+        "shadow": 0,
+        "total": 504
+      },
+      {
+        "name": "RockFoot_C_LOD0:Moss",
+        "copies": 4,
+        "colour": 504,
+        "shadow": 0,
+        "total": 504
+      },
+      {
+        "name": "AqTower_LOD0:LimestoneDark",
+        "copies": 2,
+        "colour": 504,
+        "shadow": 0,
+        "total": 504
+      },
+      {
+        "name": "AqPier_LOD1:Copper",
+        "copies": 5,
+        "colour": 480,
+        "shadow": 0,
+        "total": 480
+      },
+      {
+        "name": "AqPier_LOD1:CopperPatina",
+        "copies": 5,
+        "colour": 480,
+        "shadow": 0,
+        "total": 480
+      },
+      {
+        "name": "LiftWheel_LOD0:Copper",
+        "copies": 1,
+        "colour": 468,
+        "shadow": 0,
+        "total": 468
+      },
+      {
+        "name": "AqFall20_LOD0:WaterFall",
+        "copies": 2,
+        "colour": 464,
+        "shadow": 0,
+        "total": 464
+      },
+      {
+        "name": "ExitGate_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 440,
+        "shadow": 0,
+        "total": 440
+      },
+      {
+        "name": "RootWall_B_LOD1:Bark",
+        "copies": 1,
+        "colour": 435,
+        "shadow": 0,
+        "total": 435
+      },
+      {
+        "name": "RillRail_LOD0:TileCream",
+        "copies": 3,
+        "colour": 432,
+        "shadow": 0,
+        "total": 432
+      },
+      {
+        "name": "Glass_FAR:Glass",
+        "copies": 1,
+        "colour": 422,
+        "shadow": 0,
+        "total": 422
+      },
+      {
+        "name": "14 tris/copy",
+        "copies": 30,
+        "colour": 420,
+        "shadow": 0,
+        "total": 420
+      },
+      {
+        "name": "418 tris/copy",
+        "copies": 1,
+        "colour": 418,
+        "shadow": 0,
+        "total": 418
+      },
+      {
+        "name": "AqTower_LOD0:TileCream",
+        "copies": 2,
+        "colour": 416,
+        "shadow": 0,
+        "total": 416
+      },
+      {
+        "name": "AqBay18_LOD0:TileCream",
+        "copies": 4,
+        "colour": 400,
+        "shadow": 0,
+        "total": 400
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:FoliageJade",
+        "copies": 8,
+        "colour": 384,
+        "shadow": 0,
+        "total": 384
+      },
+      {
+        "name": "AqBay18_LOD1:TileTurquoise",
+        "copies": 2,
+        "colour": 384,
+        "shadow": 0,
+        "total": 384
+      },
+      {
+        "name": "ExitGate_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 352,
+        "shadow": 0,
+        "total": 352
+      },
+      {
+        "name": "RillRail_LOD0:Limestone",
+        "copies": 3,
+        "colour": 348,
+        "shadow": 0,
+        "total": 348
+      },
+      {
+        "name": "AqTower_LOD0:Copper",
+        "copies": 2,
+        "colour": 348,
+        "shadow": 0,
+        "total": 348
+      },
+      {
+        "name": "RockTower_B_LOD0:FoliageJade",
+        "copies": 1,
+        "colour": 342,
+        "shadow": 0,
+        "total": 342
+      },
+      {
+        "name": "340 tris/copy",
+        "copies": 1,
+        "colour": 340,
+        "shadow": 0,
+        "total": 340
+      },
+      {
+        "name": "AqEnd_LOD0:Limestone",
+        "copies": 1,
+        "colour": 320,
+        "shadow": 0,
+        "total": 320
+      },
+      {
+        "name": "FlowerBed_A_LOD0:LeafCard",
+        "copies": 6,
+        "colour": 312,
+        "shadow": 0,
+        "total": 312
+      },
+      {
+        "name": "RockFoot_A_LOD0:Moss",
+        "copies": 3,
+        "colour": 306,
+        "shadow": 0,
+        "total": 306
+      },
+      {
+        "name": "LiftPool_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 304,
+        "shadow": 0,
+        "total": 304
+      },
+      {
+        "name": "RillRail_LOD1:Limestone",
+        "copies": 25,
+        "colour": 300,
+        "shadow": 0,
+        "total": 300
+      },
+      {
+        "name": "RillRail_LOD1:TileTurquoise",
+        "copies": 25,
+        "colour": 300,
+        "shadow": 0,
+        "total": 300
+      },
+      {
+        "name": "RockFoot_A_LOD1:Rock",
+        "copies": 1,
+        "colour": 300,
+        "shadow": 0,
+        "total": 300
+      },
+      {
+        "name": "AqBay14_LOD1:TileTurquoise",
+        "copies": 2,
+        "colour": 296,
+        "shadow": 0,
+        "total": 296
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:FoliageJade",
+        "copies": 6,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "AqBay18_LOD1:CopperPatina",
+        "copies": 2,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "AqPier_LOD0:TileCream",
+        "copies": 8,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "PorticoColumn_LOD1:LimestoneDark",
+        "copies": 6,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "AqBay14_LOD0:TileDeep",
+        "copies": 2,
+        "colour": 284,
+        "shadow": 0,
+        "total": 284
+      },
+      {
+        "name": "AqPier_SHADOW:Limestone",
+        "copies": 5,
+        "colour": 140,
+        "shadow": 140,
+        "total": 280
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 276,
+        "shadow": 0,
+        "total": 276
+      },
+      {
+        "name": "AqPier_LOD0:TileDeep",
+        "copies": 8,
+        "colour": 272,
+        "shadow": 0,
+        "total": 272
+      },
+      {
+        "name": "AqBay18_LOD1:TileDeep",
+        "copies": 2,
+        "colour": 264,
+        "shadow": 0,
+        "total": 264
+      },
+      {
+        "name": "AqBay14_LOD1:CopperPatina",
+        "copies": 2,
+        "colour": 264,
+        "shadow": 0,
+        "total": 264
+      },
+      {
+        "name": "PipeRun_LOD1:Brass",
+        "copies": 22,
+        "colour": 264,
+        "shadow": 0,
+        "total": 264
+      },
+      {
+        "name": "AqTower_LOD0:TileTurquoise",
+        "copies": 2,
+        "colour": 256,
+        "shadow": 0,
+        "total": 256
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Iron",
+        "copies": 1,
+        "colour": 256,
+        "shadow": 0,
+        "total": 256
+      },
+      {
+        "name": "FlowerBed_A_LOD0:FoliageJade",
+        "copies": 6,
+        "colour": 240,
+        "shadow": 0,
+        "total": 240
+      },
+      {
+        "name": "AqPier_LOD1:CoralFabric",
+        "copies": 5,
+        "colour": 240,
+        "shadow": 0,
+        "total": 240
+      },
+      {
+        "name": "AqSpillway_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 236,
+        "shadow": 0,
+        "total": 236
+      },
+      {
+        "name": "AqBayHero_LOD0:Blossom",
+        "copies": 1,
+        "colour": 225,
+        "shadow": 0,
+        "total": 225
+      },
+      {
+        "name": "108 tris/copy (casts)",
+        "copies": 1,
+        "colour": 108,
+        "shadow": 108,
+        "total": 216
+      },
+      {
+        "name": "AqLeak_A_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 216,
+        "shadow": 0,
+        "total": 216
+      },
+      {
+        "name": "AqBay18_LOD0:Water",
+        "copies": 4,
+        "colour": 208,
+        "shadow": 0,
+        "total": 208
+      },
+      {
+        "name": "AqPier_LOD0:TileTurquoise",
+        "copies": 8,
+        "colour": 208,
+        "shadow": 0,
+        "total": 208
+      },
+      {
+        "name": "16 tris/copy (casts)",
+        "copies": 6,
+        "colour": 96,
+        "shadow": 96,
+        "total": 192
+      },
+      {
+        "name": "RootWall_A_LOD1:Limestone",
+        "copies": 1,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:FoliageLight",
+        "copies": 8,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_A_LOD0:Moss",
+        "copies": 2,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_A_LOD0:FoliageJade",
+        "copies": 2,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_B_LOD0:FoliageJade",
+        "copies": 1,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqBay14_LOD1:TileDeep",
+        "copies": 2,
+        "colour": 184,
+        "shadow": 0,
+        "total": 184
+      },
+      {
+        "name": "FlowerBed_A_LOD0:Blossom",
+        "copies": 6,
+        "colour": 180,
+        "shadow": 0,
+        "total": 180
+      },
+      {
+        "name": "LiftWheel_LOD0:Blossom",
+        "copies": 1,
+        "colour": 180,
+        "shadow": 0,
+        "total": 180
+      },
+      {
+        "name": "ExitGate_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 176,
+        "shadow": 0,
+        "total": 176
+      },
+      {
+        "name": "AqPier_LOD1:TileDeep",
+        "copies": 5,
+        "colour": 170,
+        "shadow": 0,
+        "total": 170
+      },
+      {
+        "name": "Shell_FAR:LimestoneDark",
+        "copies": 1,
+        "colour": 156,
+        "shadow": 0,
+        "total": 156
+      },
+      {
+        "name": "RillRail_LOD1:Brass",
+        "copies": 25,
+        "colour": 150,
+        "shadow": 0,
+        "total": 150
+      },
+      {
+        "name": "RillRail_LOD0:TileDeep",
+        "copies": 3,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "RillRail_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:FoliageLight",
+        "copies": 6,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "HangingVine_A_LOD0:LeafCard",
+        "copies": 2,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "AqBay14_LOD0:TileCream",
+        "copies": 2,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "LiftWheel_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "LiftPool_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 140,
+        "shadow": 0,
+        "total": 140
+      },
+      {
+        "name": "20 tris/copy",
+        "copies": 7,
+        "colour": 140,
+        "shadow": 0,
+        "total": 140
+      },
+      {
+        "name": "AqLeak_B_LOD0:Moss",
+        "copies": 1,
+        "colour": 136,
+        "shadow": 0,
+        "total": 136
+      },
+      {
+        "name": "AqBayHero_LOD0:TileCream",
+        "copies": 1,
+        "colour": 132,
+        "shadow": 0,
+        "total": 132
+      },
+      {
+        "name": "AqPier_LOD1:TileTurquoise",
+        "copies": 5,
+        "colour": 130,
+        "shadow": 0,
+        "total": 130
+      },
+      {
+        "name": "AqBay18_LOD0:LimestoneDark",
+        "copies": 4,
+        "colour": 128,
+        "shadow": 0,
+        "total": 128
+      },
+      {
+        "name": "AqLeak_B_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 124,
+        "shadow": 0,
+        "total": 124
+      },
+      {
+        "name": "LiftPool_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 122,
+        "shadow": 0,
+        "total": 122
+      },
+      {
+        "name": "AqEnd_LOD0:Copper",
+        "copies": 1,
+        "colour": 121,
+        "shadow": 0,
+        "total": 121
+      },
+      {
+        "name": "RootWall_A_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "LiftWheel_LOD0:TileCream",
+        "copies": 1,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "light shafts",
+        "copies": 1,
+        "colour": 108,
+        "shadow": 0,
+        "total": 108
+      },
+      {
+        "name": "ExitGate_LOD0:CoralFabric",
+        "copies": 1,
+        "colour": 108,
+        "shadow": 0,
+        "total": 108
+      },
+      {
+        "name": "AqTower_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 108,
+        "shadow": 0,
+        "total": 108
+      },
+      {
+        "name": "RockTower_C_LOD1:FoliageJade",
+        "copies": 2,
+        "colour": 104,
+        "shadow": 0,
+        "total": 104
+      },
+      {
+        "name": "ExitGate_LOD0:Glow",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqLeak_A_LOD0:FoliageLight",
+        "copies": 2,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqLeak_B_LOD0:FoliageLight",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "PulseSource_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "ExitGate_LOD0:LimestoneDark",
+        "copies": 1,
+        "colour": 88,
+        "shadow": 0,
+        "total": 88
+      },
+      {
+        "name": "ExitGate_LOD0:Limestone",
+        "copies": 1,
+        "colour": 88,
+        "shadow": 0,
+        "total": 88
+      },
+      {
+        "name": "RockTower_B_LOD1:FoliageJade",
+        "copies": 2,
+        "colour": 80,
+        "shadow": 0,
+        "total": 80
+      },
+      {
+        "name": "AqSpillway_LOD0:Brass",
+        "copies": 2,
+        "colour": 80,
+        "shadow": 0,
+        "total": 80
+      },
+      {
+        "name": "AqLeak_B_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 78,
+        "shadow": 0,
+        "total": 78
+      },
+      {
+        "name": "AqBayHero_LOD0:Water",
+        "copies": 1,
+        "colour": 76,
+        "shadow": 0,
+        "total": 76
+      },
+      {
+        "name": "AqLeak_A_LOD0:LeafCard",
+        "copies": 2,
+        "colour": 76,
+        "shadow": 0,
+        "total": 76
+      },
+      {
+        "name": "RootWall_B_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "RockTower_B_LOD1:LeafCard",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "RockTower_C_LOD1:LeafCard",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqBay18_LOD1:Brass",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqBay18_LOD1:Water",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqBay14_LOD1:Brass",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqEnd_LOD0:Brass",
+        "copies": 1,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqEnd_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 65,
+        "shadow": 0,
+        "total": 65
+      },
+      {
+        "name": "AqSpillway_LOD0:Copper",
+        "copies": 2,
+        "colour": 64,
+        "shadow": 0,
+        "total": 64
+      },
+      {
+        "name": "AqLeak_A_LOD0:Copper",
+        "copies": 2,
+        "colour": 64,
+        "shadow": 0,
+        "total": 64
+      },
+      {
+        "name": "AqEnd_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 61,
+        "shadow": 0,
+        "total": 61
+      },
+      {
+        "name": "RootWall_A_LOD1:TileDeep",
+        "copies": 1,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "RootWall_B_LOD1:Limestone",
+        "copies": 1,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "AqBay14_LOD0:Water",
+        "copies": 2,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "Shell_FAR:TileTurquoise",
+        "copies": 1,
+        "colour": 58,
+        "shadow": 0,
+        "total": 58
+      },
+      {
+        "name": "AqBay18_LOD1:LimestoneDark",
+        "copies": 2,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "AqBay14_LOD0:LimestoneDark",
+        "copies": 2,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "AqSpillway_LOD0:WaterFall",
+        "copies": 2,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "LiftPool_LOD0:TileCream",
+        "copies": 1,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "RockTower_B_LOD1:Bark",
+        "copies": 2,
+        "colour": 54,
+        "shadow": 0,
+        "total": 54
+      },
+      {
+        "name": "RockTower_C_LOD1:Bark",
+        "copies": 2,
+        "colour": 54,
+        "shadow": 0,
+        "total": 54
+      },
+      {
+        "name": "LiftFlume_LOD0:Brass",
+        "copies": 1,
+        "colour": 52,
+        "shadow": 0,
+        "total": 52
+      },
+      {
+        "name": "RillRail_LOD1:Water",
+        "copies": 25,
+        "colour": 50,
+        "shadow": 0,
+        "total": 50
+      },
+      {
+        "name": "RootWall_A_LOD1:Moss",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RootWall_B_LOD1:Paving",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "ExitGate_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 24,
+        "total": 48
+      },
+      {
+        "name": "ExitGate_SHADOW:CoralFabric",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 24,
+        "total": 48
+      },
+      {
+        "name": "RockTower_A_LOD1:FoliageJade",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RockTower_A_LOD1:LeafCard",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RockTower_B_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "AqBayHero_LOD0:LimestoneDark",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RockFoot_A_LOD1:Moss",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_00_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_01_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_02_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_03_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_04_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_05_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_06_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_07_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "AqEnd_LOD0:Blossom",
+        "copies": 1,
+        "colour": 45,
+        "shadow": 0,
+        "total": 45
+      },
+      {
+        "name": "AqBay14_LOD1:Water",
+        "copies": 2,
+        "colour": 44,
+        "shadow": 0,
+        "total": 44
+      },
+      {
+        "name": "PipeRun_LOD1:Glow",
+        "copies": 22,
+        "colour": 44,
+        "shadow": 0,
+        "total": 44
+      },
+      {
+        "name": "AqSpillway_LOD0:TileTurquoise",
+        "copies": 2,
+        "colour": 40,
+        "shadow": 0,
+        "total": 40
+      },
+      {
+        "name": "AqSpillway_LOD0:TileDeep",
+        "copies": 2,
+        "colour": 40,
+        "shadow": 0,
+        "total": 40
+      },
+      {
+        "name": "LiftPool_LOD0:Brass",
+        "copies": 1,
+        "colour": 40,
+        "shadow": 0,
+        "total": 40
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Water",
+        "copies": 1,
+        "colour": 38,
+        "shadow": 0,
+        "total": 38
+      },
+      {
+        "name": "RootWall_A_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RootWall_B_LOD1:Moss",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RockTower_A_LOD1:Bark",
+        "copies": 3,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RockTower_B_LOD0:Bark",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "AqSpillway_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "AqBay14_LOD1:LimestoneDark",
+        "copies": 2,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "AqSpillway_LOD0:LimestoneDark",
+        "copies": 2,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "AqLeak_A_LOD0:WaterFall",
+        "copies": 2,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "AqLeak_B_LOD0:Copper",
+        "copies": 1,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "LiftPool_LOD0:Copper",
+        "copies": 1,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "28 tris/copy",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "LiftPool_LOD0:Water",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "PulseSource_LOD0:Glow",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "Shell_FAR:Moss",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "RootWall_A_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_A_LOD1:Rock",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_B_LOD1:TileDeep",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_B_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RillRail_LOD0:Water",
+        "copies": 3,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "LiftPool_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "Shell_FAR:CoralFabric",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "AqSpillway_LOD1:Copper",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "AqLeak_B_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "LiftFlume_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "Shell_FAR:Iron",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "AqSpillway_LOD1:WaterFall",
+        "copies": 1,
+        "colour": 16,
+        "shadow": 0,
+        "total": 16
+      },
+      {
+        "name": "RootWall_B_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "AqTower_LOD0:Water",
+        "copies": 2,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "LiftFlume_LOD0:Copper",
+        "copies": 1,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "AqSpillway_LOD1:CopperPatina",
+        "copies": 1,
+        "colour": 10,
+        "shadow": 0,
+        "total": 10
+      },
+      {
+        "name": "Shell_FAR:Bark",
+        "copies": 1,
+        "colour": 10,
+        "shadow": 0,
+        "total": 10
+      },
+      {
+        "name": "AqSpillway_LOD0:Water",
+        "copies": 2,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "AqSpillway_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "AqEnd_LOD0:TileCream",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "LiftFlume_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "Shell_FAR:Blossom",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "LiftFlume_LOD0:Water",
+        "copies": 1,
+        "colour": 6,
+        "shadow": 0,
+        "total": 6
+      },
+      {
+        "name": "AqEnd_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 5,
+        "shadow": 0,
+        "total": 5
+      },
+      {
+        "name": "AqSpillway_LOD0:TileCream",
+        "copies": 2,
+        "colour": 4,
+        "shadow": 0,
+        "total": 4
+      },
+      {
+        "name": "AqSpillway_LOD1:Water",
+        "copies": 1,
+        "colour": 4,
+        "shadow": 0,
+        "total": 4
+      },
+      {
+        "name": "Shell_FAR:Paving",
+        "copies": 1,
+        "colour": 4,
+        "shadow": 0,
+        "total": 4
+      },
+      {
+        "name": "2 tris/copy",
+        "copies": 1,
+        "colour": 2,
+        "shadow": 0,
+        "total": 2
+      },
+      {
+        "name": "AqSpillway_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 2,
+        "shadow": 0,
+        "total": 2
+      }
+    ]
+  },
+  {
+    "d": 262,
+    "st": {
+      "phase": "running",
+      "d": 262.147164787851,
+      "speed": 15.004636216430262,
+      "lane": 0,
+      "x": 0,
+      "y": 0,
+      "vy": 0,
+      "grounded": true,
+      "rolling": false,
+      "gliding": false,
+      "alive": true,
+      "cause": null,
+      "coins": 31,
+      "relics": 0,
+      "score": 417
+    },
+    "stats": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+      "calls": 249,
+      "tris": 1470602,
+      "ratio": 1
+    },
+    "rows": [
+      {
+        "name": "115032 tris/copy (casts)",
+        "copies": 1,
+        "colour": 115032,
+        "shadow": 115032,
+        "total": 230064
+      },
+      {
+        "name": "deck:pave",
+        "copies": 17,
+        "colour": 191148,
+        "shadow": 0,
+        "total": 191148
+      },
+      {
+        "name": "deck:trim",
+        "copies": 17,
+        "colour": 59296,
+        "shadow": 59296,
+        "total": 118592
+      },
+      {
+        "name": "1120 tris/copy",
+        "copies": 90,
+        "colour": 100800,
+        "shadow": 0,
+        "total": 100800
+      },
+      {
+        "name": "837 tris/copy",
+        "copies": 90,
+        "colour": 75330,
+        "shadow": 0,
+        "total": 75330
+      },
+      {
+        "name": "36648 tris/copy (casts)",
+        "copies": 1,
+        "colour": 36648,
+        "shadow": 36648,
+        "total": 73296
+      },
+      {
+        "name": "58192 tris/copy",
+        "copies": 1,
+        "colour": 58192,
+        "shadow": 0,
+        "total": 58192
+      },
+      {
+        "name": "AqBay18_LOD0:LimestoneCarved",
+        "copies": 6,
+        "colour": 47040,
+        "shadow": 0,
+        "total": 47040
+      },
+      {
+        "name": "480 tris/copy",
+        "copies": 80,
+        "colour": 38400,
+        "shadow": 0,
+        "total": 38400
+      },
+      {
+        "name": "880 tris/copy",
+        "copies": 37,
+        "colour": 32560,
+        "shadow": 0,
+        "total": 32560
+      },
+      {
+        "name": "AqBay14_LOD0:LimestoneCarved",
+        "copies": 4,
+        "colour": 27016,
+        "shadow": 0,
+        "total": 27016
+      },
+      {
+        "name": "AqPier_LOD0:Limestone",
+        "copies": 13,
+        "colour": 26936,
+        "shadow": 0,
+        "total": 26936
+      },
+      {
+        "name": "392 tris/copy",
+        "copies": 67,
+        "colour": 26264,
+        "shadow": 0,
+        "total": 26264
+      },
+      {
+        "name": "690 tris/copy",
+        "copies": 37,
+        "colour": 25530,
+        "shadow": 0,
+        "total": 25530
+      },
+      {
+        "name": "311 tris/copy",
+        "copies": 80,
+        "colour": 24880,
+        "shadow": 0,
+        "total": 24880
+      },
+      {
+        "name": "500 tris/copy",
+        "copies": 49,
+        "colour": 24500,
+        "shadow": 0,
+        "total": 24500
+      },
+      {
+        "name": "RockFoot_B_LOD0:Rock",
+        "copies": 5,
+        "colour": 17530,
+        "shadow": 0,
+        "total": 17530
+      },
+      {
+        "name": "AqTower_LOD0:LimestoneCarved",
+        "copies": 2,
+        "colour": 16312,
+        "shadow": 0,
+        "total": 16312
+      },
+      {
+        "name": "240 tris/copy",
+        "copies": 66,
+        "colour": 15840,
+        "shadow": 0,
+        "total": 15840
+      },
+      {
+        "name": "AqPier_LOD0:LimestoneCarved",
+        "copies": 13,
+        "colour": 15444,
+        "shadow": 0,
+        "total": 15444
+      },
+      {
+        "name": "1260 tris/copy",
+        "copies": 12,
+        "colour": 15120,
+        "shadow": 0,
+        "total": 15120
+      },
+      {
+        "name": "684 tris/copy (casts)",
+        "copies": 10,
+        "colour": 6840,
+        "shadow": 6840,
+        "total": 13680
+      },
+      {
+        "name": "AqPier_LOD0:Brass",
+        "copies": 13,
+        "colour": 12324,
+        "shadow": 0,
+        "total": 12324
+      },
+      {
+        "name": "AqBayHero_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 12004,
+        "shadow": 0,
+        "total": 12004
+      },
+      {
+        "name": "LiftWheel_LOD0:Iron",
+        "copies": 1,
+        "colour": 11252,
+        "shadow": 0,
+        "total": 11252
+      },
+      {
+        "name": "RockFoot_A_LOD0:Rock",
+        "copies": 4,
+        "colour": 10944,
+        "shadow": 0,
+        "total": 10944
+      },
+      {
+        "name": "1028 tris/copy (casts)",
+        "copies": 5,
+        "colour": 5140,
+        "shadow": 5140,
+        "total": 10280
+      },
+      {
+        "name": "PorticoColumn_LOD1:Brass",
+        "copies": 6,
+        "colour": 9924,
+        "shadow": 0,
+        "total": 9924
+      },
+      {
+        "name": "RockFoot_C_LOD0:Rock",
+        "copies": 4,
+        "colour": 9888,
+        "shadow": 0,
+        "total": 9888
+      },
+      {
+        "name": "RillRail_LOD1:Iron",
+        "copies": 28,
+        "colour": 9744,
+        "shadow": 0,
+        "total": 9744
+      },
+      {
+        "name": "300 tris/copy (casts)",
+        "copies": 16,
+        "colour": 4800,
+        "shadow": 4800,
+        "total": 9600
+      },
+      {
+        "name": "deck:trimMid",
+        "copies": 18,
+        "colour": 8576,
+        "shadow": 0,
+        "total": 8576
+      },
+      {
+        "name": "AqTower_LOD0:Limestone",
+        "copies": 2,
+        "colour": 7608,
+        "shadow": 0,
+        "total": 7608
+      },
+      {
+        "name": "Shell_FAR:Brass",
+        "copies": 1,
+        "colour": 6990,
+        "shadow": 0,
+        "total": 6990
+      },
+      {
+        "name": "Explorer_LOD0_3",
+        "copies": 1,
+        "colour": 3364,
+        "shadow": 3364,
+        "total": 6728
+      },
+      {
+        "name": "AqBay18_LOD0:Limestone",
+        "copies": 6,
+        "colour": 6612,
+        "shadow": 0,
+        "total": 6612
+      },
+      {
+        "name": "320 tris/copy",
+        "copies": 18,
+        "colour": 5760,
+        "shadow": 0,
+        "total": 5760
+      },
+      {
+        "name": "276 tris/copy (casts)",
+        "copies": 10,
+        "colour": 2760,
+        "shadow": 2760,
+        "total": 5520
+      },
+      {
+        "name": "Tree_Trunk_LOD1:Bark",
+        "copies": 1,
+        "colour": 5501,
+        "shadow": 0,
+        "total": 5501
+      },
+      {
+        "name": "Explorer_LOD0_1",
+        "copies": 1,
+        "colour": 2644,
+        "shadow": 2644,
+        "total": 5288
+      },
+      {
+        "name": "LiftWheel_LOD0:Brass",
+        "copies": 1,
+        "colour": 5256,
+        "shadow": 0,
+        "total": 5256
+      },
+      {
+        "name": "1280 tris/copy (casts)",
+        "copies": 2,
+        "colour": 2560,
+        "shadow": 2560,
+        "total": 5120
+      },
+      {
+        "name": "Explorer_LOD0_5",
+        "copies": 1,
+        "colour": 2484,
+        "shadow": 2484,
+        "total": 4968
+      },
+      {
+        "name": "240 tris/copy (casts)",
+        "copies": 10,
+        "colour": 2400,
+        "shadow": 2400,
+        "total": 4800
+      },
+      {
+        "name": "72 tris/copy",
+        "copies": 63,
+        "colour": 4536,
+        "shadow": 0,
+        "total": 4536
+      },
+      {
+        "name": "AqBay14_LOD0:Limestone",
+        "copies": 4,
+        "colour": 4416,
+        "shadow": 0,
+        "total": 4416
+      },
+      {
+        "name": "AqBay18_LOD0:Copper",
+        "copies": 6,
+        "colour": 4080,
+        "shadow": 0,
+        "total": 4080
+      },
+      {
+        "name": "Tree_Canopy_LOD1:LeafCard",
+        "copies": 1,
+        "colour": 3888,
+        "shadow": 0,
+        "total": 3888
+      },
+      {
+        "name": "LiftWheel_SHADOW:Iron",
+        "copies": 1,
+        "colour": 1844,
+        "shadow": 1844,
+        "total": 3688
+      },
+      {
+        "name": "AqBay18_SHADOW:Limestone",
+        "copies": 5,
+        "colour": 1660,
+        "shadow": 1660,
+        "total": 3320
+      },
+      {
+        "name": "AqBay18_LOD0:Brass",
+        "copies": 6,
+        "colour": 3300,
+        "shadow": 0,
+        "total": 3300
+      },
+      {
+        "name": "AqTower_LOD0:Brass",
+        "copies": 2,
+        "colour": 3256,
+        "shadow": 0,
+        "total": 3256
+      },
+      {
+        "name": "Explorer_LOD0_2",
+        "copies": 1,
+        "colour": 1608,
+        "shadow": 1608,
+        "total": 3216
+      },
+      {
+        "name": "deck:trimFar",
+        "copies": 89,
+        "colour": 3216,
+        "shadow": 0,
+        "total": 3216
+      },
+      {
+        "name": "deck:paveMid",
+        "copies": 18,
+        "colour": 2990,
+        "shadow": 0,
+        "total": 2990
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Limestone",
+        "copies": 1,
+        "colour": 2917,
+        "shadow": 0,
+        "total": 2917
+      },
+      {
+        "name": "AqPier_LOD0:CoralFabric",
+        "copies": 13,
+        "colour": 2912,
+        "shadow": 0,
+        "total": 2912
+      },
+      {
+        "name": "AqFall45_LOD0:WaterFall",
+        "copies": 5,
+        "colour": 2900,
+        "shadow": 0,
+        "total": 2900
+      },
+      {
+        "name": "Explorer_LOD0_6",
+        "copies": 1,
+        "colour": 1416,
+        "shadow": 1416,
+        "total": 2832
+      },
+      {
+        "name": "436 tris/copy (casts)",
+        "copies": 3,
+        "colour": 1308,
+        "shadow": 1308,
+        "total": 2616
+      },
+      {
+        "name": "PetalRing_LOD1:Brass",
+        "copies": 3,
+        "colour": 2520,
+        "shadow": 0,
+        "total": 2520
+      },
+      {
+        "name": "AqBay18_LOD0:TileTurquoise",
+        "copies": 6,
+        "colour": 2436,
+        "shadow": 0,
+        "total": 2436
+      },
+      {
+        "name": "Shell_FAR:Limestone",
+        "copies": 1,
+        "colour": 2431,
+        "shadow": 0,
+        "total": 2431
+      },
+      {
+        "name": "RockTower_A_LOD0:Rock",
+        "copies": 2,
+        "colour": 2332,
+        "shadow": 0,
+        "total": 2332
+      },
+      {
+        "name": "Explorer_LOD0_4",
+        "copies": 1,
+        "colour": 1132,
+        "shadow": 1132,
+        "total": 2264
+      },
+      {
+        "name": "PorticoColumn_LOD1:LimestoneCarved",
+        "copies": 6,
+        "colour": 2232,
+        "shadow": 0,
+        "total": 2232
+      },
+      {
+        "name": "AqBay14_LOD0:Copper",
+        "copies": 4,
+        "colour": 2168,
+        "shadow": 0,
+        "total": 2168
+      },
+      {
+        "name": "AqBay14_LOD0:Brass",
+        "copies": 4,
+        "colour": 2144,
+        "shadow": 0,
+        "total": 2144
+      },
+      {
+        "name": "viaduct bays",
+        "copies": 9,
+        "colour": 2052,
+        "shadow": 0,
+        "total": 2052
+      },
+      {
+        "name": "AqBay18_LOD0:CopperPatina",
+        "copies": 6,
+        "colour": 2040,
+        "shadow": 0,
+        "total": 2040
+      },
+      {
+        "name": "AqPier_LOD0:Copper",
+        "copies": 13,
+        "colour": 2028,
+        "shadow": 0,
+        "total": 2028
+      },
+      {
+        "name": "AqPier_LOD0:CopperPatina",
+        "copies": 13,
+        "colour": 2028,
+        "shadow": 0,
+        "total": 2028
+      },
+      {
+        "name": "AqBay14_SHADOW:Limestone",
+        "copies": 3,
+        "colour": 996,
+        "shadow": 996,
+        "total": 1992
+      },
+      {
+        "name": "RockTower_B_LOD0:Rock",
+        "copies": 1,
+        "colour": 1991,
+        "shadow": 0,
+        "total": 1991
+      },
+      {
+        "name": "deck:paveFar",
+        "copies": 89,
+        "colour": 1958,
+        "shadow": 0,
+        "total": 1958
+      },
+      {
+        "name": "AqBayHero_LOD0:Brass",
+        "copies": 1,
+        "colour": 1874,
+        "shadow": 0,
+        "total": 1874
+      },
+      {
+        "name": "Petal_00_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_01_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_02_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_03_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_04_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_05_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_06_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "Petal_07_LOD0:Brass",
+        "copies": 3,
+        "colour": 1578,
+        "shadow": 0,
+        "total": 1578
+      },
+      {
+        "name": "AqBayHero_LOD0:Limestone",
+        "copies": 1,
+        "colour": 1564,
+        "shadow": 0,
+        "total": 1564
+      },
+      {
+        "name": "LiftWheelFrame_SHADOW:Iron",
+        "copies": 1,
+        "colour": 736,
+        "shadow": 736,
+        "total": 1472
+      },
+      {
+        "name": "LiftPool_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 1472,
+        "shadow": 0,
+        "total": 1472
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 1451,
+        "shadow": 0,
+        "total": 1451
+      },
+      {
+        "name": "Shell_FAR:LimestoneCarved",
+        "copies": 1,
+        "colour": 1400,
+        "shadow": 0,
+        "total": 1400
+      },
+      {
+        "name": "LiftPool_LOD0:Limestone",
+        "copies": 1,
+        "colour": 1340,
+        "shadow": 0,
+        "total": 1340
+      },
+      {
+        "name": "PorticoColumn_LOD1:TileTurquoise",
+        "copies": 6,
+        "colour": 1296,
+        "shadow": 0,
+        "total": 1296
+      },
+      {
+        "name": "AqBay14_LOD0:TileTurquoise",
+        "copies": 4,
+        "colour": 1280,
+        "shadow": 0,
+        "total": 1280
+      },
+      {
+        "name": "Shell_FAR:Copper",
+        "copies": 1,
+        "colour": 1250,
+        "shadow": 0,
+        "total": 1250
+      },
+      {
+        "name": "AqTower_SHADOW:Limestone",
+        "copies": 2,
+        "colour": 624,
+        "shadow": 624,
+        "total": 1248
+      },
+      {
+        "name": "Shell_FAR:FoliageJade",
+        "copies": 1,
+        "colour": 1200,
+        "shadow": 0,
+        "total": 1200
+      },
+      {
+        "name": "RockTower_C_LOD1:Rock",
+        "copies": 2,
+        "colour": 1178,
+        "shadow": 0,
+        "total": 1178
+      },
+      {
+        "name": "AqSpillway_LOD0:LimestoneCarved",
+        "copies": 3,
+        "colour": 1152,
+        "shadow": 0,
+        "total": 1152
+      },
+      {
+        "name": "AqBay18_LOD0:TileDeep",
+        "copies": 6,
+        "colour": 1134,
+        "shadow": 0,
+        "total": 1134
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Brass",
+        "copies": 1,
+        "colour": 1088,
+        "shadow": 0,
+        "total": 1088
+      },
+      {
+        "name": "Tree_Canopy_LOD1:FoliageJade",
+        "copies": 1,
+        "colour": 1080,
+        "shadow": 0,
+        "total": 1080
+      },
+      {
+        "name": "RockFoot_B_LOD0:Moss",
+        "copies": 5,
+        "colour": 1060,
+        "shadow": 0,
+        "total": 1060
+      },
+      {
+        "name": "PipeRun_LOD1:LimestoneCarved",
+        "copies": 22,
+        "colour": 1056,
+        "shadow": 0,
+        "total": 1056
+      },
+      {
+        "name": "PulseSource_LOD0:Brass",
+        "copies": 1,
+        "colour": 1032,
+        "shadow": 0,
+        "total": 1032
+      },
+      {
+        "name": "AqBay14_LOD0:CopperPatina",
+        "copies": 4,
+        "colour": 1024,
+        "shadow": 0,
+        "total": 1024
+      },
+      {
+        "name": "AqBayHero_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 954,
+        "shadow": 0,
+        "total": 954
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 942,
+        "shadow": 0,
+        "total": 942
+      },
+      {
+        "name": "AqFall90_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 940,
+        "shadow": 0,
+        "total": 940
+      },
+      {
+        "name": "ExitGate_LOD1:Brass",
+        "copies": 1,
+        "colour": 936,
+        "shadow": 0,
+        "total": 936
+      },
+      {
+        "name": "RockTower_B_LOD1:Rock",
+        "copies": 2,
+        "colour": 866,
+        "shadow": 0,
+        "total": 866
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:LeafCard",
+        "copies": 4,
+        "colour": 864,
+        "shadow": 0,
+        "total": 864
+      },
+      {
+        "name": "AqBayHero_SHADOW:Limestone",
+        "copies": 1,
+        "colour": 432,
+        "shadow": 432,
+        "total": 864
+      },
+      {
+        "name": "Fern_A_LOD0:LeafCard",
+        "copies": 13,
+        "colour": 858,
+        "shadow": 0,
+        "total": 858
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Copper",
+        "copies": 1,
+        "colour": 836,
+        "shadow": 0,
+        "total": 836
+      },
+      {
+        "name": "FlowerBed_A_LOD0:LeafCard",
+        "copies": 16,
+        "colour": 832,
+        "shadow": 0,
+        "total": 832
+      },
+      {
+        "name": "12 tris/copy",
+        "copies": 67,
+        "colour": 804,
+        "shadow": 0,
+        "total": 804
+      },
+      {
+        "name": "AqEnd_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 797,
+        "shadow": 0,
+        "total": 797
+      },
+      {
+        "name": "LiftWheel_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 780,
+        "shadow": 0,
+        "total": 780
+      },
+      {
+        "name": "LiftWheel_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 720,
+        "shadow": 0,
+        "total": 720
+      },
+      {
+        "name": "AqBayHero_LOD0:Copper",
+        "copies": 1,
+        "colour": 715,
+        "shadow": 0,
+        "total": 715
+      },
+      {
+        "name": "FlowerBed_A_LOD0:FoliageJade",
+        "copies": 16,
+        "colour": 640,
+        "shadow": 0,
+        "total": 640
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:LeafCard",
+        "copies": 4,
+        "colour": 632,
+        "shadow": 0,
+        "total": 632
+      },
+      {
+        "name": "624 tris/copy",
+        "copies": 1,
+        "colour": 624,
+        "shadow": 0,
+        "total": 624
+      },
+      {
+        "name": "PorticoColumn_LOD1:Glass",
+        "copies": 6,
+        "colour": 624,
+        "shadow": 0,
+        "total": 624
+      },
+      {
+        "name": "616 tris/copy",
+        "copies": 1,
+        "colour": 616,
+        "shadow": 0,
+        "total": 616
+      },
+      {
+        "name": "RootWall_A_LOD1:Bark",
+        "copies": 1,
+        "colour": 600,
+        "shadow": 0,
+        "total": 600
+      },
+      {
+        "name": "AqBay18_LOD0:TileCream",
+        "copies": 6,
+        "colour": 600,
+        "shadow": 0,
+        "total": 600
+      },
+      {
+        "name": "AqBay14_LOD0:TileDeep",
+        "copies": 4,
+        "colour": 568,
+        "shadow": 0,
+        "total": 568
+      },
+      {
+        "name": "AqBayHero_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 567,
+        "shadow": 0,
+        "total": 567
+      },
+      {
+        "name": "AqBayHero_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 555,
+        "shadow": 0,
+        "total": 555
+      },
+      {
+        "name": "LiftFlume_LOD0:LimestoneCarved",
+        "copies": 1,
+        "colour": 540,
+        "shadow": 0,
+        "total": 540
+      },
+      {
+        "name": "AqTower_LOD0:TileDeep",
+        "copies": 2,
+        "colour": 528,
+        "shadow": 0,
+        "total": 528
+      },
+      {
+        "name": "RockFoot_C_LOD0:Moss",
+        "copies": 4,
+        "colour": 504,
+        "shadow": 0,
+        "total": 504
+      },
+      {
+        "name": "AqTower_LOD0:LimestoneDark",
+        "copies": 2,
+        "colour": 504,
+        "shadow": 0,
+        "total": 504
+      },
+      {
+        "name": "FlowerBed_A_LOD0:Blossom",
+        "copies": 16,
+        "colour": 480,
+        "shadow": 0,
+        "total": 480
+      },
+      {
+        "name": "AqPier_LOD0:TileCream",
+        "copies": 13,
+        "colour": 468,
+        "shadow": 0,
+        "total": 468
+      },
+      {
+        "name": "LiftWheel_LOD0:Copper",
+        "copies": 1,
+        "colour": 468,
+        "shadow": 0,
+        "total": 468
+      },
+      {
+        "name": "AqFall20_LOD0:WaterFall",
+        "copies": 2,
+        "colour": 464,
+        "shadow": 0,
+        "total": 464
+      },
+      {
+        "name": "AqPier_LOD0:TileDeep",
+        "copies": 13,
+        "colour": 442,
+        "shadow": 0,
+        "total": 442
+      },
+      {
+        "name": "RootWall_B_LOD1:Bark",
+        "copies": 1,
+        "colour": 435,
+        "shadow": 0,
+        "total": 435
+      },
+      {
+        "name": "14 tris/copy",
+        "copies": 31,
+        "colour": 434,
+        "shadow": 0,
+        "total": 434
+      },
+      {
+        "name": "Glass_FAR:Glass",
+        "copies": 1,
+        "colour": 422,
+        "shadow": 0,
+        "total": 422
+      },
+      {
+        "name": "Tree_Canopy_LOD1:FoliageLight",
+        "copies": 1,
+        "colour": 420,
+        "shadow": 0,
+        "total": 420
+      },
+      {
+        "name": "418 tris/copy",
+        "copies": 1,
+        "colour": 418,
+        "shadow": 0,
+        "total": 418
+      },
+      {
+        "name": "AqTower_LOD0:TileCream",
+        "copies": 2,
+        "colour": 416,
+        "shadow": 0,
+        "total": 416
+      },
+      {
+        "name": "RockFoot_A_LOD0:Moss",
+        "copies": 4,
+        "colour": 408,
+        "shadow": 0,
+        "total": 408
+      },
+      {
+        "name": "AqPier_SHADOW:Limestone",
+        "copies": 7,
+        "colour": 196,
+        "shadow": 196,
+        "total": 392
+      },
+      {
+        "name": "AqTower_LOD0:Copper",
+        "copies": 2,
+        "colour": 348,
+        "shadow": 0,
+        "total": 348
+      },
+      {
+        "name": "RockTower_B_LOD0:FoliageJade",
+        "copies": 1,
+        "colour": 342,
+        "shadow": 0,
+        "total": 342
+      },
+      {
+        "name": "340 tris/copy",
+        "copies": 1,
+        "colour": 340,
+        "shadow": 0,
+        "total": 340
+      },
+      {
+        "name": "AqPier_LOD0:TileTurquoise",
+        "copies": 13,
+        "colour": 338,
+        "shadow": 0,
+        "total": 338
+      },
+      {
+        "name": "RillRail_LOD1:Limestone",
+        "copies": 28,
+        "colour": 336,
+        "shadow": 0,
+        "total": 336
+      },
+      {
+        "name": "RillRail_LOD1:TileTurquoise",
+        "copies": 28,
+        "colour": 336,
+        "shadow": 0,
+        "total": 336
+      },
+      {
+        "name": "AqEnd_LOD0:Limestone",
+        "copies": 1,
+        "colour": 320,
+        "shadow": 0,
+        "total": 320
+      },
+      {
+        "name": "AqBay18_LOD0:Water",
+        "copies": 6,
+        "colour": 312,
+        "shadow": 0,
+        "total": 312
+      },
+      {
+        "name": "LiftPool_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 304,
+        "shadow": 0,
+        "total": 304
+      },
+      {
+        "name": "RockTower_A_LOD0:FoliageJade",
+        "copies": 2,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "AqBay14_LOD0:TileCream",
+        "copies": 4,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "PorticoColumn_LOD1:LimestoneDark",
+        "copies": 6,
+        "colour": 288,
+        "shadow": 0,
+        "total": 288
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 276,
+        "shadow": 0,
+        "total": 276
+      },
+      {
+        "name": "PipeRun_LOD1:Brass",
+        "copies": 22,
+        "colour": 264,
+        "shadow": 0,
+        "total": 264
+      },
+      {
+        "name": "AqTower_LOD0:TileTurquoise",
+        "copies": 2,
+        "colour": 256,
+        "shadow": 0,
+        "total": 256
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Iron",
+        "copies": 1,
+        "colour": 256,
+        "shadow": 0,
+        "total": 256
+      },
+      {
+        "name": "12 tris/copy (casts)",
+        "copies": 10,
+        "colour": 120,
+        "shadow": 120,
+        "total": 240
+      },
+      {
+        "name": "RockTower_A_LOD1:Rock",
+        "copies": 1,
+        "colour": 230,
+        "shadow": 0,
+        "total": 230
+      },
+      {
+        "name": "AqBayHero_LOD0:Blossom",
+        "copies": 1,
+        "colour": 225,
+        "shadow": 0,
+        "total": 225
+      },
+      {
+        "name": "108 tris/copy (casts)",
+        "copies": 1,
+        "colour": 108,
+        "shadow": 108,
+        "total": 216
+      },
+      {
+        "name": "AqLeak_A_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 216,
+        "shadow": 0,
+        "total": 216
+      },
+      {
+        "name": "Tree_Trunk_LOD1:Moss",
+        "copies": 1,
+        "colour": 209,
+        "shadow": 0,
+        "total": 209
+      },
+      {
+        "name": "RootWall_A_LOD1:Limestone",
+        "copies": 1,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:FoliageJade",
+        "copies": 4,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:FoliageJade",
+        "copies": 4,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqBay18_LOD0:LimestoneDark",
+        "copies": 6,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_A_LOD0:Moss",
+        "copies": 2,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_A_LOD0:FoliageJade",
+        "copies": 2,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "AqLeak_B_LOD0:FoliageJade",
+        "copies": 1,
+        "colour": 192,
+        "shadow": 0,
+        "total": 192
+      },
+      {
+        "name": "LiftWheel_LOD0:Blossom",
+        "copies": 1,
+        "colour": 180,
+        "shadow": 0,
+        "total": 180
+      },
+      {
+        "name": "RillRail_LOD1:Brass",
+        "copies": 28,
+        "colour": 168,
+        "shadow": 0,
+        "total": 168
+      },
+      {
+        "name": "Shell_FAR:LimestoneDark",
+        "copies": 1,
+        "colour": 156,
+        "shadow": 0,
+        "total": 156
+      },
+      {
+        "name": "148 tris/copy",
+        "copies": 1,
+        "colour": 148,
+        "shadow": 0,
+        "total": 148
+      },
+      {
+        "name": "LiftWheel_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 144,
+        "shadow": 0,
+        "total": 144
+      },
+      {
+        "name": "LiftPool_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 140,
+        "shadow": 0,
+        "total": 140
+      },
+      {
+        "name": "20 tris/copy",
+        "copies": 7,
+        "colour": 140,
+        "shadow": 0,
+        "total": 140
+      },
+      {
+        "name": "AqLeak_B_LOD0:Moss",
+        "copies": 1,
+        "colour": 136,
+        "shadow": 0,
+        "total": 136
+      },
+      {
+        "name": "AqBayHero_LOD0:TileCream",
+        "copies": 1,
+        "colour": 132,
+        "shadow": 0,
+        "total": 132
+      },
+      {
+        "name": "AqLeak_B_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 124,
+        "shadow": 0,
+        "total": 124
+      },
+      {
+        "name": "LiftPool_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 122,
+        "shadow": 0,
+        "total": 122
+      },
+      {
+        "name": "AqEnd_LOD0:Copper",
+        "copies": 1,
+        "colour": 121,
+        "shadow": 0,
+        "total": 121
+      },
+      {
+        "name": "RootWall_A_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "ExitGate_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "AqBay14_LOD0:Water",
+        "copies": 4,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "AqSpillway_LOD0:Brass",
+        "copies": 3,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "LiftWheel_LOD0:TileCream",
+        "copies": 1,
+        "colour": 120,
+        "shadow": 0,
+        "total": 120
+      },
+      {
+        "name": "AqBay14_LOD0:LimestoneDark",
+        "copies": 4,
+        "colour": 112,
+        "shadow": 0,
+        "total": 112
+      },
+      {
+        "name": "AqTower_LOD0:CopperPatina",
+        "copies": 2,
+        "colour": 108,
+        "shadow": 0,
+        "total": 108
+      },
+      {
+        "name": "RockTower_C_LOD1:FoliageJade",
+        "copies": 2,
+        "colour": 104,
+        "shadow": 0,
+        "total": 104
+      },
+      {
+        "name": "ExitGate_LOD1:TileDeep",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "Shrub_Jade_A_LOD0:FoliageLight",
+        "copies": 4,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "Shrub_Jade_B_LOD0:FoliageLight",
+        "copies": 4,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqSpillway_LOD0:Copper",
+        "copies": 3,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqLeak_A_LOD0:FoliageLight",
+        "copies": 2,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqLeak_B_LOD0:FoliageLight",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "PulseSource_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 96,
+        "shadow": 0,
+        "total": 96
+      },
+      {
+        "name": "AqSpillway_LOD0:WaterFall",
+        "copies": 3,
+        "colour": 84,
+        "shadow": 0,
+        "total": 84
+      },
+      {
+        "name": "RockTower_B_LOD1:FoliageJade",
+        "copies": 2,
+        "colour": 80,
+        "shadow": 0,
+        "total": 80
+      },
+      {
+        "name": "AqLeak_B_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 78,
+        "shadow": 0,
+        "total": 78
+      },
+      {
+        "name": "AqBayHero_LOD0:Water",
+        "copies": 1,
+        "colour": 76,
+        "shadow": 0,
+        "total": 76
+      },
+      {
+        "name": "AqLeak_A_LOD0:LeafCard",
+        "copies": 2,
+        "colour": 76,
+        "shadow": 0,
+        "total": 76
+      },
+      {
+        "name": "RootWall_B_LOD1:LimestoneCarved",
+        "copies": 1,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "HangingVine_A_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "RockTower_B_LOD1:LeafCard",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "RockTower_C_LOD1:LeafCard",
+        "copies": 2,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqEnd_LOD0:Brass",
+        "copies": 1,
+        "colour": 72,
+        "shadow": 0,
+        "total": 72
+      },
+      {
+        "name": "AqEnd_LOD0:TileDeep",
+        "copies": 1,
+        "colour": 65,
+        "shadow": 0,
+        "total": 65
+      },
+      {
+        "name": "ExitGate_LOD1:Glow",
+        "copies": 1,
+        "colour": 64,
+        "shadow": 0,
+        "total": 64
+      },
+      {
+        "name": "AqLeak_A_LOD0:Copper",
+        "copies": 2,
+        "colour": 64,
+        "shadow": 0,
+        "total": 64
+      },
+      {
+        "name": "AqEnd_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 61,
+        "shadow": 0,
+        "total": 61
+      },
+      {
+        "name": "RootWall_A_LOD1:TileDeep",
+        "copies": 1,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "RootWall_B_LOD1:Limestone",
+        "copies": 1,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "AqSpillway_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "AqSpillway_LOD0:TileDeep",
+        "copies": 3,
+        "colour": 60,
+        "shadow": 0,
+        "total": 60
+      },
+      {
+        "name": "Shell_FAR:TileTurquoise",
+        "copies": 1,
+        "colour": 58,
+        "shadow": 0,
+        "total": 58
+      },
+      {
+        "name": "RillRail_LOD1:Water",
+        "copies": 28,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "LiftPool_LOD0:TileCream",
+        "copies": 1,
+        "colour": 56,
+        "shadow": 0,
+        "total": 56
+      },
+      {
+        "name": "RockTower_B_LOD1:Bark",
+        "copies": 2,
+        "colour": 54,
+        "shadow": 0,
+        "total": 54
+      },
+      {
+        "name": "RockTower_C_LOD1:Bark",
+        "copies": 2,
+        "colour": 54,
+        "shadow": 0,
+        "total": 54
+      },
+      {
+        "name": "AqSpillway_LOD0:CopperPatina",
+        "copies": 3,
+        "colour": 54,
+        "shadow": 0,
+        "total": 54
+      },
+      {
+        "name": "LiftFlume_LOD0:Brass",
+        "copies": 1,
+        "colour": 52,
+        "shadow": 0,
+        "total": 52
+      },
+      {
+        "name": "RootWall_A_LOD1:Moss",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RootWall_B_LOD1:Paving",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "ExitGate_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "RockTower_B_LOD0:LeafCard",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "AqBayHero_LOD0:LimestoneDark",
+        "copies": 1,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "AqSpillway_LOD0:LimestoneDark",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_00_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_01_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_02_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_03_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_04_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_05_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_06_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "Petal_07_LOD0:TileTurquoise",
+        "copies": 3,
+        "colour": 48,
+        "shadow": 0,
+        "total": 48
+      },
+      {
+        "name": "AqEnd_LOD0:Blossom",
+        "copies": 1,
+        "colour": 45,
+        "shadow": 0,
+        "total": 45
+      },
+      {
+        "name": "PipeRun_LOD1:Glow",
+        "copies": 22,
+        "colour": 44,
+        "shadow": 0,
+        "total": 44
+      },
+      {
+        "name": "LiftPool_LOD0:Brass",
+        "copies": 1,
+        "colour": 40,
+        "shadow": 0,
+        "total": 40
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:Water",
+        "copies": 1,
+        "colour": 38,
+        "shadow": 0,
+        "total": 38
+      },
+      {
+        "name": "RootWall_A_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RootWall_B_LOD1:Moss",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RockTower_B_LOD0:Bark",
+        "copies": 1,
+        "colour": 36,
+        "shadow": 0,
+        "total": 36
+      },
+      {
+        "name": "RockTower_A_LOD0:LeafCard",
+        "copies": 2,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "AqLeak_A_LOD0:WaterFall",
+        "copies": 2,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "AqLeak_B_LOD0:Copper",
+        "copies": 1,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "LiftPool_LOD0:Copper",
+        "copies": 1,
+        "colour": 32,
+        "shadow": 0,
+        "total": 32
+      },
+      {
+        "name": "28 tris/copy",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "LiftPool_LOD0:Water",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "PulseSource_LOD0:Glow",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "Shell_FAR:Moss",
+        "copies": 1,
+        "colour": 28,
+        "shadow": 0,
+        "total": 28
+      },
+      {
+        "name": "RootWall_A_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_A_LOD1:Rock",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_B_LOD1:TileDeep",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RootWall_B_LOD1:TileTurquoise",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "ExitGate_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "ExitGate_LOD1:Limestone",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "RockTower_A_LOD0:Bark",
+        "copies": 2,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "LiftPool_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "Shell_FAR:CoralFabric",
+        "copies": 1,
+        "colour": 24,
+        "shadow": 0,
+        "total": 24
+      },
+      {
+        "name": "AqLeak_B_LOD0:WaterFall",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "LiftFlume_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "Shell_FAR:Iron",
+        "copies": 1,
+        "colour": 20,
+        "shadow": 0,
+        "total": 20
+      },
+      {
+        "name": "ExitGate_LOD1:CoralFabric",
+        "copies": 1,
+        "colour": 16,
+        "shadow": 0,
+        "total": 16
+      },
+      {
+        "name": "RockTower_A_LOD1:FoliageJade",
+        "copies": 1,
+        "colour": 16,
+        "shadow": 0,
+        "total": 16
+      },
+      {
+        "name": "RockTower_A_LOD1:LeafCard",
+        "copies": 1,
+        "colour": 16,
+        "shadow": 0,
+        "total": 16
+      },
+      {
+        "name": "RootWall_B_LOD1:LimestoneDark",
+        "copies": 1,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "RockTower_A_LOD1:Bark",
+        "copies": 1,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "AqSpillway_LOD0:Water",
+        "copies": 3,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "AqTower_LOD0:Water",
+        "copies": 2,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "LiftFlume_LOD0:Copper",
+        "copies": 1,
+        "colour": 12,
+        "shadow": 0,
+        "total": 12
+      },
+      {
+        "name": "Shell_FAR:Bark",
+        "copies": 1,
+        "colour": 10,
+        "shadow": 0,
+        "total": 10
+      },
+      {
+        "name": "AqEnd_LOD0:TileCream",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "LiftWheelFrame_LOD0:TileTurquoise",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "LiftFlume_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "Shell_FAR:Blossom",
+        "copies": 1,
+        "colour": 8,
+        "shadow": 0,
+        "total": 8
+      },
+      {
+        "name": "AqSpillway_LOD0:TileCream",
+        "copies": 3,
+        "colour": 6,
+        "shadow": 0,
+        "total": 6
+      },
+      {
+        "name": "LiftFlume_LOD0:Water",
+        "copies": 1,
+        "colour": 6,
+        "shadow": 0,
+        "total": 6
+      },
+      {
+        "name": "AqEnd_LOD0:CopperPatina",
+        "copies": 1,
+        "colour": 5,
+        "shadow": 0,
+        "total": 5
+      },
+      {
+        "name": "Shell_FAR:Paving",
+        "copies": 1,
+        "colour": 4,
+        "shadow": 0,
+        "total": 4
+      },
+      {
+        "name": "2 tris/copy",
+        "copies": 1,
+        "colour": 2,
+        "shadow": 0,
+        "total": 2
+      }
+    ]
+  }
+]
