@@ -2,11 +2,14 @@ import { LANE, Tuning, speedAt } from '../config/Tuning';
 import { Rng } from '../core/MathUtil';
 import { FULL_X, GIRDER_HALF, LANE_HALF, SPAN_CRUMBLE, SPAN_GIRDER, SPAN_IRON, SPAN_STONE, type Course } from './Course';
 import { OB_BOXES, Ob, type ObKind } from './Obstacles';
+import { layRoute } from './Route';
 import { zoneMixAt } from './Zones';
 
 const HIGH = Tuning.course.highY;
 const P = Tuning.player;
 const ROWS = 84;
+/** The first procedural chunk after the authored section is a breather. */
+const ROUTE_CALM = 500;
 
 /** Height above the launch point, `t` seconds after a Bounce-Mushroom. */
 const arcY = (t: number): number => P.bounceV * t - 0.5 * P.gravity * t * t;
@@ -46,10 +49,9 @@ export class Generator {
     this.free = 0;
     this.nextFork = 300;
     this.lastKind = 'start';
-    // The cliffside bridge the run starts from: long, open and empty.
-    course.addSpan(-46, 64, -FULL_X, FULL_X, 0, SPAN_STONE);
-    this.coinLine(course, 0, 34, 9, 2.4, 0.9);
-    this.cursor = 64;
+    // The authored opening (garden, viaduct, terrace); the procedural course picks up after it.
+    this.cursor = layRoute(course);
+    this.nextFork = this.cursor + 160;
   }
 
   /** Build ahead of the runner. */
@@ -68,7 +70,7 @@ export class Generator {
       this.nextFork = d0 + 300;
       this.lastKind = 'fork';
       len = this.fork(c, d0, v, diff);
-    } else if (d0 < 110) {
+    } else if (d0 < ROUTE_CALM) {
       this.lastKind = 'calm';
       len = this.calm(c, d0, v, false);
     } else {

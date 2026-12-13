@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import { Tuning } from '../config/Tuning';
 import type { GameContext, System } from '../core/Types';
 import { WorldUniforms, setCurvePhase } from '../render/CurvedWorld';
+import { SUN_DIR } from '../render/Renderer';
 import type { Sky } from './Sky';
 
 interface ZonePalette {
@@ -16,24 +17,23 @@ interface ZonePalette {
   hemiSky: number;
   hemiGround: number;
   hemiPower: number;
-  fogNear: number;
-  fogFar: number;
+  /** Exponential-squared distance haze. */
+  fogDensity: number;
 }
 
 export const ZONES: readonly ZonePalette[] = [
   {
     name: 'EMERALD CANOPY',
-    tagline: 'sunlit bridges · iron gardens',
-    skyTop: 0x1e98d8,
-    horizon: 0xc4f3e4,
-    mist: 0xf3a892,
-    sun: 0xffefc2,
-    sunPower: 3.1,
-    hemiSky: 0xb4f0e4,
-    hemiGround: 0x74a058,
-    hemiPower: 0.95,
-    fogNear: 80,
-    fogFar: 540,
+    tagline: 'sunlit gardens · old bridges',
+    skyTop: 0x2c86cf,
+    horizon: 0xc2e9e2,
+    mist: 0xa6d8d2,
+    sun: 0xffe2b4,
+    sunPower: 3.9,
+    hemiSky: 0xcfeef0,
+    hemiGround: 0x8f7c55,
+    hemiPower: 0.32,
+    fogDensity: 0.0021,
   },
   {
     name: 'FORGOTTEN MIST',
@@ -45,9 +45,8 @@ export const ZONES: readonly ZonePalette[] = [
     sunPower: 2.5,
     hemiSky: 0xc8b6ff,
     hemiGround: 0x5e4e8c,
-    hemiPower: 1.05,
-    fogNear: 55,
-    fogFar: 430,
+    hemiPower: 0.5,
+    fogDensity: 0.004,
   },
 ];
 
@@ -83,7 +82,11 @@ export class ZoneDirector implements System {
   private readonly t = new Color();
   private lastIndex = -1;
 
-  constructor(private readonly sky: Sky) {}
+  constructor(private readonly sky: Sky) {
+    WorldUniforms.uSunDir.value.copy(SUN_DIR);
+    // Valley haze: from just under the deck down to the valley floor.
+    WorldUniforms.uMistRange.value.set(-28, -100, 0.45);
+  }
 
   reset(ctx: GameContext): void {
     this.lastIndex = -1;
@@ -111,8 +114,7 @@ export class ZoneDirector implements System {
     rc.fog.color.copy(c);
     display(c, WorldUniforms.uHazeColor.value);
     this.sky.horizon.copy(WorldUniforms.uHazeColor.value);
-    rc.fog.near = A.fogNear + (B.fogNear - A.fogNear) * m;
-    rc.fog.far = A.fogFar + (B.fogFar - A.fogFar) * m;
+    rc.fog.density = A.fogDensity + (B.fogDensity - A.fogDensity) * m;
 
     display(lerpHex(c, A.skyTop, B.skyTop, m, t), this.sky.top);
     display(lerpHex(c, A.mist, B.mist, m, t), WorldUniforms.uMist.value);
@@ -121,6 +123,7 @@ export class ZoneDirector implements System {
     lerpHex(rc.sun.color, A.sun, B.sun, m, t);
     rc.sun.intensity = A.sunPower + (B.sunPower - A.sunPower) * m;
     display(rc.sun.color, this.sky.sun);
+    WorldUniforms.uSunCol.value.set(rc.sun.color.r, rc.sun.color.g, rc.sun.color.b).multiplyScalar(rc.sun.intensity * 0.32);
     lerpHex(rc.hemi.color, A.hemiSky, B.hemiSky, m, t);
     lerpHex(rc.hemi.groundColor, A.hemiGround, B.hemiGround, m, t);
     rc.hemi.intensity = A.hemiPower + (B.hemiPower - A.hemiPower) * m;

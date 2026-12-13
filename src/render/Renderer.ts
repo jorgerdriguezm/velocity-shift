@@ -1,8 +1,14 @@
 import {
+  type Object3D,
   ACESFilmicToneMapping,
+  BackSide,
   DirectionalLight,
-  Fog,
+  FogExp2,
   HemisphereLight,
+  Mesh,
+  PMREMGenerator,
+  ShaderMaterial,
+  SphereGeometry,
   PCFSoftShadowMap,
   PerspectiveCamera,
   SRGBColorSpace,
@@ -13,10 +19,12 @@ import {
 import type { QualityMode } from '../meta/SaveSystem';
 import { BatchSet } from './Batch';
 
-/** Direction TO the sun (golden hour: low, ahead and to the left). */
-export const SUN_DIR = new Vector3(-0.46, 0.6, -0.655).normalize();
+/** Direction TO the sun: mid-morning, ahead and to the left, so forms are side-lit and shadows fall toward the camera. */
+export const SUN_DIR = new Vector3(-0.52, 0.62, -0.58).normalize();
 
-const SHADOW_HALF = 17;
+/** Half-size of the sun's shadow window, which follows the runner and leans ahead of them. */
+const SHADOW_HALF = 30;
+const SHADOW_AHEAD = 20;
 
 /**
  * Renderer, scene, camera and the two lights. There is deliberately no post-processing chain: the
@@ -29,7 +37,7 @@ export class Renderer {
   readonly camera: PerspectiveCamera;
   readonly sun: DirectionalLight;
   readonly hemi: HemisphereLight;
-  readonly fog: Fog;
+  readonly fog: FogExp2;
   readonly batches = new BatchSet();
   readonly isTouch = matchMedia('(pointer: coarse)').matches;
   aspect = 1;
@@ -48,20 +56,20 @@ export class Renderer {
     const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.02;
+    r.toneMappingExposure = 0.92;
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFSoftShadowMap;
     r.info.autoReset = false;
     this.renderer = r;
 
     this.camera = new PerspectiveCamera(62, 1, 0.3, 2600);
-    this.fog = new Fog(0xbff1e2, 70, 520);
+    this.fog = new FogExp2(0xbfe6dc, 0.0032);
     this.scene.fog = this.fog;
 
-    this.hemi = new HemisphereLight(0x9af0e0, 0x6f9a52, 1.25);
+    this.hemi = new HemisphereLight(0xcfeef0, 0x8a7a52, 0.35);
     this.scene.add(this.hemi);
 
-    const sun = new DirectionalLight(0xfff0c4, 2.6);
+    const sun = new DirectionalLight(0xffe7c2, 3.2);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera;
@@ -70,9 +78,10 @@ export class Renderer {
     sc.top = SHADOW_HALF;
     sc.bottom = -SHADOW_HALF;
     sc.near = 1;
-    sc.far = 90;
-    sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.035;
+    sc.far = 160;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.04;
+    sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this.updateSun(0, 0);
@@ -108,8 +117,8 @@ export class Renderer {
     const texel = (SHADOW_HALF * 2) / this.sun.shadow.mapSize.x;
     const sx = Math.round(x / texel) * texel;
     const sy = Math.round(baseY / texel) * texel;
-    this.sun.target.position.set(sx, sy, -7);
-    this.sun.position.set(sx + SUN_DIR.x * 46, sy + SUN_DIR.y * 46, -7 + SUN_DIR.z * 46);
+    this.sun.target.position.set(sx, sy, -SHADOW_AHEAD);
+    this.sun.position.set(sx + SUN_DIR.x * 80, sy + SUN_DIR.y * 80, -SHADOW_AHEAD + SUN_DIR.z * 80);
     this.sun.target.updateMatrixWorld();
   }
 
@@ -160,9 +169,52 @@ export class Renderer {
     this.peakCalls = 0;
   }
 
-  /** Compile every program and upload every buffer before the first frame is shown. */
+  /**
+   * Image-based light: the sky gradient (zenith, horizon, a warm sun glow and a sunlit-earth floor)
+   * prefiltered once. It gives every standard material a cool, sky-coloured fill in shadow and a
+   * soft reflection for brass and glass — the only "ambient" besides a weak hemisphere light.
+   */
+  buildEnvironment(top: Vector3, horizon: Vector3, ground: Vector3, sun: Vector3): void {
+    const mat = new ShaderMaterial({
+      side: BackSide,
+      uniforms: { uTop: { value: top }, uHorizon: { value: horizon }, uGround: { value: ground }, uSun: { value: sun }, uSunDir: { value: SUN_DIR } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSun; uniform vec3 uSunDir; varying vec3 vDir;
+        void main(){ vec3 d = normalize(vDir); float up = d.y;
+          vec3 c = up > 0.0 ? mix(uHorizon, uTop, pow(up, 0.6)) : mix(uHorizon, uGround, pow(min(1.0, -up * 3.0), 0.7));
+          float s = max(dot(d, uSunDir), 0.0); c += uSun * (pow(s, 64.0) * 6.0 + pow(s, 6.0) * 0.35);
+          gl_FragColor = vec4(c, 1.0); }`,
+    });
+    const sky = new Mesh(new SphereGeometry(10, 32, 16), mat);
+    const scene = new Scene();
+    scene.add(sky);
+    const pm = new PMREMGenerator(this.renderer);
+    const rt = pm.fromScene(scene, 0, 0.1, 100);
+    this.scene.environment = rt.texture;
+    this.scene.environmentIntensity = 0.6;
+    pm.dispose();
+    sky.geometry.dispose();
+    mat.dispose();
+  }
+
+  /**
+   * Compile every program (shadow-depth variants included) and upload every buffer before the first
+   * frame is shown: one hidden frame with culling off and everything visible. Without it, ANGLE/Metal
+   * compiles a program the first time its object scrolls into view, a half-second stall mid-run.
+   */
   prewarm(): void {
+    const saved: [Object3D, boolean, boolean][] = [];
+    this.scene.traverse((o) => {
+      saved.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
     this.renderer.compile(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
+    for (const [o, v, f] of saved) {
+      o.visible = v;
+      o.frustumCulled = f;
+    }
   }
 
   render(): void {

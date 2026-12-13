@@ -39,7 +39,7 @@ export const Tuning = {
   zone: { length: 600, blend: 90 },
   stumble: { chase: 5.5, invuln: 0.9, slow: 0.62, recover: 1.6 },
   flow: { window: 4.5, tiers: [0, 2, 5, 9] as readonly number[] },
-  camera: { distance: 6.6, height: 3.4, lookAhead: 9, lookHeight: 1.5, fov: 62, fovSpeed: 9, followX: 0.62 },
+  camera: { distance: 5.6, height: 2.95, lookAhead: 10, lookHeight: 1.6, fov: 60, fovSpeed: 9, followX: 0.62 },
 } as const;
 
 /** Cruise speed (m/s) at track distance `d`: a pure function of distance, so the generator can plan with it. */

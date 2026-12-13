@@ -1,4 +1,6 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { tube } from '../art/Kit';
 import { Geo } from '../render/Geo';
 
 /** The island's colour grammar (sRGB). Stone & iron = safe to run on; coral = bounce / boost; gold = collect; violet & obsidian = lethal. */
@@ -81,17 +83,26 @@ export const OB_BREAKS: readonly boolean[] = [false, false, false, true, true, f
 export function buildObstacleGeometry(kind: ObKind): BufferGeometry {
   const g = new Geo();
   switch (kind) {
-    case Ob.Hurdle:
-      // A fallen lintel wound with thorn vine.
-      g.add(new BoxGeometry(1.7, 0.66, 0.9), C.limeDark, { at: [0, 0.33, 0], top: C.lime });
-      g.add(new BoxGeometry(1.7, 0.19, 0.9), C.violetDark, { at: [0, 0.755, 0], top: C.violet });
+    case Ob.Hurdle: {
+      // A fallen lintel, chamfered and weathered, wound with a thorn vine: stone = the part you
+      // clear, the dark vine and its violet thorns along the top = the part that kills.
+      g.add(new RoundedBoxGeometry(1.7, 0.7, 0.9, 2, 0.07), C.limeDark, { at: [0, 0.35, 0], top: C.lime });
+      g.add(new BoxGeometry(1.72, 0.06, 0.92), C.limeMid, { at: [0, 0.5, 0] });
+      thornVine(g, 0.72, 0.85, 0.34, 0);
       break;
-    case Ob.Arch:
-      g.add(new BoxGeometry(0.14, 1.3, 0.8), C.limeDark, { at: [-0.93, 0.65, 0], top: C.limeMid });
-      g.add(new BoxGeometry(0.14, 1.3, 0.8), C.limeDark, { at: [0.93, 0.65, 0], top: C.limeMid });
-      g.add(new BoxGeometry(2.0, 0.22, 0.8), C.violet, { at: [0, 1.41, 0], glow: 0.18 });
-      g.add(new BoxGeometry(2.0, 0.68, 0.8), C.limeMid, { at: [0, 1.86, 0], top: C.lime });
+    }
+    case Ob.Arch: {
+      // Two weathered posts and a heavy lintel; the thorn vine hangs in a band beneath it.
+      for (const x of [-0.93, 0.93]) {
+        g.add(new RoundedBoxGeometry(0.16, 1.3, 0.8, 1, 0.04), C.limeDark, { at: [x, 0.65, 0], top: C.limeMid });
+        g.add(new BoxGeometry(0.2, 0.08, 0.84), C.limeMid, { at: [x, 1.27, 0] });
+      }
+      g.add(new RoundedBoxGeometry(2.0, 0.66, 0.8, 2, 0.06), C.limeMid, { at: [0, 1.87, 0], top: C.lime });
+      g.add(new BoxGeometry(0.34, 0.72, 0.84), C.lime, { at: [0, 1.88, 0] });
+      g.add(new BoxGeometry(2.04, 0.07, 0.84), C.limeDark, { at: [0, 1.55, 0] });
+      thornVine(g, 1.41, 0.93, 0.36, 1);
       break;
+    }
     case Ob.Bramble: {
       g.add(new BoxGeometry(1.5, 0.3, 1.0), C.obsidian, { at: [0, 0.15, 0] });
       g.add(new IcosahedronGeometry(1, 1), C.violetDark, { at: [0, 1.22, 0], scale: [0.72, 1.02, 0.44], top: C.violet, jitter: 0.045 });
@@ -147,7 +158,7 @@ export function buildObstacleGeometry(kind: ObKind): BufferGeometry {
       break;
     case Ob.Mushroom:
       g.add(new CylinderGeometry(0.2, 0.3, 0.5, 8), C.cream, { at: [0, 0.25, 0] });
-      g.add(new SphereGeometry(0.7, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), C.coral, { at: [0, 0.46, 0], scale: [1, 0.628, 1], top: C.magenta, glow: 0.22 });
+      g.add(new SphereGeometry(0.7, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xc9452f, { at: [0, 0.46, 0], scale: [1, 0.628, 1], top: C.coral, glow: 0.12 });
       g.add(new CylinderGeometry(0.7, 0.62, 0.08, 12), C.cream, { at: [0, 0.44, 0] });
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.4;
@@ -159,4 +170,34 @@ export function buildObstacleGeometry(kind: ObKind): BufferGeometry {
       break;
   }
   return g.build();
+}
+
+/**
+ * A thorn vine run across a lethal edge: a twisted stem centred at height `y`, `hx` half-wide,
+ * `hz` half-deep, with violet thorns pointing out. Stays inside the obstacle's collision box.
+ */
+function thornVine(g: Geo, y: number, hx: number, hz: number, seed: number): void {
+  for (let strand = 0; strand < 2; strand++) {
+    const pts: Vector3[] = [];
+    const radii: number[] = [];
+    const N = 22;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const a = u * Math.PI * 7 + strand * Math.PI + seed;
+      pts.push(new Vector3((u - 0.5) * 2 * hx, y + Math.sin(a) * 0.05, Math.cos(a) * hz * 0.8));
+      radii.push(0.062 - Math.abs(u - 0.5) * 0.04);
+    }
+    g.add(tube(pts, radii, 6, true), C.violetDark, {});
+  }
+  for (let i = 0; i < 22; i++) {
+    const u = (i + 0.5) / 22;
+    const a = u * Math.PI * 7 + seed + i * 1.7;
+    const x = (u - 0.5) * 2 * hx * 0.95;
+    const up = i % 2 === 0;
+    g.add(new ConeGeometry(0.045, 0.13, 4), C.violet, {
+      at: [x, y + (up ? 0.07 : -0.07), Math.cos(a) * hz * 0.85],
+      rot: [up ? Math.sin(a) * 0.5 : Math.PI + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5],
+      glow: 0.25,
+    });
+  }
 }

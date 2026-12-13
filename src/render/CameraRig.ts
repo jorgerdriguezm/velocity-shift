@@ -82,9 +82,17 @@ export class CameraRig {
     this.x = damp(this.x, p.x * T.followX, 0.07, dt);
     const air = clamp(p.y - this.support, -3, 8);
     this.dip = damp(this.dip, 0, 0.09, dt);
-    const back = T.distance * (portrait ? 1.12 : 1);
-    this.pos.set(this.x, this.support + T.height * (portrait ? 1.12 : 1) + air * 0.34 - this.dip, back);
-    this.look.set(p.x * 0.82, this.support + T.lookHeight + air * 0.5, -T.lookAhead);
+    // A tall phone frame gets its own composition: a higher camera pitched down ~24°, so the horizon
+    // sits in the top quarter, the explorer in the lower middle and the next 30 m of route fill the
+    // rest. Landscape keeps the low, close chase. Aspects in between blend.
+    const k = ease(clamp((1.15 - rc.aspect) / 0.6, 0, 1));
+    const camH = T.height + (6.0 - T.height) * k;
+    const back = T.distance + (6.2 - T.distance) * k;
+    const lookH = T.lookHeight + (1.2 - T.lookHeight) * k;
+    const lookA = T.lookAhead + (4.6 - T.lookAhead) * k;
+    // Follow a jump with most of its height so the whole explorer and the landing stay in frame.
+    this.pos.set(this.x, this.support + camH + air * 0.55 - this.dip, back);
+    this.look.set(p.x * 0.82, this.support + lookH + air * 0.7, -lookA);
     this.fovKick = damp(this.fovKick, 0, 0.18, dt);
     const chaseFov = T.fov + run.speedNorm * T.fovSpeed * (run.phase === 'ready' ? 0 : 1) + this.fovKick;
 
@@ -95,7 +103,7 @@ export class CameraRig {
     // Vista: off the right shoulder, low, the bridge running away to the left of frame.
     // A phone held upright sees a narrow slice: stand further back and squarer behind the explorer,
     // looking a little right, so the explorer and the Conservatory both stay in frame.
-    const a = (portrait ? 0.12 : 0.34) + this.orbit + sway * 0.25;
+    const a = (portrait ? 0.2 : 0.34) + this.orbit + sway * 0.25;
     const r = portrait ? 7.4 : 5.2;
     const vx = Math.sin(a) * r;
     const vz = Math.cos(a) * r;
@@ -104,7 +112,7 @@ export class CameraRig {
     const fx = Math.sin(b) * 3.1;
     const fz = Math.cos(b) * 3.1;
     this.heroPos.set(vx + (fx - vx) * s, 1.75 + (1.25 - 1.75) * s + (portrait ? 0.5 : 0), vz + (fz - vz) * s);
-    this.heroLook.set((portrait ? 1.9 : 0.9) * (1 - s), 1.55 + (0.9 - 1.55) * s, -16 * (1 - s));
+    this.heroLook.set((portrait ? 0.7 : 0.9) * (1 - s), 1.55 + (0.9 - 1.55) * s, -16 * (1 - s));
     const heroFov = portrait ? 62 - s * 6 : 46 - s * 6;
 
     // ---- Blend --------------------------------------------------------------------------------

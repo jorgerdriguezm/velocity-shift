@@ -41,10 +41,12 @@ export class Sky {
         void main() {
           vec3 d = normalize( vDir );
           float up = max( d.y, 0.0 );
-          vec3 col = mix( uHorizon, uTop, pow( up, 0.62 ) );
-          col = mix( col, uMist, smoothstep( 0.0, -0.22, d.y ) * 0.94 );
+          vec3 col = mix( uHorizon, uTop, pow( up, 0.48 ) );
+          // A brighter band just above the horizon, as air thickens toward it.
+          col = mix( col, uHorizon * 1.06, exp( -up * 14.0 ) * 0.5 );
+          col = mix( col, uMist, smoothstep( 0.0, -0.2, d.y ) * 0.9 );
           float s = max( dot( d, uSunDir ), 0.0 );
-          col += uSun * ( pow( s, 900.0 ) * 1.4 + pow( s, 26.0 ) * 0.28 + pow( s, 5.0 ) * 0.1 );
+          col += uSun * ( pow( s, 1200.0 ) * 2.2 + pow( s, 40.0 ) * 0.22 + pow( s, 6.0 ) * 0.12 );
           gl_FragColor = vec4( col, 1.0 );
         }`,
     });

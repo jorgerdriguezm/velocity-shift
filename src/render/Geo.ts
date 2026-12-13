@@ -10,6 +10,13 @@ export interface Part {
   top?: number;
   /** Random vertex displacement (m) — hewn rock, organic shapes. Coincident vertices move together. */
   jitter?: number;
+  /**
+   * Per-vertex colour (linear RGB written into `out`), given the transformed position and normal.
+   * Runs after `color` / `top`, so it can also just darken what is there (baked occlusion, moss).
+   */
+  paint?: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Color) => void;
+  /** Use the source's own `color` (and `glow`) attributes instead of `color` / `top`. */
+  keep?: boolean;
 }
 
 const _m = new Matrix4();
@@ -19,6 +26,7 @@ const _p = new Vector3();
 const _s = new Vector3();
 const _a = new Color();
 const _b = new Color();
+const _c = new Color();
 
 const h3 = (x: number, y: number, z: number, k: number): number => {
   const s = Math.sin(Math.round(x * 50) * 12.9898 + Math.round(y * 50) * 78.233 + Math.round(z * 50) * 37.719 + k * 17.17) * 43758.5453;
@@ -59,6 +67,8 @@ export class Geo {
     if (grad) _b.setHex(o.top!);
     const j = o.jitter ?? 0;
     const glow = o.glow ?? 0;
+    const SC = o.keep ? g.getAttribute('color') : undefined;
+    const SG = o.keep ? g.getAttribute('glow') : undefined;
     for (let i = 0; i < P.count; i++) {
       let x = P.getX(i);
       let y = P.getY(i);
@@ -73,14 +83,24 @@ export class Geo {
         z += jz;
       }
       this.pos.push(x, y, z);
-      if (N) this.nor.push(N.getX(i), N.getY(i), N.getZ(i));
-      else this.nor.push(0, 1, 0);
-      this.col.push(_a.r + (_b.r - _a.r) * t, _a.g + (_b.g - _a.g) * t, _a.b + (_b.b - _a.b) * t);
-      this.glw.push(glow);
+      const nx = N ? N.getX(i) : 0;
+      const ny = N ? N.getY(i) : 1;
+      const nz = N ? N.getZ(i) : 0;
+      this.nor.push(nx, ny, nz);
+      if (SC) _c.setRGB(SC.getX(i), SC.getY(i), SC.getZ(i));
+      else _c.setRGB(_a.r + (_b.r - _a.r) * t, _a.g + (_b.g - _a.g) * t, _a.b + (_b.b - _a.b) * t);
+      if (o.paint) o.paint(x, y, z, nx, ny, nz, _c);
+      this.col.push(_c.r, _c.g, _c.b);
+      this.glw.push(SG ? SG.getX(i) : glow);
     }
     if (g !== src) g.dispose();
     src.dispose();
     return this;
+  }
+
+  /** Number of vertices so far. */
+  get count(): number {
+    return this.pos.length / 3;
   }
 
   build(): BufferGeometry {

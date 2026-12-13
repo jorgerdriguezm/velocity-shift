@@ -1,30 +1,50 @@
-import { DataTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, MeshToonMaterial, NearestFilter, RedFormat, type Material } from 'three';
+import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Material } from 'three';
 import { patch } from './CurvedWorld';
 
-/** Three-step toon ramp (a 4-texel data texture — the only texture in the game). */
-function ramp(): DataTexture {
-  const t = new DataTexture(new Uint8Array([96, 168, 226, 255]), 4, 1, RedFormat);
-  t.minFilter = t.magFilter = NearestFilter;
-  t.needsUpdate = true;
-  return t;
-}
+const std = (roughness: number, metalness = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
+  new MeshStandardMaterial({ vertexColors: true, roughness, metalness, ...extra });
 
 /**
- * The whole game draws with a handful of programs: flat-shaded, vertex-coloured Lambert for the
- * world (no textures, so nothing shimmers, filters or z-fights at distance), a toon ramp for the
- * explorer, and unlit vertex colour for things that are their own light (scarf, sky props).
+ * Every surface family gets its own response to light, all driven by vertex colour:
+ *
+ *  - stone (limestone, paving, masonry): rough, with two scales of track-space albedo variation so
+ *    no two slabs share a tone and nothing tiles;
+ *  - foliage: soft, with sunlight glowing through the shaded side of a crown;
+ *  - bark / earth: rough with finer variation;
+ *  - brass: metallic, picking up the sky through the image-based light;
+ *  - glass: tinted, reflective, transparent face-on and opaque at grazing angles;
+ *  - cloth / skin (the explorer): matte, no surface noise.
+ *
+ * The image-based light comes from `scene.environment` (a prefiltered copy of the sky), so shaded
+ * sides fall toward the cool sky colour while sunlit sides stay warm.
  */
 export const Mats = {
-  /** Stone, iron, foliage, obstacles, collectibles. */
-  world: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true })),
-  /** Far scenery beyond the fog range: fog off, constant haze toward the horizon colour instead. */
-  far: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.42 }),
-  landmark: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.34, still: true }),
-  cloud: patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), { haze: 0.1, still: true }),
-  /** Waterfalls: unlit, with streaks sliding down (the `glow` attribute offsets each strand). */
+  /** Gameplay props: obstacles, collectibles, the Guardian. */
+  world: patch(std(0.78)),
+  stone: patch(std(0.92, 0, { envMapIntensity: 0.9 }), { detail: 0.2, detailScale: 2.2 }),
+  /** Built stone: walls, piers, the viaduct, the gate — ashlar courses on every vertical face. */
+  masonry: patch(std(0.9, 0, { envMapIntensity: 0.9 }), { detail: 0.14, detailScale: 3, courses: 0.56 }),
+  /** Paving under the runner: finer variation so it reads its own speed. */
+  paving: patch(std(0.88, 0, { envMapIntensity: 0.85 }), { detail: 0.16, detailScale: 0.9 }),
+  rock: patch(std(0.95, 0, { envMapIntensity: 0.9 }), { detail: 0.24, detailScale: 3.5 }),
+  foliage: patch(std(0.88, 0, { envMapIntensity: 0.75 }), { detail: 0.18, detailScale: 1.6, foliage: true }),
+  bark: patch(std(0.95), { detail: 0.22, detailScale: 0.5 }),
+  brass: patch(std(0.36, 0.85, { envMapIntensity: 1.25 })),
+  /** Still water: pools, the river. */
+  pool: patch(std(0.12, 0, { envMapIntensity: 1.4 })),
+  glass: patch(std(0.06, 0.1, { transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.8 }), { glass: true }),
+  /** Far landforms: fog is replaced by a constant blend toward the horizon colour. */
+  far: patch(std(0.95, 0, { fog: false, color: 0x86b6c0 }), { haze: 0.5, detail: 0.12, detailScale: 14 }),
+  landmark: patch(std(0.9, 0, { fog: false }), { haze: 0.34, still: true }),
+  cloud: patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, depthWrite: false }), { lit: false, still: true, haze: 0.08 }),
+  /** Waterfalls: unlit, with streaks sliding down. */
   water: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false, water: true }),
-  toon: patch(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp() })),
-  toonDouble: patch(new MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: DoubleSide })),
+  /** The explorer: matte cloth and skin. */
+  cloth: patch(std(0.82, 0, { envMapIntensity: 0.8 })),
+  clothDouble: patch(std(0.82, 0, { side: DoubleSide, envMapIntensity: 0.8 })),
+  /** Kept for systems that ask for the old names. */
+  toon: patch(std(0.8)),
+  toonDouble: patch(std(0.8, 0, { side: DoubleSide })),
   unlit: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false }),
   /** Soft contact shadow: black with per-vertex alpha. */
   blob: patch(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { lit: false }),

@@ -113,6 +113,7 @@ async function boot(): Promise<void> {
   pauseEl.addEventListener('click', (e) => e.detail === 0 && pauseAct(e));
 
   bus.emit('home', { fromRun: false });
+  game.rc.prewarm();
   game.start();
   // The island has rendered behind the boot card by the time it fades.
   requestAnimationFrame(() => bootEl.classList.add('done'));

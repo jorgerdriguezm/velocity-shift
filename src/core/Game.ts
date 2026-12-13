@@ -1,3 +1,4 @@
+import { Color, Vector3 } from 'three';
 import { Guardian } from '../actors/Guardian';
 import { Tuning } from '../config/Tuning';
 import { Fx } from '../fx/Fx';
@@ -129,6 +130,11 @@ export class Game {
     };
 
     const sky = new Sky(this.rc.scene);
+    const lin = (hex: number): Vector3 => {
+      const c = new Color(hex);
+      return new Vector3(c.r, c.g, c.b);
+    };
+    this.rc.buildEnvironment(lin(0x3a8ed2), lin(0xc6e8e0), lin(0x6c7a48), new Vector3(1, 0.86, 0.64));
     const fx = new Fx(this.rc, this.ctx);
     this.rig = new ExplorerRig(this.rc, fx);
     if (assets.explorer) this.rig.useModel(assets.explorer);

@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, MeshBasicMaterial, OctahedronGeometry, TorusGeometry, type BufferGeometry } from 'three';
 import { Tuning } from '../config/Tuning';
 import { hash1 } from '../core/MathUtil';
 import type { FrameTime, GameContext, System } from '../core/Types';
@@ -8,25 +8,14 @@ import { patch } from '../render/CurvedWorld';
 import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import type { Renderer } from '../render/Renderer';
+import { deckTile, viaductBay } from '../art/Masonry';
 import { SPAN_CRUMBLE, SPAN_GIRDER, SPAN_IRON, SPAN_STONE } from './Course';
+import { ROUTE, regionAt } from './Route';
 import { C, OB_BOXES, OB_COUNT, Ob, buildObstacleGeometry, type ObKind } from './Obstacles';
-import { zoneMixAt } from './Zones';
 
 const TILE = 4;
 const PIER_STEP = 12;
-
-function deckTile(): BufferGeometry {
-  const g = new Geo();
-  // A dark bed with three raised lane slabs: the grooves between them are real geometry, so the lane
-  // lines never shimmer or z-fight.
-  g.add(new BoxGeometry(6.7, 0.5, TILE), C.limeDark, { at: [0, -0.29, 0] });
-  for (let l = -1; l <= 1; l++) g.add(new BoxGeometry(2.0, 0.08, TILE - 0.07), l === 0 ? 0xecd9ae : C.lime, { at: [l * 2.06, -0.04, 0] });
-  for (const s of [-1, 1]) {
-    g.add(new BoxGeometry(0.26, 0.3, TILE), C.limeMid, { at: [s * 3.22, 0.07, 0] });
-    g.add(new BoxGeometry(0.32, 0.07, TILE), C.moss, { at: [s * 3.22, 0.255, 0], top: C.mossDark });
-  }
-  return g.build();
-}
+const VARIANTS = 3;
 
 function laneTile(): BufferGeometry {
   const g = new Geo();
@@ -58,15 +47,6 @@ function girderTile(): BufferGeometry {
   return g.build();
 }
 
-function pier(): BufferGeometry {
-  const g = new Geo();
-  g.add(new BoxGeometry(6.3, 0.8, 2.4), C.limeMid, { at: [0, -0.95, 0] });
-  g.add(new BoxGeometry(4.8, 0.9, 2.1), C.limeDark, { at: [0, -1.8, 0] });
-  g.add(new BoxGeometry(3.3, 46, 1.8), C.limeDark, { at: [0, -25.2, 0], top: C.limeMid });
-  g.add(new BoxGeometry(3.6, 0.5, 2.0), C.moss, { at: [0, -9, 0] });
-  return g.build();
-}
-
 function coin(): BufferGeometry {
   const g = new Geo();
   g.add(new CylinderGeometry(0.3, 0.3, 0.07, 10), C.gold, { rot: [Math.PI / 2, 0, 0], glow: 0.4 });
@@ -81,16 +61,6 @@ function relic(): BufferGeometry {
   return g.build();
 }
 
-function fern(): BufferGeometry {
-  const g = new Geo();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    g.add(new ConeGeometry(0.09, 0.75, 4), C.mossDark, { at: [Math.cos(a) * 0.17, 0.3, Math.sin(a) * 0.17], rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6], top: C.moss });
-  }
-  g.add(new IcosahedronGeometry(0.07, 0), C.cream, { at: [0, 0.52, 0], glow: 0.5 });
-  return g.build();
-}
-
 /**
  * Draws the course straight from the simulation's pools, once per frame, through instanced batches:
  * one draw call per kind of thing, however many are on screen. Each instance matrix is written
@@ -98,12 +68,12 @@ function fern(): BufferGeometry {
  */
 export class CourseView implements System {
   readonly name = 'course-view';
-  private readonly deck: Batch;
+  /** Paving + edge trim, per kind (garden kerb / viaduct balustrade) and variant. */
+  private readonly decks: { pave: Batch; trim: Batch }[][] = [];
   private readonly lane: Batch;
   private readonly iron: Batch;
   private readonly girder: Batch;
   private readonly piers: Batch;
-  private readonly ferns: Batch;
   private readonly coins: Batch;
   private readonly relics: Batch;
   private readonly obs: Batch[] = [];
@@ -118,12 +88,18 @@ export class CourseView implements System {
       rc.scene.add(b.mesh);
       return rc.batches.add(b);
     };
-    this.deck = add(new Batch(deckTile(), Mats.world, 80, { tint: true }));
+    for (const kind of ['garden', 'bridge'] as const) {
+      const list: { pave: Batch; trim: Batch }[] = [];
+      for (let v = 0; v < VARIANTS; v++) {
+        const t = deckTile(17 + v * 31 + (kind === 'bridge' ? 7 : 0), kind);
+        list.push({ pave: add(new Batch(t.paving, Mats.paving, 40)), trim: add(new Batch(t.trim, Mats.stone, 40, { cast: true })) });
+      }
+      this.decks.push(list);
+    }
     this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
     this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
     this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
-    this.piers = add(new Batch(pier(), Mats.world, 40));
-    this.ferns = add(new Batch(fern(), Mats.world, 150, { tint: true }));
+    this.piers = add(new Batch(viaductBay(5), Mats.masonry, 30));
     this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
     this.relics = add(new Batch(relic(), Mats.world, 12, { receive: false }));
     const casts = [true, true, true, true, false, true, false, true, false];
@@ -140,7 +116,6 @@ export class CourseView implements System {
     const D = ctx.run.distance;
     const near = D - Tuning.course.behind;
     const far = D + Tuning.course.ahead + 20;
-    const mix = ctx.run.zoneMix;
 
     // --- Floors --------------------------------------------------------------------------------
     const S = c.spans.items;
@@ -154,40 +129,37 @@ export class CourseView implements System {
       const w = s.x1 - s.x0;
       const y = s.y - s.fall;
       const full = w > 5;
-      const batch = s.kind === SPAN_IRON ? this.iron : s.kind === SPAN_GIRDER ? this.girder : full ? this.deck : this.lane;
-      const sx = s.kind === SPAN_STONE && full ? 1 : s.kind === SPAN_GIRDER ? 1 : w / 2.1;
       const i0 = Math.max(0, Math.floor((near - s.d0) / seg));
       const i1 = Math.min(count - 1, Math.floor((far - s.d0) / seg));
+      if (s.kind === SPAN_STONE && full) {
+        // Paved path: garden kerbs on the plateaus, balustrades on the viaduct and in the wilds.
+        for (let k = i0; k <= i1; k++) {
+          const d = s.d0 + (k + 0.5) * seg;
+          const reg = regionAt(d);
+          const kind = reg === 'bridge' || reg === 'wild' ? 1 : 0;
+          const cell = Math.floor(d / TILE);
+          const v = this.decks[kind][Math.floor(hash1(cell * 1.71) * VARIANTS)];
+          v.pave.put(cx, y, D - d, 1, 1, seg / TILE);
+          v.trim.put(cx, y, D - d, 1, 1, seg / TILE);
+        }
+        // Viaduct bays on a world grid, so they never slide when a span is clipped.
+        const p0 = Math.ceil(Math.max(s.d0 + 6, near - 6) / PIER_STEP);
+        const p1 = Math.floor(Math.min(s.d1 - 6, far + 6) / PIER_STEP);
+        for (let k = p0; k <= p1; k++) {
+          const d = k * PIER_STEP;
+          const reg = regionAt(d);
+          if (reg === 'garden' || reg === 'terrace' || (reg === 'bridge' && d > ROUTE.lip - 7) || d < ROUTE.gardenEnd + 6) continue;
+          this.piers.put(cx, y, D - d, 1, 1, 1);
+        }
+        continue;
+      }
+      const batch = s.kind === SPAN_IRON ? this.iron : s.kind === SPAN_GIRDER ? this.girder : this.lane;
+      const sx = s.kind === SPAN_GIRDER ? 1 : w / 2.1;
       for (let k = i0; k <= i1; k++) {
         const d = s.d0 + (k + 0.5) * seg;
-        const cell = Math.round(d / TILE);
         batch.put(cx, y, D - d, sx, 1, seg / TILE, s.kind === SPAN_CRUMBLE ? (hash1(s.id) - 0.5) * 0.12 * Math.min(1, s.fall) : 0);
         if (s.kind === SPAN_CRUMBLE) batch.tint(1, 0.8, 0.66);
-        else if (s.kind === SPAN_STONE) {
-          // Alternate warm and cool slabs so the ground reads its own speed.
-          const v = 0.93 + 0.07 * (cell & 1) + (hash1(cell) - 0.5) * 0.05;
-          batch.tint(v, v, v * (1 - mix * 0.06));
-        }
-      }
-      if (s.kind === SPAN_STONE) {
-        // Piers stand on a world grid, so they never slide when a span is clipped.
-        const p0 = Math.ceil(Math.max(s.d0 + 1, near) / PIER_STEP);
-        const p1 = Math.floor(Math.min(s.d1 - 1, far) / PIER_STEP);
-        for (let k = p0; k <= p1; k++) this.piers.put(cx, 0, D - k * PIER_STEP, w / 6.6, 1, 1);
-        if (full) {
-          // Ferns along the kerbs.
-          const f0 = Math.ceil(Math.max(s.d0 + 0.5, near) / 2.9);
-          const f1 = Math.floor(Math.min(s.d1 - 0.5, far - 40) / 2.9);
-          for (let k = f0; k <= f1; k++) {
-            const h = hash1(k * 3.7);
-            if (h < 0.42) continue;
-            const side = hash1(k * 1.3) < 0.5 ? -1 : 1;
-            const sc = 0.38 + h * 0.42;
-            this.ferns.put(side * 3.22, 0.27, D - k * 2.9, sc, sc * (1 + Math.sin(time * 2 + k) * 0.05), sc, h * 6);
-            const m = zoneMixAt(k * 2.9);
-            this.ferns.tint(1 - m * 0.45, 1 - m * 0.25, 1 + m * 0.9);
-          }
-        }
+        else if (s.kind === SPAN_STONE) batch.tint(1, 1, 1);
       }
     }
 
