@@ -143,7 +143,7 @@ export class Game {
     if (assets.explorer) this.rig.useModel(assets.explorer);
     this.guardian = new Guardian(this.rc, fx);
     const rules = new Rules(this.gen, this.goals);
-    const scenery = new Scenery(this.rc, assets.kit);
+    const scenery = new Scenery(this.rc, assets.kit, assets.study);
     // The relic on the landing wakes the pipes; the one under the dome is its own reward.
     this.bus.on('relic', () => {
       if (Math.abs(this.run.distance - PLAN.relic) < 12) scenery.world.firePulse();

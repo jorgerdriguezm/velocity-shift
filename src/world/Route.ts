@@ -34,6 +34,9 @@ export const ROUTE = {
   valleyY: PLAN.valleyY,
 } as const;
 
+/** Half-width of a cistern causeway: lane-wide stone with open water between the lanes. */
+export const CAUSEWAY_HALF = 0.85;
+
 export type Region = 'garden' | 'bridge' | 'gap' | 'terrace' | 'hall' | 'wild';
 
 export function regionAt(d: number): Region {
@@ -151,7 +154,7 @@ export function layRoute(c: Course): number {
   line(-1, 652, 6);
 
   // --- The cistern: three stone causeways side by side over the open water, then the court.
-  for (let l = -1; l <= 1; l++) c.addSpan(PLAN.cistern0, PLAN.cistern1, l * LANE - 1.1, l * LANE + 1.1, 0, SPAN_STONE);
+  for (let l = -1; l <= 1; l++) c.addSpan(PLAN.cistern0, PLAN.cistern1, l * LANE - CAUSEWAY_HALF, l * LANE + CAUSEWAY_HALF, 0, SPAN_STONE);
   line(-1, 686, 12, 2.6);
   line(1, 686, 12, 2.6);
   c.addSpan(PLAN.cistern1, PLAN.end, -FULL_X, FULL_X, 0, SPAN_STONE);

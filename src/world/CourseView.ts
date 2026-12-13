@@ -45,6 +45,42 @@ function ironTile(): BufferGeometry {
   return g.build();
 }
 
+/**
+ * The glasshouse's own gallery walk: teak slats on copper beams with an enamel edge, carried on
+ * brass yokes. Lane-wide, 4 m long; the hanger rods that hold it up belong to the building.
+ */
+function galleryWalkTile(): BufferGeometry {
+  const g = new Geo();
+  const teak = [0x9a6b3f, 0xa87748, 0x8c5f38, 0xb08150];
+  for (let i = 0; i < 12; i++) g.add(new BoxGeometry(1.84, 0.05, TILE / 12 - 0.035), teak[(i * 7) % 4], { at: [0, -0.03, -TILE / 2 + (i + 0.5) * (TILE / 12)] });
+  for (const s of [-1, 1]) {
+    g.add(new BoxGeometry(0.1, 0.34, TILE), 0xb5673a, { at: [s * 0.98, -0.16, 0], top: 0xd08a52 });
+    g.add(new BoxGeometry(0.05, 0.07, TILE), 0x2fa3a0, { at: [s * 1.0, 0.03, 0], glow: 0.06 });
+    g.add(new BoxGeometry(0.06, 0.06, TILE), 0x7a4a2c, { at: [s * 0.9, -0.36, 0] });
+  }
+  // A yoke under each end, with a little branching knee to the beams.
+  for (const z of [-TILE / 2 + 0.2, TILE / 2 - 0.2]) {
+    g.add(new BoxGeometry(2.3, 0.1, 0.12), 0xc79a45, { at: [0, -0.4, z] });
+    for (const s of [-1, 1]) g.add(new BoxGeometry(0.07, 0.34, 0.07), 0xc79a45, { at: [s * 0.72, -0.27, z], rot: [0, 0, s * 0.7] });
+  }
+  return g.build();
+}
+
+/** A cistern causeway: a run of limestone slabs with a tiled edge, standing in the water on a cutwater pier. */
+function causewayTile(): BufferGeometry {
+  const g = new Geo();
+  const lime = [0xe9dfc6, 0xe2d6ba, 0xeee6d0, 0xdccfb2];
+  g.add(new BoxGeometry(1.62, 0.34, TILE - 0.02), 0xcfc3a6, { at: [0, -0.21, 0] });
+  for (let i = 0; i < 4; i++) g.add(new BoxGeometry(1.5, 0.08, TILE / 4 - 0.04), lime[i], { at: [0, -0.04, -TILE / 2 + (i + 0.5) * (TILE / 4)] });
+  for (const s of [-1, 1]) g.add(new BoxGeometry(0.07, 0.1, TILE - 0.02), 0x2f9aa0, { at: [s * 0.8, -0.05, 0] });
+  g.add(new BoxGeometry(1.76, 0.1, TILE - 0.02), 0xbfb293, { at: [0, -0.42, 0] });
+  // The pier and its pointed cutwaters, down through the surface.
+  g.add(new BoxGeometry(1.0, 3.2, 1.3), 0xc9bd9f, { at: [0, -2.05, 0], top: 0xd9cdb0 });
+  for (const s of [-1, 1]) g.add(new CylinderGeometry(0.5, 0.5, 3.2, 3), 0xc2b596, { at: [0, -2.05, s * 0.9], rot: [0, s > 0 ? Math.PI / 6 : -Math.PI / 6, 0] });
+  g.add(new BoxGeometry(1.2, 0.14, 1.6), 0x3d8f86, { at: [0, -1.05, 0] });
+  return g.build();
+}
+
 function girderTile(): BufferGeometry {
   const g = new Geo();
   g.add(new BoxGeometry(1.24, 0.1, TILE - 0.03), C.iron, { at: [0, -0.05, 0] });
@@ -82,6 +118,8 @@ export class CourseView implements System {
   private readonly lane: Batch;
   private readonly iron: Batch;
   private readonly girder: Batch;
+  private readonly galleryWalk: Batch;
+  private readonly causeway: Batch;
   private readonly piers: Batch;
   private readonly coins: Batch;
   private readonly relics: Batch;
@@ -120,6 +158,8 @@ export class CourseView implements System {
     this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
     this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
     this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
+    this.galleryWalk = add(new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
+    this.causeway = add(new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
     this.piers = add(new Batch(viaductBay(5), Mats.masonry, 60));
     this.piers.mesh.name = 'viaduct bays';
     this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
@@ -187,6 +227,14 @@ export class CourseView implements System {
           if (reg === 'garden' || reg === 'terrace' || reg === 'hall' || (reg === 'bridge' && d > ROUTE.lip - 7) || d < ROUTE.gardenEnd + 6) continue;
           this.piers.put(cx, y, D - d, 1, 1, 1 + Math.abs(curvatureAt(d)) * BEND_FILL);
         }
+        continue;
+      }
+      // Inside the glasshouse the high walk and the cistern causeways are the building's own.
+      const hall = regionAt(s.d0 + 1) === 'hall';
+      if (hall && (s.kind === SPAN_IRON || s.kind === SPAN_STONE)) {
+        const b = s.kind === SPAN_IRON ? this.galleryWalk : this.causeway;
+        const wx = s.kind === SPAN_IRON ? w / 2.1 : w / 1.7;
+        for (let k = i0; k <= i1; k++) b.put(cx, y, D - (s.d0 + (k + 0.5) * seg), wx, 1, seg / TILE);
         continue;
       }
       const batch = s.kind === SPAN_IRON ? this.iron : s.kind === SPAN_GIRDER ? this.girder : this.lane;

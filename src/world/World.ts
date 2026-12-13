@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, type Object3D, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
 import { STONE, balustrade, column, fallenDrums, lamp, ruinWall, urn, weather } from '../art/Masonry';
 import { fbm, rand } from '../art/Noise';
 import { boulder, rockFormation, type RockAsset } from '../art/Rocks';
@@ -9,6 +9,7 @@ import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import { AXIS_SLIP, AXIS_X, Frame, pathAt, trackToWorld } from './Path';
 import { PLAN } from './Plan';
+import { lightShafts, splash, spray, type Emitter, type Shaft } from './Atmos';
 import { Stage, type Prop } from './Stage';
 import { BUTTE, HOUSE, SHELF, eastWall, groundAt, riverZ, terrainGeometry, zOf } from './Terrain';
 
@@ -144,12 +145,30 @@ export class World {
   private readonly stage: Stage | null;
   private readonly spinners: Spinner[] = [];
   private readonly petals: Petal[] = [];
+  private readonly emitters: Emitter[] = [];
+  /** Code-built dressing, grouped by where it stands so each group is only drawn while it can be seen. */
+  private readonly gGarden = new Group();
+  private readonly gTerrace = new Group();
+  private readonly water: Material;
+  private readonly still: Material;
   /** Track distance of the relic's pulse front; negative while dormant. */
   private pulse = -1;
   private pulseLit = 0;
 
-  constructor(kit: SunwaterKit | null) {
+  /** Development comparison: the supplied study, shown instead of the shipped arcade's first leg. */
+  private readonly study: Object3D | null;
+
+  constructor(kit: SunwaterKit | null, study: Object3D | null = null) {
+    this.study = study;
+    if (study) {
+      // Where its own patch put it: 2.1 m right of the centre line at 175 m, 0.28 rad against the path.
+      const p = trackToWorld(2.1, PLAN.crossing, w3);
+      study.position.set(p.x, 0, p.z);
+      study.rotation.y = p.ry + 0.28;
+      this.root.add(study);
+    }
     this.root.matrixAutoUpdate = true;
+    this.root.name = 'world';
     const ground = new Mesh(terrainGeometry(), Mats.rock);
     ground.receiveShadow = true;
     ground.matrixAutoUpdate = false;
@@ -157,23 +176,35 @@ export class World {
     this.root.add(ground);
 
     this.stage = kit ? new Stage(this.root, kit) : null;
-    const near = new Placer();
+    this.water = kit?.mats.Water ?? Mats.pool;
+    this.still = kit?.mats.WaterStill ?? Mats.pool;
+    this.root.add(this.gGarden, this.gTerrace);
     const far = new Placer();
-    const stone = new Merger();
     const water = new Merger();
-
-    this.buildGarden(near, stone);
+    {
+      const near = new Placer();
+      const stone = new Merger();
+      this.buildGarden(near, stone);
+      near.build(this.gGarden, true);
+      stone.build(this.gGarden, true);
+    }
     this.buildGorge(far, water);
     this.buildCrossing();
-    this.buildTerrace(near, stone, water);
+    {
+      const near = new Placer();
+      const stone = new Merger();
+      this.buildTerrace(near, stone, water);
+      near.build(this.gTerrace, true);
+      stone.build(this.gTerrace, true);
+    }
     this.buildGlasshouse();
     this.buildBeyond(far);
 
-    near.build(this.root, true);
     far.build(this.root, false);
-    stone.build(this.root, true);
     water.build(this.root, false, 1);
     this.stage?.build();
+    if (SHAFTS.length) this.gGarden.add(lightShafts(SHAFTS));
+    if (this.emitters.length) this.root.add(spray(this.emitters));
     WorldUniforms.uPulse.value.set(-1e6, AXIS_SLIP, 0, 0);
   }
 
@@ -398,7 +429,7 @@ export class World {
     }
 
     // Water, third layer: the river on the gorge floor.
-    water.add(Mats.pool, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.7, 7.5, 150, 0x2f8f8a, 0x74c4b6), 0, 0, 0);
+    water.add(this.water, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.7, 7.5, 150, 0x2f8f8a, 0x74c4b6), 0, 0, 0);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -443,8 +474,8 @@ export class World {
 
     // Leg 1: terminal pier, hero bay over the route, two bays to the corner tower.
     const w0 = { x: CROSS.x - AX * 12, z: CROSS.z - AZ * 12 };
-    standPier(w0.x, w0.z, AQ_YAW);
-    run(w0.x, w0.z, AX, AZ, AQ_YAW, [24, ...LEG1], (i, cx, cz) => {
+    if (!this.study) standPier(w0.x, w0.z, AQ_YAW);
+    if (!this.study) run(w0.x, w0.z, AX, AZ, AQ_YAW, [24, ...LEG1], (i, cx, cz) => {
       if (i === 1) {
         // A leak on the approach face, where the runner looks straight at it.
         const f = faceN(AQ_YAW, -1);
@@ -483,6 +514,8 @@ export class World {
     st.prop('LiftPool', { near: 190, mid: 2000 }).add(WHEEL.x - AX * 6, WHEEL.y - WHEEL.r + 0.9, WHEEL.z - AZ * 6, AQ_YAW);
     const fl = faceN(AQ_YAW, 1);
     st.prop('LiftFlume', { near: 190, mid: 2000 }).add(WHEEL.x + AX * 14, CHANNEL_Y, WHEEL.z + AZ * 14, fl.yaw);
+    // Where the wheel's buckets break the surface, and where the flume drops its water into the channel.
+    this.emitters.push(...splash(WHEEL.x, WHEEL.y - WHEEL.r + 1.4, WHEEL.z, 2.2, 0.9));
     // The pool's overflow goes over the edge of the table.
     fall45.add(BUTTE.x - BUTTE.rx * 0.72, BUTTE.top - 0.4, BUTTE.z + 3, Math.PI / 2 + 0.3);
   }
@@ -498,11 +531,23 @@ export class World {
     const zG = zOf(PLAN.gate);
 
     // Second layer of water: the shelf pool under the broken span, and its weir down to the river.
-    water.add(Mats.pool, disc(SHELF.rx * 0.74, SHELF.rz * 0.7, 0x3aa39a, 0x8fd6c6), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
+    water.add(this.still, disc(SHELF.rx * 0.74, SHELF.rz * 0.7, 0x3aa39a, 0x8fd6c6), SHELF.x - 2, SHELF.top + 0.45, SHELF.z + 1);
     if (st) {
       const fall = st.prop('AqFall45', { far: 600 });
       fall.add(SHELF.x - 14, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.86, 0, 1.6, 1);
       fall.add(SHELF.x + 10, SHELF.top + 0.3, SHELF.z + SHELF.rz * 0.9, 0.2, 1.2, 1);
+    }
+
+    // First layer, close enough to feel: the terrace rills overflow through spouts in the landing's face,
+    // either side of the gap, and the wind carries their spray across the jump.
+    for (const sx of [-1, 1]) {
+      const fx = X + sx * 8;
+      if (st) st.prop('AqFall20', { far: 420 }).add(fx, -0.9, zL + 1.0, Math.PI);
+      this.emitters.push(
+        { x: fx, y: -1.2, z: zL + 1.6, spread: 0.7, vx: -sx * 1.6, vy: 3.2, vz: 3.6, jitter: 2.6, life: 1.7, size: 0.2, count: 26, weight: 0.7, opacity: 0.5 },
+        { x: fx - sx * 1.5, y: -3, z: zL + 4, spread: 2.2, vx: -sx * 1.4, vy: 2.6, vz: 0.6, jitter: 1.6, life: 4.2, size: 3.0, count: 9, weight: 0.02, opacity: 0.15 },
+        ...splash(fx, SHELF.top + 0.8, zL + 2.5, 2.0, 1.1),
+      );
     }
 
     // Broken masonry hanging off both lips of the gap.
@@ -523,7 +568,7 @@ export class World {
     // Rills carry the aqueduct's water down both sides of the walk and in through the gate's water arches.
     for (const sx of [-1, 1]) {
       stone.add(Mats.stone, rillTrough(zL - 12, zG + 2, X + sx * 8), 0, 0, 0);
-      water.add(Mats.pool, ribbon(() => X + sx * 8, undefined, () => 0.34, 0.5, 2, 0x3fa69c, 0x9fe0d0, zL - 12.6, zG + 2), 0, 0, 0);
+      water.add(this.water, ribbon(() => X + sx * 8, undefined, () => 0.34, 0.5, 2, 0x3fa69c, 0x9fe0d0, zL - 12.6, zG + 2), 0, 0, 0);
     }
 
     if (st) {
@@ -640,6 +685,9 @@ export class World {
     root.position.set(-(Frame.x * Frame.cos + Frame.z * Frame.sin), 0, Frame.x * Frame.sin - Frame.z * Frame.cos);
     root.visible = D < PLAN.end + 700;
     if (!root.visible) return;
+    this.gGarden.visible = D < 240;
+    if (this.study) this.study.visible = D < 222;
+    this.gTerrace.visible = D > 150 && D < PLAN.rotunda + 40;
 
     // Wheels turn about their own axle: +Z in game axes once the file's Y-forward is converted.
     for (const s of this.spinners) {
@@ -664,6 +712,12 @@ export class World {
     this.stage?.update(Frame.x, Frame.z, D);
   }
 }
+
+/**
+ * Gaps in the monumental tree's canopy that the sun comes through (world coordinates of the gap).
+ * Measured from the exported canopy: see the garden manifest notes.
+ */
+const SHAFTS: readonly Shaft[] = [];
 
 /** Portico column pairs (and the flower each pair carries), by track distance. */
 export const PORTICO: readonly number[] = [452, 464, 476];
