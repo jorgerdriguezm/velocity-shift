@@ -93,7 +93,7 @@ export class ZoneDirector implements System {
   constructor(private readonly sky: Sky) {
     WorldUniforms.uSunDir.value.copy(SUN_DIR);
     // Valley haze: from just under the deck down to the valley floor.
-    WorldUniforms.uMistRange.value.set(-28, -100, 0.45);
+    WorldUniforms.uMistRange.value.set(-16, -112, 0.8);
   }
 
   reset(ctx: GameContext): void {

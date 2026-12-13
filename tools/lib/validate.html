@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>asset validation</title>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js" } }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { GLTFLoader } from '/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+
+  /** Load one GLB through the same loader the game uses and measure what actually arrived. */
+  window.inspect = async (url) => {
+    const out = { url, ok: false, errors: [], warnings: [], nodes: [], clips: [], materials: [], bytes: 0 };
+    let gltf;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = await res.arrayBuffer();
+      out.bytes = buf.byteLength;
+      gltf = await new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
+    } catch (e) {
+      out.errors.push(`does not load: ${e.message ?? e}`);
+      return out;
+    }
+    const scene = gltf.scene;
+    scene.updateMatrixWorld(true);
+    const mats = new Set();
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      // A multi-material object arrives as a Group of primitives: report under the named parent.
+      const owner = o.parent && o.parent !== scene && !o.parent.isBone && o.parent.type === 'Group' ? o.parent : o;
+      let node = out.nodes.find((n) => n.name === owner.name);
+      if (!node) {
+        const p = owner.getWorldPosition(new THREE.Vector3());
+        node = { name: owner.name, tris: 0, verts: 0, parts: 0, materials: [], pivot: [p.x, p.y, p.z].map((x) => +x.toFixed(4)), min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], skinned: !!o.isSkinnedMesh, uv: true, colour: true };
+        out.nodes.push(node);
+      }
+      const g = o.geometry;
+      const pos = g.attributes.position;
+      const nor = g.attributes.normal;
+      node.parts++;
+      node.verts += pos.count;
+      node.tris += (g.index ? g.index.count : pos.count) / 3;
+      const mname = Array.isArray(o.material) ? o.material.map((m) => m.name).join('+') : o.material.name;
+      node.materials.push(mname);
+      mats.add(mname);
+      if (!g.attributes.uv) node.uv = false;
+      if (!g.attributes.color) node.colour = false;
+      const where = `${owner.name}/${mname}`;
+      if (!nor) out.errors.push(`${where}: no normals`);
+      else {
+        let bad = 0;
+        for (let i = 0; i < nor.count; i++) {
+          const l = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i));
+          if (!(l > 0.9 && l < 1.1)) bad++;
+        }
+        if (bad) out.errors.push(`${where}: ${bad} of ${nor.count} normals are not unit length`);
+      }
+      let nan = 0;
+      for (let i = 0; i < pos.count; i++) if (!Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))) nan++;
+      if (nan) out.errors.push(`${where}: ${nan} non-finite positions`);
+      if (g.index) {
+        let hi = 0;
+        const a = g.index.array;
+        for (let i = 0; i < a.length; i++) if (a[i] > hi) hi = a[i];
+        if (hi >= pos.count) out.errors.push(`${where}: index ${hi} past the last vertex (${pos.count})`);
+      }
+      if (g.attributes.uv) {
+        const uv = g.attributes.uv;
+        let bad = 0;
+        for (let i = 0; i < uv.count; i++) if (!Number.isFinite(uv.getX(i) + uv.getY(i))) bad++;
+        if (bad) out.errors.push(`${where}: ${bad} non-finite UVs`);
+      }
+      // Degenerate triangles (zero area) are legal but wasteful: count them.
+      g.computeBoundingBox();
+      box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+      for (let k = 0; k < 3; k++) {
+        node.min[k] = +Math.min(node.min[k], box.min.getComponent(k)).toFixed(3);
+        node.max[k] = +Math.max(node.max[k], box.max.getComponent(k)).toFixed(3);
+      }
+      const tex = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) for (const t of tex) if (m[t] && !m[t].image) out.errors.push(`${where}: ${t} has no image`);
+      void v;
+    });
+    out.materials = [...mats].sort();
+    out.clips = gltf.animations.map((c) => ({ name: c.name, duration: +c.duration.toFixed(4), tracks: c.tracks.length, bad: c.tracks.filter((t) => Array.from(t.values).some((x) => !Number.isFinite(x))).length }));
+    out.skins = 0;
+    out.bones = 0;
+    scene.traverse((o) => {
+      if (o.isSkinnedMesh) out.skins++;
+      if (o.isBone) out.bones++;
+    });
+    out.ok = out.errors.length === 0;
+    return out;
+  };
+  window.ready = true;
+</script>

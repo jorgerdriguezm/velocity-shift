@@ -16,6 +16,7 @@ import { Course } from '../world/Course';
 import { CourseView } from '../world/CourseView';
 import { Generator } from '../world/Generator';
 import { Frame, setFrame } from '../world/Path';
+import { PLAN } from '../world/Plan';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { ZoneDirector } from '../world/Zones';
@@ -142,8 +143,13 @@ export class Game {
     if (assets.explorer) this.rig.useModel(assets.explorer);
     this.guardian = new Guardian(this.rc, fx);
     const rules = new Rules(this.gen, this.goals);
+    const scenery = new Scenery(this.rc, assets.kit);
+    // The relic on the landing wakes the pipes; the one under the dome is its own reward.
+    this.bus.on('relic', () => {
+      if (Math.abs(this.run.distance - PLAN.relic) < 12) scenery.world.firePulse();
+    });
     this.fixed = [new PlayerSystem(), rules];
-    this.frame = [new ZoneDirector(sky), new CourseView(this.rc, fx), new Scenery(this.rc), this.rig, this.guardian, fx];
+    this.frame = [new ZoneDirector(sky), new CourseView(this.rc, fx), scenery, this.rig, this.guardian, fx];
 
     this.wireFeel();
     this.wireKeys();

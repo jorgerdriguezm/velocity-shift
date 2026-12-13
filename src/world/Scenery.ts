@@ -9,10 +9,12 @@ import { WorldUniforms } from '../render/CurvedWorld';
 import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import type { Renderer } from '../render/Renderer';
-import { Landscape } from './Landscape';
+import type { SunwaterKit } from '../graphics/SunwaterKit';
+import { PLAN } from './Plan';
+import { World } from './World';
 
 /** The procedural scenery takes over from the authored landscape here. */
-const WILD = 600;
+const WILD = PLAN.wild;
 const SLOT = 13;
 const MESA_STEP = 52;
 const RIDGE_STEP = 190;
@@ -74,7 +76,7 @@ function bird(): BufferGeometry {
  */
 export class Scenery implements System {
   readonly name = 'scenery';
-  private readonly land = new Landscape();
+  readonly world: World;
   private readonly spires: PropBatch[];
   private readonly crowns: PropBatch[];
   private readonly shrubs: PropBatch;
@@ -84,8 +86,9 @@ export class Scenery implements System {
   private readonly birds: Batch;
   private time = 0;
 
-  constructor(rc: Renderer) {
-    rc.scene.add(this.land.root);
+  constructor(rc: Renderer, kit: SunwaterKit | null) {
+    this.world = new World(kit);
+    rc.scene.add(this.world.root);
     this.spires = [rockFormation(201, 14, 52, 13, { strata: 5, inset: 0.16, taper: 0.5, block: 0.6, cap: 0.86 }), rockFormation(202, 18, 48, 16, { strata: 4, inset: 0.2, taper: 0.55, block: 0.5, cap: 0.84 })].map(
       (r) => new PropBatch(rc, [{ geo: r.geo, mat: Mats.rock }], 60),
     );
@@ -101,12 +104,16 @@ export class Scenery implements System {
     rc.scene.add(this.birds.mesh);
   }
 
+  reset(): void {
+    this.world.reset();
+  }
+
   frameUpdate(ctx: GameContext, t: FrameTime): void {
     this.time += t.realDt;
     const time = this.time;
     WorldUniforms.uTime.value = time % 1000;
     const D = ctx.run.distance;
-    this.land.update(D);
+    this.world.update(D, time, t.dt);
 
     // ---- Procedural canyon ---------------------------------------------------------------------
     if (D + VIEW > WILD) {

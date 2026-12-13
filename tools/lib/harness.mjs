@@ -247,6 +247,28 @@ export async function installDriver(page) {
           p.vy = 2;
         }
       },
+      /**
+       * Triangles submitted this frame, per mesh: instances × triangles, once for the colour pass and
+       * once more for the sun's shadow pass when the mesh casts. Grouped by mesh name where the game
+       * names its batches, otherwise by triangles-per-copy (enough to recognise a tile on an old build).
+       */
+      breakdown() {
+        const rows = new Map();
+        g.rc.scene.traverseVisible((o) => {
+          if (!o.isMesh || !o.geometry) return;
+          const geo = o.geometry;
+          const per = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+          const n = o.isInstancedMesh ? o.count : 1;
+          if (!n) return;
+          const key = o.name || `${Math.round(per)} tris/copy${o.castShadow ? ' (casts)' : ''}`;
+          const r = rows.get(key) ?? { name: key, copies: 0, colour: 0, shadow: 0 };
+          r.copies += n;
+          r.colour += per * n;
+          if (o.castShadow) r.shadow += per * n;
+          rows.set(key, r);
+        });
+        return [...rows.values()].map((r) => ({ ...r, total: r.colour + r.shadow })).sort((a, b) => b.total - a.total);
+      },
       stats() {
         const gl = g.rc.renderer.getContext();
         const ext = gl.getExtension('WEBGL_debug_renderer_info');

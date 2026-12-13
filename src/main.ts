@@ -2,6 +2,7 @@ import './style.css';
 import { AdventureAudio } from './audio/AdventureAudio';
 import { Game } from './core/Game';
 import { AssetManager } from './graphics/AssetManager';
+import { reportProblems } from './graphics/SunwaterKit';
 import { Home } from './ui/Home';
 import { Hud } from './ui/Hud';
 import { SettingsPanel } from './ui/Settings';
@@ -29,6 +30,8 @@ async function boot(): Promise<void> {
   const dbg = params.get('debug');
   const assets = new AssetManager();
   await assets.loadAll();
+  // Development only: a model or texture that silently fell back is shown across the top of the screen.
+  reportProblems(import.meta.env.DEV || dbg !== null);
   const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets);
   const bus = game.bus;
 

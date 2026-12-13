@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, Shape, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Geo } from '../render/Geo';
 import { displace, welded } from './Kit';
@@ -33,21 +33,32 @@ export const weather = (baseY: number, h: number, seed = 0) => (x: number, y: nu
 export interface DeckTile {
   paving: BufferGeometry;
   trim: BufferGeometry;
+  /** The same stones for the middle distance: flat tops instead of bevelled blocks, simpler balusters. */
+  pavingMid: BufferGeometry;
+  trimMid: BufferGeometry;
 }
 
 export const TILE = 4;
 export const DECK_HALF = 3.3;
 
+const flat = (w: number, d: number): BufferGeometry => new PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+
 /**
  * Four metres of path: individually cut limestone pavers in running courses on a mortar bed, three
  * lane fields separated by rows of darker setts (the lanes read from the stone itself — no paint),
  * with either garden kerbs or the viaduct's balustrade, cornice and corbels along the edges.
+ *
+ * Each tile is laid once and written out at two levels of detail from the same stones, colours and
+ * heights: bevelled blocks for the stretch under the runner, and from ~40 m on their flat tops over
+ * the same mortar bed, which at that range is the same picture for a thirtieth of the triangles.
  */
 export function deckTile(seed: number, kind: 'garden' | 'bridge' | 'terrace'): DeckTile {
   const r = rand(seed);
   const pave = new Geo();
   const trim = new Geo();
-  pave.add(new BoxGeometry(DECK_HALF * 2 + 0.1, 0.4, TILE), STONE.mortar, { at: [0, -0.22, 0] });
+  const paveM = new Geo();
+  const trimM = new Geo();
+  for (const g of [pave, paveM]) g.add(new BoxGeometry(DECK_HALF * 2 + 0.1, 0.4, TILE), STONE.mortar, { at: [0, -0.22, 0] });
   const fields: [number, number][] = [
     [-DECK_HALF, -1.08],
     [-0.92, 0.92],
@@ -68,6 +79,7 @@ export function deckTile(seed: number, kind: 'garden' | 'bridge' | 'terrace'): D
         const k = 0.93 + r() * 0.1;
         const top = (r() - 0.5) * 0.012;
         pave.add(new RoundedBoxGeometry(w - 0.03, 0.16, dz - 0.03, 1, 0.022), col, { at: [x + w / 2, -0.08 + top, z + dz / 2], paint: jointShade(col, k) });
+        paveM.add(flat(w - 0.05, dz - 0.05), col, { at: [x + w / 2, top, z + dz / 2], paint: jointShade(col, k) });
         x += w;
       }
     }
@@ -77,7 +89,9 @@ export function deckTile(seed: number, kind: 'garden' | 'bridge' | 'terrace'): D
   for (const sx of [-1, 1])
     for (let i = 0; i < 24; i++) {
       const zz = -TILE / 2 + (i + 0.5) * (TILE / 24);
-      pave.add(new RoundedBoxGeometry(0.15, 0.12, TILE / 24 - 0.025, 1, 0.02), STONE.sett, { at: [sx * 1.0, -0.075, zz], paint: jointShade(STONE.sett, 0.88 + r() * 0.16) });
+      const k = 0.88 + r() * 0.16;
+      pave.add(new RoundedBoxGeometry(0.15, 0.12, TILE / 24 - 0.025, 1, 0.02), STONE.sett, { at: [sx * 1.0, -0.075, zz], paint: jointShade(STONE.sett, k) });
+      if (i % 2 === 0) paveM.add(flat(0.14, TILE / 12 - 0.03), STONE.sett, { at: [sx * 1.0, -0.014, zz + TILE / 48], paint: jointShade(STONE.sett, k * 0.94) });
     }
 
   if (kind === 'garden') {
@@ -87,6 +101,7 @@ export function deckTile(seed: number, kind: 'garden' | 'bridge' | 'terrace'): D
       while (zz < TILE / 2 - 0.05) {
         const l = Math.min(TILE / 2 - zz, 0.9 + r() * 0.6);
         trim.add(new RoundedBoxGeometry(0.34, 0.36, l - 0.03, 1, 0.04), STONE.ashlar, { at: [sx * (DECK_HALF + 0.17), -0.1, zz + l / 2], paint: weather(-0.28, 0.36, seed) });
+        trimM.add(new BoxGeometry(0.33, 0.36, l - 0.04), STONE.ashlar, { at: [sx * (DECK_HALF + 0.17), -0.1, zz + l / 2], paint: weather(-0.28, 0.36, seed) });
         zz += l;
       }
     }
@@ -94,27 +109,80 @@ export function deckTile(seed: number, kind: 'garden' | 'bridge' | 'terrace'): D
     // Viaduct / terrace edge: plinth, vase balusters, pedestal and handrail; cornice and corbels under.
     for (const sx of [-1, 1]) {
       const xb = sx * (DECK_HALF + 0.38);
-      trim.add(new BoxGeometry(0.62, 0.22, TILE), STONE.ashlar, { at: [xb, 0.05, 0], paint: weather(-0.1, 1, seed) });
-      trim.add(new BoxGeometry(0.42, 0.14, TILE), STONE.trim, { at: [xb, 1.02, 0] });
-      trim.add(new BoxGeometry(0.5, 0.06, TILE), STONE.trim, { at: [xb, 0.93, 0] });
-      trim.add(new BoxGeometry(0.56, 1.05, 0.56), STONE.ashlarWarm, { at: [xb, 0.6, -TILE / 2 + 0.32], paint: weather(0.1, 1.1, seed) });
-      trim.add(new BoxGeometry(0.66, 0.1, 0.66), STONE.trim, { at: [xb, 1.14, -TILE / 2 + 0.32] });
+      for (const g of [trim, trimM]) {
+        g.add(new BoxGeometry(0.62, 0.22, TILE), STONE.ashlar, { at: [xb, 0.05, 0], paint: weather(-0.1, 1, seed) });
+        g.add(new BoxGeometry(0.42, 0.14, TILE), STONE.trim, { at: [xb, 1.02, 0] });
+        g.add(new BoxGeometry(0.5, 0.06, TILE), STONE.trim, { at: [xb, 0.93, 0] });
+        g.add(new BoxGeometry(0.56, 1.05, 0.56), STONE.ashlarWarm, { at: [xb, 0.6, -TILE / 2 + 0.32], paint: weather(0.1, 1.1, seed) });
+        g.add(new BoxGeometry(0.66, 0.1, 0.66), STONE.trim, { at: [xb, 1.14, -TILE / 2 + 0.32] });
+      }
       for (let i = 0; i < 10; i++) {
         const zz = -TILE / 2 + 0.82 + i * 0.335;
         trim.add(baluster(), STONE.trim, { at: [xb, 0.16, zz], paint: weather(0.1, 0.8, i) });
+        trimM.add(baluster(5, true), STONE.trim, { at: [xb, 0.16, zz], paint: weather(0.1, 0.8, i) });
       }
       if (kind === 'bridge') {
-        trim.add(new BoxGeometry(0.85, 0.9, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.42), -0.52, 0], paint: weather(-1, 1, seed) });
-        trim.add(new BoxGeometry(0.24, 0.2, TILE), STONE.trim, { at: [sx * (DECK_HALF + 0.92), -0.12, 0] });
-        trim.add(new BoxGeometry(0.16, 0.14, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.88), -0.3, 0] });
-        for (let i = 0; i < 4; i++) trim.add(new BoxGeometry(0.42, 0.34, 0.36), STONE.ashlarDark, { at: [sx * (DECK_HALF + 0.72), -1.08, -TILE / 2 + 0.5 + i], top: STONE.ashlar });
+        for (const g of [trim, trimM]) {
+          g.add(new BoxGeometry(0.85, 0.9, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.42), -0.52, 0], paint: weather(-1, 1, seed) });
+          g.add(new BoxGeometry(0.24, 0.2, TILE), STONE.trim, { at: [sx * (DECK_HALF + 0.92), -0.12, 0] });
+          g.add(new BoxGeometry(0.16, 0.14, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.88), -0.3, 0] });
+          for (let i = 0; i < 4; i++) g.add(new BoxGeometry(0.42, 0.34, 0.36), STONE.ashlarDark, { at: [sx * (DECK_HALF + 0.72), -1.08, -TILE / 2 + 0.5 + i], top: STONE.ashlar });
+        }
       }
     }
+  }
+  return { paving: pave.build(), trim: trim.build(), pavingMid: paveM.build(), trimMid: trimM.build() };
+}
+
+/**
+ * The far level: one tile's worth of path as a handful of faces in the stones' average tones.
+ * Used past ~120 m, where a paver is smaller than a pixel.
+ */
+export function deckFar(kind: 'garden' | 'bridge'): { paving: BufferGeometry; trim: BufferGeometry } {
+  const pave = new Geo();
+  const trim = new Geo();
+  const avg = new Color(0, 0, 0);
+  for (const c of STONE.pave) avg.add(_t.setHex(c));
+  avg.multiplyScalar(0.98 / STONE.pave.length).lerp(_t.setHex(STONE.mortar), 0.07);
+  const tone = (c: Color, k: number) => (_x: number, _y: number, _z: number, _nx: number, ny: number, _nz: number, out: Color): void => {
+    out.copy(c).multiplyScalar(k * (ny > 0.6 ? 1 : 0.72));
+  };
+  pave.add(new BoxGeometry(DECK_HALF * 2 + 0.1, 0.4, TILE), STONE.mortar, { at: [0, -0.222, 0] });
+  for (const [x0, x1] of [
+    [-DECK_HALF, -1.08],
+    [-0.92, 0.92],
+    [1.08, DECK_HALF],
+  ])
+    pave.add(flat(x1 - x0, TILE), 0xffffff, { at: [(x0 + x1) / 2, 0, 0], paint: tone(avg, 1) });
+  for (const sx of [-1, 1]) pave.add(flat(0.15, TILE), STONE.sett, { at: [sx * 1.0, -0.012, 0], paint: jointShade(STONE.sett, 0.92) });
+  for (const sx of [-1, 1]) {
+    if (kind === 'garden') {
+      trim.add(new BoxGeometry(0.33, 0.36, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.17), -0.1, 0] });
+      continue;
+    }
+    const xb = sx * (DECK_HALF + 0.38);
+    trim.add(new BoxGeometry(0.62, 0.22, TILE), STONE.ashlar, { at: [xb, 0.05, 0] });
+    trim.add(new BoxGeometry(0.44, 0.17, TILE), STONE.trim, { at: [xb, 1.01, 0] });
+    // The balusters, read as the half-open screen they average to.
+    trim.add(new BoxGeometry(0.1, 0.74, TILE), STONE.trim, { at: [xb, 0.53, 0], paint: (_x, _y, _z, _nx, _ny, _nz, out) => void out.multiplyScalar(0.74) });
+    trim.add(new BoxGeometry(0.56, 1.1, 0.56), STONE.ashlarWarm, { at: [xb, 0.62, -TILE / 2 + 0.32] });
+    trim.add(new BoxGeometry(0.85, 0.9, TILE), STONE.ashlar, { at: [sx * (DECK_HALF + 0.42), -0.52, 0] });
+    trim.add(new BoxGeometry(0.42, 0.34, TILE), STONE.ashlarDark, { at: [sx * (DECK_HALF + 0.72), -1.08, 0], paint: (_x, _y, _z, _nx, _ny, _nz, out) => void out.multiplyScalar(1.12) });
   }
   return { paving: pave.build(), trim: trim.build() };
 }
 
-function baluster(): BufferGeometry {
+function baluster(sides = 8, simple = false): BufferGeometry {
+  if (simple) {
+    const q = [
+      [0.12, 0],
+      [0.09, 0.1],
+      [0.13, 0.28],
+      [0.055, 0.6],
+      [0.1, 0.72],
+    ].map(([a, b]) => new Vector2(a, b));
+    return new LatheGeometry(q, sides);
+  }
   const p = [
     [0.0, 0],
     [0.12, 0],
@@ -128,7 +196,7 @@ function baluster(): BufferGeometry {
     [0.1, 0.72],
     [0.0, 0.72],
   ].map(([a, b]) => new Vector2(a, b));
-  return new LatheGeometry(p, 8);
+  return new LatheGeometry(p, sides);
 }
 
 /** A run of balustrade `len` long along Z, base at y = 0 (terraces). */
