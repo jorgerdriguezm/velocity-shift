@@ -1,5 +1,6 @@
 import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector3, type Scene } from 'three';
 import { SUN_DIR } from '../render/Renderer';
+import { Frame } from './Path';
 
 /**
  * Gradient sky dome: zenith → horizon → the canyon mist below, plus the sun's disc and halo. It is
@@ -58,7 +59,8 @@ export class Sky {
   }
 
   follow(cam: Vector3): void {
-    this.mesh.matrix.makeTranslation(cam.x, cam.y, cam.z);
+    // The dome is fixed to the world: it turns with the route, so the sun stays where the light comes from.
+    this.mesh.matrix.makeRotationY(Frame.th).setPosition(cam.x, cam.y, cam.z);
     this.mesh.matrixWorldNeedsUpdate = true;
   }
 }

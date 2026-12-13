@@ -1,0 +1,1865 @@
+{
+  "when": "2026-12-13T19:55:10.303Z",
+  "args": {
+    "route": "high",
+    "vp": "desktop",
+    "seconds": 0,
+    "base": "/"
+  },
+  "runs": [
+    {
+      "mode": "uncapped",
+      "label": "baseline",
+      "dir": "/private/tmp/claude-501/s/495407340290/scratchpad/baseline-dist",
+      "env": {
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+        "calls": 152,
+        "tris": 1946970,
+        "ratio": 1,
+        "dpr": 1,
+        "w": 1280,
+        "h": 720,
+        "ua": "HeadlessChrome/151.0.7922.34",
+        "authoredEnd": 480
+      },
+      "authoredEnd": 480,
+      "ended": {
+        "why": "end of the authored route",
+        "d": 480.13094555878314
+      },
+      "bootMs": 802,
+      "home": {
+        "calls": 152,
+        "tris": 1946970
+      },
+      "transfer": {
+        "js": 793837,
+        "css": 20303,
+        "models": 0,
+        "textures": 0,
+        "html": 1284,
+        "other": 0,
+        "total": 815424,
+        "requests": 3,
+        "failed": [
+          "404 /models/explorer.glb"
+        ]
+      },
+      "heap": {
+        "peak, performance.memory": 89728219,
+        "peak, CDP JSHeapUsedSize": 45707300,
+        "after forced GC, CDP": 9516068
+      },
+      "breakdown": {
+        "150": {
+          "at": 150.07488692793842,
+          "renderer": {
+            "calls": 102,
+            "triangles": 1896573
+          },
+          "colour": 1764886,
+          "shadow": 585426,
+          "top": [
+            {
+              "name": "3488 tris/copy (casts)",
+              "copies": 53,
+              "colour": 184864,
+              "shadow": 184864
+            },
+            {
+              "name": "10596 tris/copy",
+              "copies": 22,
+              "colour": 233112,
+              "shadow": 0
+            },
+            {
+              "name": "108624 tris/copy (casts)",
+              "copies": 1,
+              "colour": 108624,
+              "shadow": 108624
+            },
+            {
+              "name": "12000 tris/copy",
+              "copies": 18,
+              "colour": 216000,
+              "shadow": 0
+            },
+            {
+              "name": "11028 tris/copy",
+              "copies": 14,
+              "colour": 154392,
+              "shadow": 0
+            },
+            {
+              "name": "1120 tris/copy",
+              "copies": 108,
+              "colour": 120960,
+              "shadow": 0
+            },
+            {
+              "name": "1980 tris/copy (casts)",
+              "copies": 30,
+              "colour": 59400,
+              "shadow": 59400
+            },
+            {
+              "name": "837 tris/copy",
+              "copies": 108,
+              "colour": 90396,
+              "shadow": 0
+            }
+          ]
+        },
+        "262": {
+          "at": 262.02212615271407,
+          "renderer": {
+            "calls": 119,
+            "triangles": 1908929
+          },
+          "colour": 1681012,
+          "shadow": 508170,
+          "top": [
+            {
+              "name": "11028 tris/copy",
+              "copies": 21,
+              "colour": 231588,
+              "shadow": 0
+            },
+            {
+              "name": "108624 tris/copy (casts)",
+              "copies": 1,
+              "colour": 108624,
+              "shadow": 108624
+            },
+            {
+              "name": "3488 tris/copy (casts)",
+              "copies": 25,
+              "colour": 87200,
+              "shadow": 87200
+            },
+            {
+              "name": "1120 tris/copy",
+              "copies": 108,
+              "colour": 120960,
+              "shadow": 0
+            },
+            {
+              "name": "1980 tris/copy (casts)",
+              "copies": 30,
+              "colour": 59400,
+              "shadow": 59400
+            },
+            {
+              "name": "10812 tris/copy",
+              "copies": 10,
+              "colour": 108120,
+              "shadow": 0
+            },
+            {
+              "name": "12000 tris/copy",
+              "copies": 8,
+              "colour": 96000,
+              "shadow": 0
+            },
+            {
+              "name": "10596 tris/copy",
+              "copies": 9,
+              "colour": 95364,
+              "shadow": 0
+            }
+          ]
+        }
+      },
+      "fallbacks": 0,
+      "errors": [],
+      "events": [
+        {
+          "e": "bounce",
+          "d": 327.43,
+          "t": 23.017,
+          "x": 0,
+          "y": 0.9,
+          "chain": 1
+        },
+        {
+          "e": "relic",
+          "d": 357.03,
+          "t": 24.917,
+          "x": 0,
+          "y": 1.15,
+          "total": 1
+        }
+      ],
+      "whole": {
+        "frames": 11112,
+        "seconds": 33.1517,
+        "distance": 480.13094555878314,
+        "frameMs": {
+          "median": 3,
+          "p95": 3.599999999999909,
+          "p99": 5.099999999998545,
+          "max": 128.79999999999995,
+          "mean": 2.9494150467962212
+        },
+        "fpsMean": 339.0502808637401,
+        "over60": {
+          "n": 2,
+          "share": 0.00017998560115190784,
+          "threshold": 18.333333333333336
+        },
+        "over120": {
+          "n": 5,
+          "share": 0.00044996400287976963,
+          "threshold": 9.166666666666668
+        },
+        "stalls": [
+          {
+            "ms": 128.8,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 0.7
+          }
+        ],
+        "startupStalls": 1,
+        "worst": [
+          {
+            "ms": 128.8,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 0.7
+          },
+          {
+            "ms": 20.9,
+            "d": 327.4,
+            "t": 23.68,
+            "tickMs": 0.8
+          },
+          {
+            "ms": 15.7,
+            "d": 0.2,
+            "t": 0.27,
+            "tickMs": 1.2
+          },
+          {
+            "ms": 13.6,
+            "d": 3.1,
+            "t": 0.49,
+            "tickMs": 7.7
+          },
+          {
+            "ms": 11.7,
+            "d": 150.9,
+            "t": 11.54,
+            "tickMs": 0.4
+          },
+          {
+            "ms": 8.1,
+            "d": 3.4,
+            "t": 0.5,
+            "tickMs": 2.7
+          },
+          {
+            "ms": 6.8,
+            "d": 60,
+            "t": 4.78,
+            "tickMs": 3.4
+          },
+          {
+            "ms": 6.5,
+            "d": 287.8,
+            "t": 21.08,
+            "tickMs": 3.3
+          }
+        ],
+        "tickMs": {
+          "n": 11112,
+          "min": 0.19999998807907104,
+          "median": 2.8999999910593033,
+          "p95": 3.2999999970197678,
+          "p99": 4,
+          "max": 14,
+          "mean": 2.769942404663417
+        },
+        "calls": {
+          "n": 11112,
+          "min": 99,
+          "median": 126,
+          "p95": 153,
+          "p99": 154,
+          "max": 154,
+          "mean": 124.76538876889849
+        },
+        "triangles": {
+          "n": 11112,
+          "min": 1773133,
+          "median": 1932024,
+          "p95": 2053606,
+          "p99": 2064486,
+          "max": 2069734,
+          "mean": 1931743.1018718502
+        },
+        "pixelRatio": {
+          "min": 1,
+          "max": 1,
+          "end": 1
+        },
+        "sections": [
+          {
+            "d0": 0,
+            "frames": 617,
+            "median": 3,
+            "max": 128.8,
+            "tickMedian": 2.8,
+            "calls": 153,
+            "tris": 1981050
+          },
+          {
+            "d0": 20,
+            "frames": 472,
+            "median": 3.2,
+            "max": 5.9,
+            "tickMedian": 3.1,
+            "calls": 152,
+            "tris": 2016026
+          },
+          {
+            "d0": 40,
+            "frames": 490,
+            "median": 3,
+            "max": 6,
+            "tickMedian": 2.9,
+            "calls": 154,
+            "tris": 2048174
+          },
+          {
+            "d0": 60,
+            "frames": 508,
+            "median": 2.9,
+            "max": 6.8,
+            "tickMedian": 2.9,
+            "calls": 152,
+            "tris": 2065162
+          },
+          {
+            "d0": 80,
+            "frames": 464,
+            "median": 3.2,
+            "max": 5.3,
+            "tickMedian": 3,
+            "calls": 144,
+            "tris": 2060118
+          },
+          {
+            "d0": 100,
+            "frames": 494,
+            "median": 2.9,
+            "max": 5.8,
+            "tickMedian": 2.9,
+            "calls": 126,
+            "tris": 2032307
+          },
+          {
+            "d0": 120,
+            "frames": 491,
+            "median": 2.9,
+            "max": 5.6,
+            "tickMedian": 2.8,
+            "calls": 113,
+            "tris": 2014348
+          },
+          {
+            "d0": 140,
+            "frames": 547,
+            "median": 2.8,
+            "max": 11.7,
+            "tickMedian": 2.8,
+            "calls": 104,
+            "tris": 1905983
+          },
+          {
+            "d0": 160,
+            "frames": 441,
+            "median": 3.2,
+            "max": 5.1,
+            "tickMedian": 2.9,
+            "calls": 103,
+            "tris": 1842534
+          },
+          {
+            "d0": 180,
+            "frames": 453,
+            "median": 3.1,
+            "max": 5.4,
+            "tickMedian": 3,
+            "calls": 106,
+            "tris": 1814570
+          },
+          {
+            "d0": 200,
+            "frames": 469,
+            "median": 2.9,
+            "max": 6,
+            "tickMedian": 2.8,
+            "calls": 108,
+            "tris": 1818448
+          },
+          {
+            "d0": 220,
+            "frames": 467,
+            "median": 2.9,
+            "max": 5.2,
+            "tickMedian": 2.8,
+            "calls": 108,
+            "tris": 1820937
+          },
+          {
+            "d0": 240,
+            "frames": 467,
+            "median": 2.9,
+            "max": 5.5,
+            "tickMedian": 2.8,
+            "calls": 116,
+            "tris": 1913841
+          },
+          {
+            "d0": 260,
+            "frames": 523,
+            "median": 2.9,
+            "max": 5.9,
+            "tickMedian": 2.8,
+            "calls": 126,
+            "tris": 1918781
+          },
+          {
+            "d0": 280,
+            "frames": 400,
+            "median": 3.2,
+            "max": 6.5,
+            "tickMedian": 3,
+            "calls": 131,
+            "tris": 1895481
+          },
+          {
+            "d0": 300,
+            "frames": 427,
+            "median": 3.1,
+            "max": 5.6,
+            "tickMedian": 3,
+            "calls": 135,
+            "tris": 1927052
+          },
+          {
+            "d0": 320,
+            "frames": 446,
+            "median": 3,
+            "max": 20.9,
+            "tickMedian": 2.9,
+            "calls": 135,
+            "tris": 1899428
+          },
+          {
+            "d0": 340,
+            "frames": 450,
+            "median": 3,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 137,
+            "tris": 1928830
+          },
+          {
+            "d0": 360,
+            "frames": 431,
+            "median": 3,
+            "max": 5.2,
+            "tickMedian": 2.9,
+            "calls": 132,
+            "tris": 1945582
+          },
+          {
+            "d0": 380,
+            "frames": 427,
+            "median": 3,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 132,
+            "tris": 2014982
+          },
+          {
+            "d0": 400,
+            "frames": 431,
+            "median": 2.9,
+            "max": 5.7,
+            "tickMedian": 2.8,
+            "calls": 129,
+            "tris": 2036396
+          },
+          {
+            "d0": 420,
+            "frames": 403,
+            "median": 3.1,
+            "max": 5.6,
+            "tickMedian": 2.9,
+            "calls": 126,
+            "tris": 2029952
+          },
+          {
+            "d0": 440,
+            "frames": 388,
+            "median": 3.2,
+            "max": 5.1,
+            "tickMedian": 3.1,
+            "calls": 118,
+            "tris": 2069734
+          },
+          {
+            "d0": 460,
+            "frames": 405,
+            "median": 3,
+            "max": 5.1,
+            "tickMedian": 2.9,
+            "calls": 112,
+            "tris": 1964278
+          }
+        ]
+      },
+      "common": {
+        "until": 480,
+        "frames": 11111,
+        "seconds": 33.1483,
+        "distance": 479.9931726077843,
+        "frameMs": {
+          "median": 3,
+          "p95": 3.599999999999909,
+          "p99": 5.099999999998545,
+          "max": 128.79999999999995,
+          "mean": 2.949374493744902
+        },
+        "fpsMean": 339.0549427076222,
+        "over60": {
+          "n": 2,
+          "share": 0.00018000180001800017,
+          "threshold": 18.333333333333336
+        },
+        "over120": {
+          "n": 5,
+          "share": 0.00045000450004500047,
+          "threshold": 9.166666666666668
+        },
+        "stalls": [
+          {
+            "ms": 128.8,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 0.7
+          }
+        ],
+        "startupStalls": 1,
+        "worst": [
+          {
+            "ms": 128.8,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 0.7
+          },
+          {
+            "ms": 20.9,
+            "d": 327.4,
+            "t": 23.68,
+            "tickMs": 0.8
+          },
+          {
+            "ms": 15.7,
+            "d": 0.2,
+            "t": 0.27,
+            "tickMs": 1.2
+          },
+          {
+            "ms": 13.6,
+            "d": 3.1,
+            "t": 0.49,
+            "tickMs": 7.7
+          },
+          {
+            "ms": 11.7,
+            "d": 150.9,
+            "t": 11.54,
+            "tickMs": 0.4
+          },
+          {
+            "ms": 8.1,
+            "d": 3.4,
+            "t": 0.5,
+            "tickMs": 2.7
+          },
+          {
+            "ms": 6.8,
+            "d": 60,
+            "t": 4.78,
+            "tickMs": 3.4
+          },
+          {
+            "ms": 6.5,
+            "d": 287.8,
+            "t": 21.08,
+            "tickMs": 3.3
+          }
+        ],
+        "tickMs": {
+          "n": 11111,
+          "min": 0.19999998807907104,
+          "median": 2.8999999910593033,
+          "p95": 3.2999999970197678,
+          "p99": 4,
+          "max": 14,
+          "mean": 2.769912699183318
+        },
+        "calls": {
+          "n": 11111,
+          "min": 99,
+          "median": 126,
+          "p95": 153,
+          "p99": 154,
+          "max": 154,
+          "mean": 124.76716767167672
+        },
+        "triangles": {
+          "n": 11111,
+          "min": 1773133,
+          "median": 1932024,
+          "p95": 2053606,
+          "p99": 2064486,
+          "max": 2069734,
+          "mean": 1931742.9723697237
+        },
+        "pixelRatio": {
+          "min": 1,
+          "max": 1,
+          "end": 1
+        },
+        "sections": [
+          {
+            "d0": 0,
+            "frames": 617,
+            "median": 3,
+            "max": 128.8,
+            "tickMedian": 2.8,
+            "calls": 153,
+            "tris": 1981050
+          },
+          {
+            "d0": 20,
+            "frames": 472,
+            "median": 3.2,
+            "max": 5.9,
+            "tickMedian": 3.1,
+            "calls": 152,
+            "tris": 2016026
+          },
+          {
+            "d0": 40,
+            "frames": 490,
+            "median": 3,
+            "max": 6,
+            "tickMedian": 2.9,
+            "calls": 154,
+            "tris": 2048174
+          },
+          {
+            "d0": 60,
+            "frames": 508,
+            "median": 2.9,
+            "max": 6.8,
+            "tickMedian": 2.9,
+            "calls": 152,
+            "tris": 2065162
+          },
+          {
+            "d0": 80,
+            "frames": 464,
+            "median": 3.2,
+            "max": 5.3,
+            "tickMedian": 3,
+            "calls": 144,
+            "tris": 2060118
+          },
+          {
+            "d0": 100,
+            "frames": 494,
+            "median": 2.9,
+            "max": 5.8,
+            "tickMedian": 2.9,
+            "calls": 126,
+            "tris": 2032307
+          },
+          {
+            "d0": 120,
+            "frames": 491,
+            "median": 2.9,
+            "max": 5.6,
+            "tickMedian": 2.8,
+            "calls": 113,
+            "tris": 2014348
+          },
+          {
+            "d0": 140,
+            "frames": 547,
+            "median": 2.8,
+            "max": 11.7,
+            "tickMedian": 2.8,
+            "calls": 104,
+            "tris": 1905983
+          },
+          {
+            "d0": 160,
+            "frames": 441,
+            "median": 3.2,
+            "max": 5.1,
+            "tickMedian": 2.9,
+            "calls": 103,
+            "tris": 1842534
+          },
+          {
+            "d0": 180,
+            "frames": 453,
+            "median": 3.1,
+            "max": 5.4,
+            "tickMedian": 3,
+            "calls": 106,
+            "tris": 1814570
+          },
+          {
+            "d0": 200,
+            "frames": 469,
+            "median": 2.9,
+            "max": 6,
+            "tickMedian": 2.8,
+            "calls": 108,
+            "tris": 1818448
+          },
+          {
+            "d0": 220,
+            "frames": 467,
+            "median": 2.9,
+            "max": 5.2,
+            "tickMedian": 2.8,
+            "calls": 108,
+            "tris": 1820937
+          },
+          {
+            "d0": 240,
+            "frames": 467,
+            "median": 2.9,
+            "max": 5.5,
+            "tickMedian": 2.8,
+            "calls": 116,
+            "tris": 1913841
+          },
+          {
+            "d0": 260,
+            "frames": 523,
+            "median": 2.9,
+            "max": 5.9,
+            "tickMedian": 2.8,
+            "calls": 126,
+            "tris": 1918781
+          },
+          {
+            "d0": 280,
+            "frames": 400,
+            "median": 3.2,
+            "max": 6.5,
+            "tickMedian": 3,
+            "calls": 131,
+            "tris": 1895481
+          },
+          {
+            "d0": 300,
+            "frames": 427,
+            "median": 3.1,
+            "max": 5.6,
+            "tickMedian": 3,
+            "calls": 135,
+            "tris": 1927052
+          },
+          {
+            "d0": 320,
+            "frames": 446,
+            "median": 3,
+            "max": 20.9,
+            "tickMedian": 2.9,
+            "calls": 135,
+            "tris": 1899428
+          },
+          {
+            "d0": 340,
+            "frames": 450,
+            "median": 3,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 137,
+            "tris": 1928830
+          },
+          {
+            "d0": 360,
+            "frames": 431,
+            "median": 3,
+            "max": 5.2,
+            "tickMedian": 2.9,
+            "calls": 132,
+            "tris": 1945582
+          },
+          {
+            "d0": 380,
+            "frames": 427,
+            "median": 3,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 132,
+            "tris": 2014982
+          },
+          {
+            "d0": 400,
+            "frames": 431,
+            "median": 2.9,
+            "max": 5.7,
+            "tickMedian": 2.8,
+            "calls": 129,
+            "tris": 2036396
+          },
+          {
+            "d0": 420,
+            "frames": 403,
+            "median": 3.1,
+            "max": 5.6,
+            "tickMedian": 2.9,
+            "calls": 126,
+            "tris": 2029952
+          },
+          {
+            "d0": 440,
+            "frames": 388,
+            "median": 3.2,
+            "max": 5.1,
+            "tickMedian": 3.1,
+            "calls": 118,
+            "tris": 2069734
+          },
+          {
+            "d0": 460,
+            "frames": 405,
+            "median": 3,
+            "max": 5.1,
+            "tickMedian": 2.9,
+            "calls": 112,
+            "tris": 1964278
+          }
+        ]
+      }
+    },
+    {
+      "mode": "uncapped",
+      "label": "final",
+      "dir": "dist",
+      "env": {
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+        "calls": 425,
+        "tris": 1220231,
+        "ratio": 1,
+        "dpr": 1,
+        "w": 1280,
+        "h": 720,
+        "ua": "HeadlessChrome/151.0.7922.34",
+        "authoredEnd": 780
+      },
+      "authoredEnd": 780,
+      "ended": {
+        "why": "end of the authored route",
+        "d": 780.1102365675176
+      },
+      "bootMs": 1547,
+      "home": {
+        "calls": 425,
+        "tris": 1220231
+      },
+      "transfer": {
+        "js": 948700,
+        "css": 20303,
+        "models": 19148840,
+        "textures": 2423032,
+        "html": 1284,
+        "other": 285747,
+        "total": 22827906,
+        "requests": 16,
+        "failed": []
+      },
+      "heap": {
+        "peak, performance.memory": 194433675,
+        "peak, CDP JSHeapUsedSize": 74642376,
+        "after forced GC, CDP": 18296976
+      },
+      "breakdown": {
+        "150": {
+          "at": 150.07488692793842,
+          "renderer": {
+            "calls": 329,
+            "triangles": 1214733
+          },
+          "colour": 1255952,
+          "shadow": 194306,
+          "top": [
+            {
+              "name": "deck:pave",
+              "copies": 18,
+              "colour": 200880,
+              "shadow": 0
+            },
+            {
+              "name": "deck:trim",
+              "copies": 18,
+              "colour": 62784,
+              "shadow": 62784
+            },
+            {
+              "name": "1120 tris/copy",
+              "copies": 90,
+              "colour": 100800,
+              "shadow": 0
+            },
+            {
+              "name": "837 tris/copy",
+              "copies": 90,
+              "colour": 75330,
+              "shadow": 0
+            },
+            {
+              "name": "58192 tris/copy",
+              "copies": 1,
+              "colour": 58192,
+              "shadow": 0
+            },
+            {
+              "name": "1980 tris/copy (casts)",
+              "copies": 13,
+              "colour": 25740,
+              "shadow": 25740
+            },
+            {
+              "name": "480 tris/copy",
+              "copies": 80,
+              "colour": 38400,
+              "shadow": 0
+            },
+            {
+              "name": "2520 tris/copy (casts)",
+              "copies": 7,
+              "colour": 17640,
+              "shadow": 17640
+            }
+          ]
+        },
+        "262": {
+          "at": 262.02212615271407,
+          "renderer": {
+            "calls": 249,
+            "triangles": 1496498
+          },
+          "colour": 1318439,
+          "shadow": 263504,
+          "top": [
+            {
+              "name": "115032 tris/copy (casts)",
+              "copies": 1,
+              "colour": 115032,
+              "shadow": 115032
+            },
+            {
+              "name": "deck:pave",
+              "copies": 18,
+              "colour": 202176,
+              "shadow": 0
+            },
+            {
+              "name": "deck:trim",
+              "copies": 18,
+              "colour": 62784,
+              "shadow": 62784
+            },
+            {
+              "name": "1120 tris/copy",
+              "copies": 90,
+              "colour": 100800,
+              "shadow": 0
+            },
+            {
+              "name": "837 tris/copy",
+              "copies": 90,
+              "colour": 75330,
+              "shadow": 0
+            },
+            {
+              "name": "36648 tris/copy (casts)",
+              "copies": 1,
+              "colour": 36648,
+              "shadow": 36648
+            },
+            {
+              "name": "58192 tris/copy",
+              "copies": 1,
+              "colour": 58192,
+              "shadow": 0
+            },
+            {
+              "name": "AqBay18_LOD0:LimestoneCarved",
+              "copies": 6,
+              "colour": 47040,
+              "shadow": 0
+            }
+          ]
+        }
+      },
+      "fallbacks": 0,
+      "errors": [],
+      "events": [
+        {
+          "e": "bounce",
+          "d": 327.43,
+          "t": 23.017,
+          "x": 0,
+          "y": 0.9,
+          "chain": 1
+        },
+        {
+          "e": "relic",
+          "d": 357.03,
+          "t": 24.917,
+          "x": 0,
+          "y": 1.15,
+          "total": 1
+        },
+        {
+          "e": "bounce",
+          "d": 597.14,
+          "t": 39.475,
+          "x": 0,
+          "y": 0.9,
+          "chain": 1
+        },
+        {
+          "e": "relic",
+          "d": 638.98,
+          "t": 41.875,
+          "x": 0,
+          "y": 5.75,
+          "total": 2
+        },
+        {
+          "e": "ring",
+          "d": 680.42,
+          "t": 44.217,
+          "x": 0,
+          "y": 6.6
+        }
+      ],
+      "whole": {
+        "frames": 17654,
+        "seconds": 49.9515,
+        "distance": 780.1102365675176,
+        "frameMs": {
+          "median": 2.899999999997817,
+          "p95": 4.69999999999709,
+          "p99": 5.199999999999818,
+          "max": 126.09999999999991,
+          "mean": 2.82378497790869
+        },
+        "fpsMean": 354.1346128771481,
+        "over60": {
+          "n": 3,
+          "share": 0.00016993315962388127,
+          "threshold": 18.333333333333336
+        },
+        "over120": {
+          "n": 6,
+          "share": 0.00033986631924776253,
+          "threshold": 9.166666666666668
+        },
+        "stalls": [
+          {
+            "ms": 126.1,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2.8
+          }
+        ],
+        "startupStalls": 1,
+        "worst": [
+          {
+            "ms": 126.1,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2.8
+          },
+          {
+            "ms": 23.9,
+            "d": 174.1,
+            "t": 13.04,
+            "tickMs": 1.9
+          },
+          {
+            "ms": 19.6,
+            "d": 0.2,
+            "t": 0.27,
+            "tickMs": 2.8
+          },
+          {
+            "ms": 15.1,
+            "d": 263,
+            "t": 19.15,
+            "tickMs": 1.2
+          },
+          {
+            "ms": 13.2,
+            "d": 1.3,
+            "t": 0.35,
+            "tickMs": 4
+          },
+          {
+            "ms": 11.1,
+            "d": 327.4,
+            "t": 23.39,
+            "tickMs": 2.2
+          },
+          {
+            "ms": 8.8,
+            "d": 642.4,
+            "t": 42.56,
+            "tickMs": 0.8
+          },
+          {
+            "ms": 7.9,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2
+          }
+        ],
+        "tickMs": {
+          "n": 17654,
+          "min": 0.29999999701976776,
+          "median": 2.7000000029802322,
+          "p95": 4.4000000059604645,
+          "p99": 4.899999991059303,
+          "max": 20,
+          "mean": 2.6464483969895207
+        },
+        "calls": {
+          "n": 17654,
+          "min": 90,
+          "median": 264,
+          "p95": 427,
+          "p99": 440,
+          "max": 443,
+          "mean": 277.47977795400476
+        },
+        "triangles": {
+          "n": 17654,
+          "min": 629769,
+          "median": 1266030,
+          "p95": 1478020,
+          "p99": 1496220,
+          "max": 1502506,
+          "mean": 1180544.4575733545
+        },
+        "pixelRatio": {
+          "min": 1,
+          "max": 1,
+          "end": 1
+        },
+        "sections": [
+          {
+            "d0": 0,
+            "frames": 532,
+            "median": 2.6,
+            "max": 126.1,
+            "tickMedian": 2.3,
+            "calls": 431,
+            "tris": 1242323
+          },
+          {
+            "d0": 20,
+            "frames": 442,
+            "median": 3.4,
+            "max": 6.4,
+            "tickMedian": 3,
+            "calls": 424,
+            "tris": 1280252
+          },
+          {
+            "d0": 40,
+            "frames": 479,
+            "median": 2.9,
+            "max": 6.4,
+            "tickMedian": 2.6,
+            "calls": 426,
+            "tris": 1295190
+          },
+          {
+            "d0": 60,
+            "frames": 451,
+            "median": 2.9,
+            "max": 6.3,
+            "tickMedian": 2.8,
+            "calls": 443,
+            "tris": 1334486
+          },
+          {
+            "d0": 80,
+            "frames": 453,
+            "median": 3.2,
+            "max": 5.7,
+            "tickMedian": 2.8,
+            "calls": 442,
+            "tris": 1347550
+          },
+          {
+            "d0": 100,
+            "frames": 467,
+            "median": 3,
+            "max": 5.4,
+            "tickMedian": 2.7,
+            "calls": 396,
+            "tris": 1249098
+          },
+          {
+            "d0": 120,
+            "frames": 475,
+            "median": 3,
+            "max": 5.3,
+            "tickMedian": 2.8,
+            "calls": 360,
+            "tris": 1243591
+          },
+          {
+            "d0": 140,
+            "frames": 461,
+            "median": 2.7,
+            "max": 6.5,
+            "tickMedian": 2.5,
+            "calls": 348,
+            "tris": 1380793
+          },
+          {
+            "d0": 160,
+            "frames": 434,
+            "median": 3.6,
+            "max": 23.9,
+            "tickMedian": 3.5,
+            "calls": 338,
+            "tris": 1382557
+          },
+          {
+            "d0": 180,
+            "frames": 458,
+            "median": 3.5,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 304,
+            "tris": 1371038
+          },
+          {
+            "d0": 200,
+            "frames": 454,
+            "median": 3.4,
+            "max": 6.8,
+            "tickMedian": 3.3,
+            "calls": 285,
+            "tris": 1364756
+          },
+          {
+            "d0": 220,
+            "frames": 461,
+            "median": 3.3,
+            "max": 5.4,
+            "tickMedian": 3.2,
+            "calls": 257,
+            "tris": 1485340
+          },
+          {
+            "d0": 240,
+            "frames": 449,
+            "median": 3.4,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 254,
+            "tris": 1496782
+          },
+          {
+            "d0": 260,
+            "frames": 467,
+            "median": 3.1,
+            "max": 15.1,
+            "tickMedian": 2.9,
+            "calls": 250,
+            "tris": 1496498
+          },
+          {
+            "d0": 280,
+            "frames": 444,
+            "median": 3.3,
+            "max": 5.8,
+            "tickMedian": 3.2,
+            "calls": 257,
+            "tris": 1490428
+          },
+          {
+            "d0": 300,
+            "frames": 427,
+            "median": 3.4,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 369,
+            "tris": 1502506
+          },
+          {
+            "d0": 320,
+            "frames": 413,
+            "median": 3.1,
+            "max": 11.1,
+            "tickMedian": 2.9,
+            "calls": 366,
+            "tris": 1466699
+          },
+          {
+            "d0": 340,
+            "frames": 436,
+            "median": 3,
+            "max": 6.8,
+            "tickMedian": 2.7,
+            "calls": 327,
+            "tris": 1410652
+          },
+          {
+            "d0": 360,
+            "frames": 435,
+            "median": 3.1,
+            "max": 6.5,
+            "tickMedian": 3,
+            "calls": 303,
+            "tris": 1344134
+          },
+          {
+            "d0": 380,
+            "frames": 424,
+            "median": 3.4,
+            "max": 5.8,
+            "tickMedian": 3.2,
+            "calls": 300,
+            "tris": 1344134
+          },
+          {
+            "d0": 400,
+            "frames": 416,
+            "median": 3.1,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 289,
+            "tris": 1306335
+          },
+          {
+            "d0": 420,
+            "frames": 405,
+            "median": 3.2,
+            "max": 5.9,
+            "tickMedian": 3,
+            "calls": 301,
+            "tris": 1380415
+          },
+          {
+            "d0": 440,
+            "frames": 399,
+            "median": 3.4,
+            "max": 5.9,
+            "tickMedian": 3.3,
+            "calls": 281,
+            "tris": 1358093
+          },
+          {
+            "d0": 460,
+            "frames": 401,
+            "median": 3.5,
+            "max": 6,
+            "tickMedian": 3.4,
+            "calls": 260,
+            "tris": 1326519
+          },
+          {
+            "d0": 480,
+            "frames": 416,
+            "median": 3.3,
+            "max": 5.1,
+            "tickMedian": 3.1,
+            "calls": 261,
+            "tris": 1322839
+          },
+          {
+            "d0": 500,
+            "frames": 425,
+            "median": 3.3,
+            "max": 5.4,
+            "tickMedian": 3.2,
+            "calls": 255,
+            "tris": 1168918
+          },
+          {
+            "d0": 520,
+            "frames": 413,
+            "median": 3.3,
+            "max": 5.5,
+            "tickMedian": 3.2,
+            "calls": 253,
+            "tris": 1178721
+          },
+          {
+            "d0": 540,
+            "frames": 401,
+            "median": 3.3,
+            "max": 5.5,
+            "tickMedian": 3.1,
+            "calls": 253,
+            "tris": 1174647
+          },
+          {
+            "d0": 560,
+            "frames": 389,
+            "median": 3.4,
+            "max": 5.6,
+            "tickMedian": 3.2,
+            "calls": 272,
+            "tris": 1118761
+          },
+          {
+            "d0": 580,
+            "frames": 401,
+            "median": 3.4,
+            "max": 5.2,
+            "tickMedian": 3.2,
+            "calls": 272,
+            "tris": 1120609
+          },
+          {
+            "d0": 600,
+            "frames": 399,
+            "median": 3.2,
+            "max": 5.3,
+            "tickMedian": 3.1,
+            "calls": 284,
+            "tris": 1176282
+          },
+          {
+            "d0": 620,
+            "frames": 420,
+            "median": 3.1,
+            "max": 5,
+            "tickMedian": 3,
+            "calls": 268,
+            "tris": 1165643
+          },
+          {
+            "d0": 640,
+            "frames": 425,
+            "median": 3,
+            "max": 8.8,
+            "tickMedian": 2.8,
+            "calls": 249,
+            "tris": 1075587
+          },
+          {
+            "d0": 660,
+            "frames": 476,
+            "median": 2.6,
+            "max": 4.3,
+            "tickMedian": 1.6,
+            "calls": 246,
+            "tris": 1001371
+          },
+          {
+            "d0": 680,
+            "frames": 458,
+            "median": 2.1,
+            "max": 4,
+            "tickMedian": 1.6,
+            "calls": 234,
+            "tris": 912816
+          },
+          {
+            "d0": 700,
+            "frames": 558,
+            "median": 1.9,
+            "max": 3.9,
+            "tickMedian": 1.6,
+            "calls": 152,
+            "tris": 752464
+          },
+          {
+            "d0": 720,
+            "frames": 573,
+            "median": 2.3,
+            "max": 4.2,
+            "tickMedian": 1.1,
+            "calls": 130,
+            "tris": 758812
+          },
+          {
+            "d0": 740,
+            "frames": 591,
+            "median": 2.3,
+            "max": 4.1,
+            "tickMedian": 2,
+            "calls": 123,
+            "tris": 680319
+          },
+          {
+            "d0": 760,
+            "frames": 625,
+            "median": 2,
+            "max": 3.8,
+            "tickMedian": 1.1,
+            "calls": 113,
+            "tris": 691979
+          }
+        ]
+      },
+      "common": {
+        "until": 480,
+        "frames": 10683,
+        "seconds": 32.869600000000005,
+        "distance": 479.9931726077843,
+        "frameMs": {
+          "median": 3.2999999999992724,
+          "p95": 4.799999999999272,
+          "p99": 5.300000000000182,
+          "max": 126.09999999999991,
+          "mean": 3.0674155199850444
+        },
+        "fpsMean": 326.0073483637051,
+        "over60": {
+          "n": 3,
+          "share": 0.0002808199943836001,
+          "threshold": 18.333333333333336
+        },
+        "over120": {
+          "n": 6,
+          "share": 0.0005616399887672002,
+          "threshold": 9.166666666666668
+        },
+        "stalls": [
+          {
+            "ms": 126.1,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2.8
+          }
+        ],
+        "startupStalls": 1,
+        "worst": [
+          {
+            "ms": 126.1,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2.8
+          },
+          {
+            "ms": 23.9,
+            "d": 174.1,
+            "t": 13.04,
+            "tickMs": 1.9
+          },
+          {
+            "ms": 19.6,
+            "d": 0.2,
+            "t": 0.27,
+            "tickMs": 2.8
+          },
+          {
+            "ms": 15.1,
+            "d": 263,
+            "t": 19.15,
+            "tickMs": 1.2
+          },
+          {
+            "ms": 13.2,
+            "d": 1.3,
+            "t": 0.35,
+            "tickMs": 4
+          },
+          {
+            "ms": 11.1,
+            "d": 327.4,
+            "t": 23.39,
+            "tickMs": 2.2
+          },
+          {
+            "ms": 7.9,
+            "d": 0,
+            "t": 0.13,
+            "tickMs": 2
+          },
+          {
+            "ms": 7,
+            "d": 166.1,
+            "t": 12.48,
+            "tickMs": 4
+          }
+        ],
+        "tickMs": {
+          "n": 10683,
+          "min": 0.699999988079071,
+          "median": 3.0999999940395355,
+          "p95": 4.5,
+          "p99": 5,
+          "max": 20,
+          "mean": 2.8852007863735376
+        },
+        "calls": {
+          "n": 10683,
+          "min": 246,
+          "median": 304,
+          "p95": 431,
+          "p99": 442,
+          "max": 443,
+          "mean": 325.63811663390436
+        },
+        "triangles": {
+          "n": 10683,
+          "min": 1185986,
+          "median": 1326091,
+          "p95": 1487812,
+          "p99": 1496322,
+          "max": 1502506,
+          "mean": 1337165.1473368905
+        },
+        "pixelRatio": {
+          "min": 1,
+          "max": 1,
+          "end": 1
+        },
+        "sections": [
+          {
+            "d0": 0,
+            "frames": 532,
+            "median": 2.6,
+            "max": 126.1,
+            "tickMedian": 2.3,
+            "calls": 431,
+            "tris": 1242323
+          },
+          {
+            "d0": 20,
+            "frames": 442,
+            "median": 3.4,
+            "max": 6.4,
+            "tickMedian": 3,
+            "calls": 424,
+            "tris": 1280252
+          },
+          {
+            "d0": 40,
+            "frames": 479,
+            "median": 2.9,
+            "max": 6.4,
+            "tickMedian": 2.6,
+            "calls": 426,
+            "tris": 1295190
+          },
+          {
+            "d0": 60,
+            "frames": 451,
+            "median": 2.9,
+            "max": 6.3,
+            "tickMedian": 2.8,
+            "calls": 443,
+            "tris": 1334486
+          },
+          {
+            "d0": 80,
+            "frames": 453,
+            "median": 3.2,
+            "max": 5.7,
+            "tickMedian": 2.8,
+            "calls": 442,
+            "tris": 1347550
+          },
+          {
+            "d0": 100,
+            "frames": 467,
+            "median": 3,
+            "max": 5.4,
+            "tickMedian": 2.7,
+            "calls": 396,
+            "tris": 1249098
+          },
+          {
+            "d0": 120,
+            "frames": 475,
+            "median": 3,
+            "max": 5.3,
+            "tickMedian": 2.8,
+            "calls": 360,
+            "tris": 1243591
+          },
+          {
+            "d0": 140,
+            "frames": 461,
+            "median": 2.7,
+            "max": 6.5,
+            "tickMedian": 2.5,
+            "calls": 348,
+            "tris": 1380793
+          },
+          {
+            "d0": 160,
+            "frames": 434,
+            "median": 3.6,
+            "max": 23.9,
+            "tickMedian": 3.5,
+            "calls": 338,
+            "tris": 1382557
+          },
+          {
+            "d0": 180,
+            "frames": 458,
+            "median": 3.5,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 304,
+            "tris": 1371038
+          },
+          {
+            "d0": 200,
+            "frames": 454,
+            "median": 3.4,
+            "max": 6.8,
+            "tickMedian": 3.3,
+            "calls": 285,
+            "tris": 1364756
+          },
+          {
+            "d0": 220,
+            "frames": 461,
+            "median": 3.3,
+            "max": 5.4,
+            "tickMedian": 3.2,
+            "calls": 257,
+            "tris": 1485340
+          },
+          {
+            "d0": 240,
+            "frames": 449,
+            "median": 3.4,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 254,
+            "tris": 1496782
+          },
+          {
+            "d0": 260,
+            "frames": 467,
+            "median": 3.1,
+            "max": 15.1,
+            "tickMedian": 2.9,
+            "calls": 250,
+            "tris": 1496498
+          },
+          {
+            "d0": 280,
+            "frames": 444,
+            "median": 3.3,
+            "max": 5.8,
+            "tickMedian": 3.2,
+            "calls": 257,
+            "tris": 1490428
+          },
+          {
+            "d0": 300,
+            "frames": 427,
+            "median": 3.4,
+            "max": 6.1,
+            "tickMedian": 3.3,
+            "calls": 369,
+            "tris": 1502506
+          },
+          {
+            "d0": 320,
+            "frames": 413,
+            "median": 3.1,
+            "max": 11.1,
+            "tickMedian": 2.9,
+            "calls": 366,
+            "tris": 1466699
+          },
+          {
+            "d0": 340,
+            "frames": 436,
+            "median": 3,
+            "max": 6.8,
+            "tickMedian": 2.7,
+            "calls": 327,
+            "tris": 1410652
+          },
+          {
+            "d0": 360,
+            "frames": 435,
+            "median": 3.1,
+            "max": 6.5,
+            "tickMedian": 3,
+            "calls": 303,
+            "tris": 1344134
+          },
+          {
+            "d0": 380,
+            "frames": 424,
+            "median": 3.4,
+            "max": 5.8,
+            "tickMedian": 3.2,
+            "calls": 300,
+            "tris": 1344134
+          },
+          {
+            "d0": 400,
+            "frames": 416,
+            "median": 3.1,
+            "max": 5.9,
+            "tickMedian": 2.9,
+            "calls": 289,
+            "tris": 1306335
+          },
+          {
+            "d0": 420,
+            "frames": 405,
+            "median": 3.2,
+            "max": 5.9,
+            "tickMedian": 3,
+            "calls": 301,
+            "tris": 1380415
+          },
+          {
+            "d0": 440,
+            "frames": 399,
+            "median": 3.4,
+            "max": 5.9,
+            "tickMedian": 3.3,
+            "calls": 281,
+            "tris": 1358093
+          },
+          {
+            "d0": 460,
+            "frames": 401,
+            "median": 3.5,
+            "max": 6,
+            "tickMedian": 3.4,
+            "calls": 260,
+            "tris": 1326519
+          }
+        ]
+      }
+    }
+  ]
+}

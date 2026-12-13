@@ -3,6 +3,7 @@ import { Tuning } from '../config/Tuning';
 import type { GameContext, System } from '../core/Types';
 import { WorldUniforms, setCurvePhase } from '../render/CurvedWorld';
 import { SUN_DIR } from '../render/Renderer';
+import { PLAN } from './Plan';
 import type { Sky } from './Sky';
 
 interface ZonePalette {
@@ -52,11 +53,18 @@ export const ZONES: readonly ZonePalette[] = [
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
+/**
+ * The zone clock starts late: the whole authored route — out through the far side of the glasshouse —
+ * is Emerald Canopy weather, and the first change comes 120 m into the endless course, as it always did.
+ */
+const ZONE_SHIFT = PLAN.end - 480;
+export const zoneClock = (d: number): number => Math.max(0, d - ZONE_SHIFT);
+
 /** 0 = Emerald Canopy, 1 = Forgotten Mist at track distance `d`, crossfading across each border. */
 export function zoneMixAt(d: number): number {
   const L = Tuning.zone.length;
   const B = Tuning.zone.blend;
-  const dd = Math.max(0, d);
+  const dd = zoneClock(d);
   const k = Math.floor(dd / L);
   const u = dd - k * L;
   const cur = k % 2;
@@ -85,7 +93,7 @@ export class ZoneDirector implements System {
   constructor(private readonly sky: Sky) {
     WorldUniforms.uSunDir.value.copy(SUN_DIR);
     // Valley haze: from just under the deck down to the valley floor.
-    WorldUniforms.uMistRange.value.set(-28, -100, 0.45);
+    WorldUniforms.uMistRange.value.set(-16, -112, 0.8);
   }
 
   reset(ctx: GameContext): void {
@@ -99,7 +107,7 @@ export class ZoneDirector implements System {
     // The air ahead is what fills the frame, so the palette leads the runner a little.
     const m = zoneMixAt(run.distance + 45);
     run.zoneMix = m;
-    const idx = Math.floor(Math.max(0, run.distance) / Tuning.zone.length);
+    const idx = Math.floor(zoneClock(run.distance) / Tuning.zone.length);
     if (idx !== this.lastIndex) {
       run.zoneIndex = idx;
       if (this.lastIndex >= 0) ctx.bus.emit('zone', { index: idx, mist: idx % 2 === 1 });

@@ -2,12 +2,17 @@ import { Vector3 } from 'three';
 import { Tuning } from '../config/Tuning';
 import { clamp, damp, hash1 } from '../core/MathUtil';
 import type { GameContext } from '../core/Types';
+import { laneToFrame } from '../world/Path';
 import type { Renderer } from './Renderer';
 
 export type Showcase = 'none' | 'style';
 
 const T = Tuning.camera;
 const ease = (t: number): number => t * t * (3 - 2 * t);
+const _f = { x: 0, z: 0, ry: 0 };
+/** How far down the route the camera reads a bend, and how much of that turn it takes up. */
+const LEAD = 46;
+const LEAD_GAIN = 0.55;
 
 /**
  * One camera, two poses, blended by `run.menu`:
@@ -91,8 +96,14 @@ export class CameraRig {
     const lookH = T.lookHeight + (1.2 - T.lookHeight) * k;
     const lookA = T.lookAhead + (4.6 - T.lookAhead) * k;
     // Follow a jump with most of its height so the whole explorer and the landing stay in frame.
-    this.pos.set(this.x, this.support + camH + air * 0.55 - this.dip, back);
-    this.look.set(p.x * 0.82, this.support + lookH + air * 0.7, -lookA);
+    // Both ends of the camera ride the route: on a bend it trails round behind the runner and looks
+    // into the turn, so what is coming stays in the middle of the frame.
+    laneToFrame(this.x, back, _f);
+    this.pos.set(_f.x, this.support + camH + air * 0.55 - this.dip, _f.z);
+    laneToFrame(p.x * 0.82, -lookA, _f);
+    this.look.set(_f.x, this.support + lookH + air * 0.7, _f.z);
+    laneToFrame(0, -LEAD, _f);
+    this.look.x += (_f.x / LEAD) * LEAD_GAIN * (lookA + back);
     this.fovKick = damp(this.fovKick, 0, 0.18, dt);
     const chaseFov = T.fov + run.speedNorm * T.fovSpeed * (run.phase === 'ready' ? 0 : 1) + this.fovKick;
 

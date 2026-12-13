@@ -91,8 +91,11 @@ export class InputManager {
     if (a || e.code === 'Space') e.preventDefault();
     if (a === 'jump') this.jumpKeys.add(e.code);
     if (e.repeat) return;
+    // A key that changes the screen (resumes from pause, restarts from the results) is spent on that:
+    // it is not also played as the first move of the run it started.
+    const live = this.enabled;
     this.onKey?.(e.code);
-    if (a) this.emit(a);
+    if (a && live) this.emit(a);
   };
 
   private readonly pointerdown = (e: PointerEvent): void => {

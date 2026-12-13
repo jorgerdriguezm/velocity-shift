@@ -3,13 +3,17 @@ import { Rng } from '../core/MathUtil';
 import { FULL_X, GIRDER_HALF, LANE_HALF, SPAN_CRUMBLE, SPAN_GIRDER, SPAN_IRON, SPAN_STONE, type Course } from './Course';
 import { OB_BOXES, Ob, type ObKind } from './Obstacles';
 import { layRoute } from './Route';
+import { PLAN } from './Plan';
 import { zoneMixAt } from './Zones';
 
 const HIGH = Tuning.course.highY;
 const P = Tuning.player;
 const ROWS = 84;
 /** The first procedural chunk after the authored section is a breather. */
-const ROUTE_CALM = 500;
+/** A breath of open causeway after the authored route before the first real chunk. */
+const ROUTE_CALM = PLAN.end + 20;
+/** The difficulty ramp starts where it always did relative to the end of the authored route. */
+const DIFF_SHIFT = PLAN.end - 480;
 
 /** Height above the launch point, `t` seconds after a Bounce-Mushroom. */
 const arcY = (t: number): number => P.bounceV * t - 0.5 * P.gravity * t * t;
@@ -63,7 +67,7 @@ export class Generator {
   private build(c: Course): void {
     const d0 = this.cursor;
     const v = speedAt(d0);
-    const diff = Math.min(1, d0 / 2600);
+    const diff = Math.min(1, Math.max(0, d0 - DIFF_SHIFT) / 2600);
     const first = c.obs.n;
     let len: number;
     if (d0 >= this.nextFork) {

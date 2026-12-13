@@ -5,3 +5,8 @@ dist
 .env*
 *.local
 playtest/
+__pycache__/
+*.blend1
+
+# Gameplay recordings: made by tools/record.mjs, too large to track
+shots/sunwater/video/*.mp4

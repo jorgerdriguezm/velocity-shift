@@ -1,0 +1,62 @@
+[
+  {
+    "name": "glasshouse-late",
+    "ok": true,
+    "ready": 0.88,
+    "atHome": {
+      "settled": false,
+      "house": false,
+      "phase": "ready",
+      "d": 0,
+      "banner": null
+    },
+    "running": {
+      "settled": false,
+      "house": false,
+      "phase": "running",
+      "d": 18.191939105011286,
+      "banner": null
+    },
+    "after": {
+      "settled": true,
+      "house": true,
+      "phase": "over",
+      "d": 59.974515485026295,
+      "banner": null
+    },
+    "note": "home screen after 0.9 s without the glasshouse; run under way (18 m) while it was held 12 s; raised on arrival: true; banner: none",
+    "errors": [],
+    "warns": []
+  },
+  {
+    "name": "glasshouse-missing",
+    "ok": true,
+    "ready": 0.872,
+    "atHome": {
+      "settled": true,
+      "house": false,
+      "phase": "ready",
+      "d": 0,
+      "banner": "ASSET FALLBACK (1)\nglasshouse.glb could not be loaded (HTTP 404): that part of the route is drawn without its models"
+    },
+    "running": {
+      "settled": true,
+      "house": false,
+      "phase": "running",
+      "d": 17.534836807139826,
+      "banner": "ASSET FALLBACK (1)\nglasshouse.glb could not be loaded (HTTP 404): that part of the route is drawn without its models"
+    },
+    "after": {
+      "settled": true,
+      "house": false,
+      "phase": "running",
+      "d": 21.37161791310957,
+      "banner": "ASSET FALLBACK (1)\nglasshouse.glb could not be loaded (HTTP 404): that part of the route is drawn without its models"
+    },
+    "note": "run under way (18 m); stand-in used; banner: ASSET FALLBACK (1)\nglasshouse.glb could not be loaded (HTTP 404): that part of the route is drawn without its models",
+    "errors": [],
+    "warns": [
+      "[assets] FALLBACK: glasshouse.glb could not be loaded (HTTP 404): that part of the route is drawn without its models"
+    ]
+  }
+]

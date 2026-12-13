@@ -8,7 +8,8 @@ import { patch } from '../render/CurvedWorld';
 import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import type { Renderer } from '../render/Renderer';
-import { deckTile, viaductBay } from '../art/Masonry';
+import { deckFar, deckTile, viaductBay } from '../art/Masonry';
+import { curvatureAt } from './Path';
 import { SPAN_CRUMBLE, SPAN_GIRDER, SPAN_IRON, SPAN_STONE } from './Course';
 import { ROUTE, regionAt } from './Route';
 import { C, OB_BOXES, OB_COUNT, Ob, buildObstacleGeometry, type ObKind } from './Obstacles';
@@ -16,6 +17,13 @@ import { C, OB_BOXES, OB_COUNT, Ob, buildObstacleGeometry, type ObKind } from '.
 const TILE = 4;
 const PIER_STEP = 12;
 const VARIANTS = 3;
+/** Paving detail by distance ahead: bevelled blocks, then flat tops, then a tile's average. */
+const DECK_NEAR = 40;
+const DECK_MID = 124;
+/** Authored paving is drawn this far ahead, so the viaduct is whole from its far end of the gorge. */
+const DECK_FAR = 540;
+/** How much a 1 m wide strip at the outer kerb stretches per unit of curvature: closes the wedge between tiles on a bend. */
+const BEND_FILL = 4.6;
 
 function laneTile(): BufferGeometry {
   const g = new Geo();
@@ -34,6 +42,42 @@ function ironTile(): BufferGeometry {
   }
   g.add(new BoxGeometry(1.7, 0.1, 0.14), C.ironDark, { at: [0, -0.33, 0] });
   g.add(new BoxGeometry(0.55, 0.03, 1.1), C.moss, { at: [0.45, 0.015, 0.9] });
+  return g.build();
+}
+
+/**
+ * The glasshouse's own gallery walk: teak slats on copper beams with an enamel edge, carried on
+ * brass yokes. Lane-wide, 4 m long; the hanger rods that hold it up belong to the building.
+ */
+function galleryWalkTile(): BufferGeometry {
+  const g = new Geo();
+  const teak = [0x9a6b3f, 0xa87748, 0x8c5f38, 0xb08150];
+  for (let i = 0; i < 12; i++) g.add(new BoxGeometry(1.84, 0.05, TILE / 12 - 0.035), teak[(i * 7) % 4], { at: [0, -0.03, -TILE / 2 + (i + 0.5) * (TILE / 12)] });
+  for (const s of [-1, 1]) {
+    g.add(new BoxGeometry(0.1, 0.34, TILE), 0xb5673a, { at: [s * 0.98, -0.16, 0], top: 0xd08a52 });
+    g.add(new BoxGeometry(0.05, 0.07, TILE), 0x2fa3a0, { at: [s * 1.0, 0.03, 0], glow: 0.06 });
+    g.add(new BoxGeometry(0.06, 0.06, TILE), 0x7a4a2c, { at: [s * 0.9, -0.36, 0] });
+  }
+  // A yoke under each end, with a little branching knee to the beams.
+  for (const z of [-TILE / 2 + 0.2, TILE / 2 - 0.2]) {
+    g.add(new BoxGeometry(2.3, 0.1, 0.12), 0xc79a45, { at: [0, -0.4, z] });
+    for (const s of [-1, 1]) g.add(new BoxGeometry(0.07, 0.34, 0.07), 0xc79a45, { at: [s * 0.72, -0.27, z], rot: [0, 0, s * 0.7] });
+  }
+  return g.build();
+}
+
+/** A cistern causeway: a run of limestone slabs with a tiled edge, standing in the water on a cutwater pier. */
+function causewayTile(): BufferGeometry {
+  const g = new Geo();
+  const lime = [0xe9dfc6, 0xe2d6ba, 0xeee6d0, 0xdccfb2];
+  g.add(new BoxGeometry(1.62, 0.34, TILE - 0.02), 0xcfc3a6, { at: [0, -0.21, 0] });
+  for (let i = 0; i < 4; i++) g.add(new BoxGeometry(1.5, 0.08, TILE / 4 - 0.04), lime[i], { at: [0, -0.04, -TILE / 2 + (i + 0.5) * (TILE / 4)] });
+  for (const s of [-1, 1]) g.add(new BoxGeometry(0.07, 0.1, TILE - 0.02), 0x2f9aa0, { at: [s * 0.8, -0.05, 0] });
+  g.add(new BoxGeometry(1.76, 0.1, TILE - 0.02), 0xbfb293, { at: [0, -0.42, 0] });
+  // The pier and its pointed cutwaters, down through the surface.
+  g.add(new BoxGeometry(1.0, 3.2, 1.3), 0xc9bd9f, { at: [0, -2.05, 0], top: 0xd9cdb0 });
+  for (const s of [-1, 1]) g.add(new CylinderGeometry(0.5, 0.5, 3.2, 3), 0xc2b596, { at: [0, -2.05, s * 0.9], rot: [0, s > 0 ? Math.PI / 6 : -Math.PI / 6, 0] });
+  g.add(new BoxGeometry(1.2, 0.14, 1.6), 0x3d8f86, { at: [0, -1.05, 0] });
   return g.build();
 }
 
@@ -68,11 +112,14 @@ function relic(): BufferGeometry {
  */
 export class CourseView implements System {
   readonly name = 'course-view';
-  /** Paving + edge trim, per kind (garden kerb / viaduct balustrade) and variant. */
-  private readonly decks: { pave: Batch; trim: Batch }[][] = [];
+  /** Paving + edge trim, per kind (garden kerb / viaduct balustrade) and variant, at two levels; one far tile per kind. */
+  private readonly decks: { pave: Batch; trim: Batch; paveMid: Batch; trimMid: Batch }[][] = [];
+  private readonly decksFar: { pave: Batch; trim: Batch }[] = [];
   private readonly lane: Batch;
   private readonly iron: Batch;
   private readonly girder: Batch;
+  private readonly galleryWalk: Batch;
+  private readonly causeway: Batch;
   private readonly piers: Batch;
   private readonly coins: Batch;
   private readonly relics: Batch;
@@ -89,17 +136,32 @@ export class CourseView implements System {
       return rc.batches.add(b);
     };
     for (const kind of ['garden', 'bridge'] as const) {
-      const list: { pave: Batch; trim: Batch }[] = [];
+      const list: { pave: Batch; trim: Batch; paveMid: Batch; trimMid: Batch }[] = [];
       for (let v = 0; v < VARIANTS; v++) {
         const t = deckTile(17 + v * 31 + (kind === 'bridge' ? 7 : 0), kind);
-        list.push({ pave: add(new Batch(t.paving, Mats.paving, 40)), trim: add(new Batch(t.trim, Mats.stone, 40, { cast: true })) });
+        const row = {
+          pave: add(new Batch(t.paving, Mats.paving, 20)),
+          trim: add(new Batch(t.trim, Mats.stone, 20, { cast: true })),
+          paveMid: add(new Batch(t.pavingMid, Mats.paving, 26)),
+          trimMid: add(new Batch(t.trimMid, Mats.stone, 26)),
+        };
+        for (const [k, b] of Object.entries(row)) b.mesh.name = `deck:${k}`;
+        list.push(row);
       }
       this.decks.push(list);
+      const f = deckFar(kind);
+      const far = { pave: add(new Batch(f.paving, Mats.paving, 120)), trim: add(new Batch(f.trim, Mats.stone, 120)) };
+      far.pave.mesh.name = 'deck:paveFar';
+      far.trim.mesh.name = 'deck:trimFar';
+      this.decksFar.push(far);
     }
     this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
     this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
     this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
-    this.piers = add(new Batch(viaductBay(5), Mats.masonry, 30));
+    this.galleryWalk = add(new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
+    this.causeway = add(new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
+    this.piers = add(new Batch(viaductBay(5), Mats.masonry, 60));
+    this.piers.mesh.name = 'viaduct bays';
     this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
     this.relics = add(new Batch(relic(), Mats.world, 12, { receive: false }));
     const casts = [true, true, true, true, false, true, false, true, false];
@@ -116,12 +178,13 @@ export class CourseView implements System {
     const D = ctx.run.distance;
     const near = D - Tuning.course.behind;
     const far = D + Tuning.course.ahead + 20;
+    const farDeck = D + DECK_FAR;
 
     // --- Floors --------------------------------------------------------------------------------
     const S = c.spans.items;
     for (let i = 0, n = c.spans.n; i < n; i++) {
       const s = S[i];
-      if (s.d1 < near || s.d0 > far) continue;
+      if (s.d1 < near || s.d0 > farDeck) continue;
       const len = s.d1 - s.d0;
       const count = Math.max(1, Math.round(len / TILE));
       const seg = len / count;
@@ -130,27 +193,48 @@ export class CourseView implements System {
       const y = s.y - s.fall;
       const full = w > 5;
       const i0 = Math.max(0, Math.floor((near - s.d0) / seg));
-      const i1 = Math.min(count - 1, Math.floor((far - s.d0) / seg));
+      const i1 = Math.min(count - 1, Math.floor(((s.kind === SPAN_STONE && full ? farDeck : far) - s.d0) / seg));
       if (s.kind === SPAN_STONE && full) {
-        // Paved path: garden kerbs on the plateaus, balustrades on the viaduct and in the wilds.
+        // Paved path: garden kerbs on the plateaus and indoors, balustrades on the viaduct and in the wilds.
         for (let k = i0; k <= i1; k++) {
           const d = s.d0 + (k + 0.5) * seg;
           const reg = regionAt(d);
           const kind = reg === 'bridge' || reg === 'wild' ? 1 : 0;
+          const sz = (seg / TILE) * (1 + Math.abs(curvatureAt(d)) * BEND_FILL);
+          const ahead = d - D;
+          if (ahead > DECK_MID) {
+            const f = this.decksFar[kind];
+            f.pave.put(cx, y, D - d, 1, 1, sz);
+            f.trim.put(cx, y, D - d, 1, 1, sz);
+            continue;
+          }
           const cell = Math.floor(d / TILE);
           const v = this.decks[kind][Math.floor(hash1(cell * 1.71) * VARIANTS)];
-          v.pave.put(cx, y, D - d, 1, 1, seg / TILE);
-          v.trim.put(cx, y, D - d, 1, 1, seg / TILE);
+          if (ahead > DECK_NEAR) {
+            v.paveMid.put(cx, y, D - d, 1, 1, sz);
+            v.trimMid.put(cx, y, D - d, 1, 1, sz);
+          } else {
+            v.pave.put(cx, y, D - d, 1, 1, sz);
+            v.trim.put(cx, y, D - d, 1, 1, sz);
+          }
         }
         // Viaduct bays on a world grid, so they never slide when a span is clipped.
         const p0 = Math.ceil(Math.max(s.d0 + 6, near - 6) / PIER_STEP);
-        const p1 = Math.floor(Math.min(s.d1 - 6, far + 6) / PIER_STEP);
+        const p1 = Math.floor(Math.min(s.d1 - 6, farDeck + 6) / PIER_STEP);
         for (let k = p0; k <= p1; k++) {
           const d = k * PIER_STEP;
           const reg = regionAt(d);
-          if (reg === 'garden' || reg === 'terrace' || (reg === 'bridge' && d > ROUTE.lip - 7) || d < ROUTE.gardenEnd + 6) continue;
-          this.piers.put(cx, y, D - d, 1, 1, 1);
+          if (reg === 'garden' || reg === 'terrace' || reg === 'hall' || (reg === 'bridge' && d > ROUTE.lip - 7) || d < ROUTE.gardenEnd + 6) continue;
+          this.piers.put(cx, y, D - d, 1, 1, 1 + Math.abs(curvatureAt(d)) * BEND_FILL);
         }
+        continue;
+      }
+      // Inside the glasshouse the high walk and the cistern causeways are the building's own.
+      const hall = regionAt(s.d0 + 1) === 'hall';
+      if (hall && (s.kind === SPAN_IRON || s.kind === SPAN_STONE)) {
+        const b = s.kind === SPAN_IRON ? this.galleryWalk : this.causeway;
+        const wx = s.kind === SPAN_IRON ? w / 2.1 : w / 1.7;
+        for (let k = i0; k <= i1; k++) b.put(cx, y, D - (s.d0 + (k + 0.5) * seg), wx, 1, seg / TILE);
         continue;
       }
       const batch = s.kind === SPAN_IRON ? this.iron : s.kind === SPAN_GIRDER ? this.girder : this.lane;

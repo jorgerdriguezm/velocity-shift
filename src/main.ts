@@ -2,6 +2,7 @@ import './style.css';
 import { AdventureAudio } from './audio/AdventureAudio';
 import { Game } from './core/Game';
 import { AssetManager } from './graphics/AssetManager';
+import { reportProblems } from './graphics/SunwaterKit';
 import { Home } from './ui/Home';
 import { Hud } from './ui/Hud';
 import { SettingsPanel } from './ui/Settings';
@@ -29,6 +30,8 @@ async function boot(): Promise<void> {
   const dbg = params.get('debug');
   const assets = new AssetManager();
   await assets.loadAll();
+  // Development only: a model or texture that silently fell back is shown across the top of the screen.
+  reportProblems(import.meta.env.DEV || dbg !== null);
   const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets);
   const bus = game.bus;
 
@@ -103,7 +106,15 @@ async function boot(): Promise<void> {
   };
   const pauseAct = (e: Event): void => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pz]');
-    if (!el) return;
+    if (!el) {
+      // "any key or tap resumes": a tap on the dimmed scene beside the card counts; one on the card itself does not.
+      if (!(e.target as HTMLElement).closest('.pz-card') && !settings.isOpen) {
+        e.stopPropagation();
+        e.preventDefault();
+        game.resume();
+      }
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     if (el.dataset.pz === 'settings') settings.open();

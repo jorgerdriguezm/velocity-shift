@@ -1,0 +1,1266 @@
+{
+  "name": "glasshouse",
+  "file": "models/glasshouse.glb",
+  "bytes": 11466376,
+  "dimensions": {
+    "min": [
+      -87.3,
+      -7.7,
+      -262
+    ],
+    "max": [
+      87.3,
+      67.6,
+      16.06
+    ],
+    "size": [
+      174.6,
+      75.3,
+      278.06
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 22,
+  "materials": [
+    "Brass",
+    "TileTurquoise",
+    "Moss",
+    "Bark",
+    "FoliageJade",
+    "FoliageLight",
+    "LeafCard",
+    "WaterFall",
+    "Copper",
+    "CopperPatina",
+    "TileDeep",
+    "LimestoneDark",
+    "LimestoneCarved",
+    "Water",
+    "Glow",
+    "Glass",
+    "TileCream",
+    "Limestone",
+    "Paving",
+    "CoralFabric",
+    "Iron",
+    "Blossom"
+  ],
+  "trianglesByLod": {
+    "LOD0": 336256,
+    "LOD1": 82025,
+    "SHADOW": 6418
+  },
+  "nodes": {
+    "CradleTree_LOD0": {
+      "triangles": 20954,
+      "primitives": 8,
+      "boundsMin": [
+        -17.566,
+        -0.45,
+        -15.221
+      ],
+      "boundsMax": [
+        15.945,
+        45.25,
+        16.064
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "CradleTree_LOD1": {
+      "triangles": 6566,
+      "primitives": 8,
+      "boundsMin": [
+        -17.965,
+        -0.45,
+        -14.871
+      ],
+      "boundsMax": [
+        16.108,
+        45.25,
+        15.61
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "CradleTree_SHADOW": {
+      "triangles": 984,
+      "primitives": 4,
+      "boundsMin": [
+        -14.871,
+        9.178,
+        -13.848
+      ],
+      "boundsMax": [
+        13.808,
+        44.18,
+        14.576
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GalleryWheel_LOD0": {
+      "triangles": 10568,
+      "primitives": 4,
+      "boundsMin": [
+        -6.992,
+        -6.992,
+        -2.15
+      ],
+      "boundsMax": [
+        6.992,
+        6.992,
+        2.15
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GalleryWheel_LOD1": {
+      "triangles": 2952,
+      "primitives": 4,
+      "boundsMin": [
+        -6.947,
+        -6.947,
+        -2.15
+      ],
+      "boundsMax": [
+        6.947,
+        6.947,
+        2.15
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GalleryWheel_SHADOW": {
+      "triangles": 680,
+      "primitives": 3,
+      "boundsMin": [
+        -6.947,
+        -6.947,
+        -2.15
+      ],
+      "boundsMax": [
+        6.947,
+        6.947,
+        2.15
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GalleryWheelFrame_LOD0": {
+      "triangles": 3235,
+      "primitives": 10,
+      "boundsMin": [
+        -7.22,
+        -7.7,
+        -2.6
+      ],
+      "boundsMax": [
+        4.25,
+        7.42,
+        15.98
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GalleryWheelFrame_LOD1": {
+      "triangles": 1322,
+      "primitives": 10,
+      "boundsMin": [
+        -7.22,
+        -7.7,
+        -2.6
+      ],
+      "boundsMax": [
+        4.25,
+        7.42,
+        15.98
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Glass_FAR": {
+      "triangles": 422,
+      "primitives": 1,
+      "boundsMin": [
+        -82.699,
+        2.2,
+        -186.5
+      ],
+      "boundsMax": [
+        82.699,
+        57.52,
+        -3.2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Glass_Nave_LOD0": {
+      "triangles": 912,
+      "primitives": 1,
+      "boundsMin": [
+        -12.25,
+        2.2,
+        -123.5
+      ],
+      "boundsMax": [
+        20.45,
+        21,
+        -3.2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Glass_Rotunda_LOD0": {
+      "triangles": 656,
+      "primitives": 1,
+      "boundsMin": [
+        -30.5,
+        3.2,
+        -186.5
+      ],
+      "boundsMax": [
+        30.5,
+        62.6,
+        -125.5
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Glass_WingL_LOD0": {
+      "triangles": 218,
+      "primitives": 1,
+      "boundsMin": [
+        -84.2,
+        2.2,
+        -167.2
+      ],
+      "boundsMax": [
+        -32.5,
+        19,
+        -144.8
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Glass_WingR_LOD0": {
+      "triangles": 218,
+      "primitives": 1,
+      "boundsMin": [
+        32.5,
+        2.2,
+        -167.2
+      ],
+      "boundsMax": [
+        84.2,
+        19,
+        -144.8
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_00_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        4.619,
+        0,
+        -1.913
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_01_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        1.913,
+        0,
+        -4.619
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_02_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        -1.913,
+        0,
+        -4.619
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_03_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        -4.619,
+        0,
+        -1.913
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_04_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        -4.619,
+        0,
+        1.913
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_05_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        -1.913,
+        0,
+        4.619
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_06_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        1.913,
+        0,
+        4.619
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Petal_07_LOD0": {
+      "triangles": 542,
+      "primitives": 2,
+      "boundsMin": [
+        -1.778,
+        -3.55,
+        -5.003
+      ],
+      "boundsMax": [
+        1.778,
+        0.17,
+        0.17
+      ],
+      "translation": [
+        4.619,
+        0,
+        1.913
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PetalRing_LOD0": {
+      "triangles": 3688,
+      "primitives": 2,
+      "boundsMin": [
+        -7.8,
+        -1.311,
+        -5.605
+      ],
+      "boundsMax": [
+        7.8,
+        1.509,
+        5.605
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PetalRing_LOD1": {
+      "triangles": 840,
+      "primitives": 1,
+      "boundsMin": [
+        -7.579,
+        -1.252,
+        -5.309
+      ],
+      "boundsMax": [
+        7.579,
+        0.417,
+        5.309
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PipeElbow_LOD0": {
+      "triangles": 468,
+      "primitives": 3,
+      "boundsMin": [
+        -0.195,
+        -0.02,
+        -1.395
+      ],
+      "boundsMax": [
+        1.2,
+        0.635,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PipeRun_LOD0": {
+      "triangles": 456,
+      "primitives": 3,
+      "boundsMin": [
+        -0.36,
+        0,
+        -8
+      ],
+      "boundsMax": [
+        0.36,
+        0.635,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PipeRun_LOD1": {
+      "triangles": 62,
+      "primitives": 3,
+      "boundsMin": [
+        -0.3,
+        0,
+        -8
+      ],
+      "boundsMax": [
+        0.3,
+        0.584,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PorticoColumn_LOD0": {
+      "triangles": 8980,
+      "primitives": 7,
+      "boundsMin": [
+        -6.769,
+        0,
+        -7.46
+      ],
+      "boundsMax": [
+        8.156,
+        27.082,
+        6.958
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PorticoColumn_LOD1": {
+      "triangles": 2394,
+      "primitives": 5,
+      "boundsMin": [
+        -6.769,
+        0,
+        -7.461
+      ],
+      "boundsMax": [
+        8.157,
+        27.081,
+        6.959
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PorticoColumn_SHADOW": {
+      "triangles": 232,
+      "primitives": 2,
+      "boundsMin": [
+        -6.775,
+        0,
+        -7.517
+      ],
+      "boundsMax": [
+        8.17,
+        27.034,
+        7.016
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PulseSource_LOD0": {
+      "triangles": 1156,
+      "primitives": 3,
+      "boundsMin": [
+        -1.6,
+        0,
+        -1.6
+      ],
+      "boundsMax": [
+        1.6,
+        0.03,
+        1.6
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Cistern_LOD0": {
+      "triangles": 39838,
+      "primitives": 17,
+      "boundsMin": [
+        -44.634,
+        -1.7,
+        -262
+      ],
+      "boundsMax": [
+        44.634,
+        23.02,
+        -170
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Cistern_LOD1": {
+      "triangles": 9695,
+      "primitives": 15,
+      "boundsMin": [
+        -44.634,
+        -1.7,
+        -262
+      ],
+      "boundsMax": [
+        44.634,
+        23.02,
+        -170
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_FAR": {
+      "triangles": 13579,
+      "primitives": 13,
+      "boundsMin": [
+        -87.05,
+        -2.245,
+        -262
+      ],
+      "boundsMax": [
+        87.05,
+        67.585,
+        3.4
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Nave_LOD0": {
+      "triangles": 86566,
+      "primitives": 18,
+      "boundsMin": [
+        -15.55,
+        -0.5,
+        -126
+      ],
+      "boundsMax": [
+        21.05,
+        30.266,
+        4
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Nave_LOD1": {
+      "triangles": 21339,
+      "primitives": 18,
+      "boundsMin": [
+        -15.55,
+        -0.5,
+        -126
+      ],
+      "boundsMax": [
+        21.05,
+        30.266,
+        4
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Nave_SHADOW": {
+      "triangles": 2598,
+      "primitives": 2,
+      "boundsMin": [
+        -12.6,
+        0,
+        -123.5
+      ],
+      "boundsMax": [
+        12.6,
+        21.2,
+        -3.2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Rotunda_LOD0": {
+      "triangles": 82574,
+      "primitives": 16,
+      "boundsMin": [
+        -41.285,
+        -1.3,
+        -191.481
+      ],
+      "boundsMax": [
+        41.285,
+        67.6,
+        -119.729
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Rotunda_LOD1": {
+      "triangles": 21337,
+      "primitives": 16,
+      "boundsMin": [
+        -41.309,
+        -1.3,
+        -191.5
+      ],
+      "boundsMax": [
+        41.309,
+        67.585,
+        -119.718
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_Rotunda_SHADOW": {
+      "triangles": 1924,
+      "primitives": 3,
+      "boundsMin": [
+        -32.5,
+        0,
+        -188.5
+      ],
+      "boundsMax": [
+        32.5,
+        66,
+        -123.5
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_WingL_LOD0": {
+      "triangles": 28523,
+      "primitives": 16,
+      "boundsMin": [
+        -87.3,
+        0,
+        -170.3
+      ],
+      "boundsMax": [
+        -30,
+        24.6,
+        -141.7
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_WingL_LOD1": {
+      "triangles": 7759,
+      "primitives": 15,
+      "boundsMin": [
+        -87.3,
+        0,
+        -170.3
+      ],
+      "boundsMax": [
+        -30,
+        24.592,
+        -141.7
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_WingR_LOD0": {
+      "triangles": 28565,
+      "primitives": 16,
+      "boundsMin": [
+        30,
+        0,
+        -170.3
+      ],
+      "boundsMax": [
+        87.3,
+        24.6,
+        -141.7
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Shell_WingR_LOD1": {
+      "triangles": 7759,
+      "primitives": 15,
+      "boundsMin": [
+        30,
+        0,
+        -170.3
+      ],
+      "boundsMax": [
+        87.3,
+        24.588,
+        -141.7
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Water_Cistern": {
+      "triangles": 260,
+      "primitives": 2,
+      "boundsMin": [
+        -22.88,
+        -0.93,
+        -236.6
+      ],
+      "boundsMax": [
+        22.88,
+        7.8,
+        -195.1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Water_Rotunda": {
+      "triangles": 84,
+      "primitives": 1,
+      "boundsMin": [
+        -9,
+        -0.45,
+        -164.071
+      ],
+      "boundsMax": [
+        9,
+        -0.45,
+        -147.929
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression",
+    "KHR_materials_emissive_strength"
+  ],
+  "generator": "art/scripts/sunwater/glasshouse.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Landmark glasshouse. Building frame: origin = centre of gate threshold at floor; Blender +Y down-track (glTF -Z), +X runner's right, +Z up. Shell_*, Glass_*, Water_*, *_FAR and Shell_*_SHADOW nodes are in the building frame; set pieces have their own origins (see placements).",
+  "frame": "building frame, Blender axes: +Y down-track, +X runner's right, +Z up (glTF: x, z, -y)",
+  "placements": {
+    "PorticoColumn": "origin base centre; 6 instances at x=+-7.5; rotate each about vertical by a different yaw (limbs are irregular on purpose)",
+    "CradleTree": [
+      0,
+      156,
+      0
+    ],
+    "GalleryWheel": {
+      "hub": [
+        12.5,
+        104,
+        7.6
+      ],
+      "axis": "Blender +Y (glTF -Z)",
+      "spin": "the trough delivers at the top, 3.3 m to the path side of the hub (x < hub): the path-side rim should travel downward"
+    },
+    "GalleryWheelFrame": {
+      "origin": [
+        12.5,
+        104,
+        7.6
+      ],
+      "floor": -7.6
+    },
+    "PetalRing": {
+      "origin": "ring centre, 10.5 m above the deck between portico columns",
+      "brackets": "reach x=+-7.5, y=+-1.5 in ring frame"
+    }
+  },
+  "petals": {
+    "nodes": [
+      "Petal_00_LOD0",
+      "Petal_01_LOD0",
+      "Petal_02_LOD0",
+      "Petal_03_LOD0",
+      "Petal_04_LOD0",
+      "Petal_05_LOD0",
+      "Petal_06_LOD0",
+      "Petal_07_LOD0"
+    ],
+    "transforms": "node translation/rotation are in the PetalRing frame (parent them to whatever places PetalRing)",
+    "origin": "on the hinge, on the ring centre-line radius 5",
+    "localAxes": "+X = hinge axis (ring tangent, counter-clockwise seen from above); Blender local +Y = toward the ring axis, +Z = up (glTF local: +X hinge, +Y up, -Z toward axis)",
+    "closedPose": "as modelled: hanging inward-down, bud tip 3.5 m below the ring on its axis",
+    "open": {
+      "axis": "local +X",
+      "sign": "negative",
+      "angleDeg": -155.0,
+      "note": "rotateX(angle) on the node's own frame, same sign in three.js as in Blender. The closed petal's chord points inward 35 deg below horizontal, so the tip swings down, then out: -115 deg leaves the petals splayed outward about 30 deg BELOW horizontal, -145 is flat, -155 (recommended) is an open flower about 10 deg above horizontal with the enamel facing up. Positive angles drive the petals through each other. Both -115 and -155 were posed and rendered (shots/sunwater/art/glasshouse/petal_*_open115.png, *_open155.png)."
+    },
+    "azimuthsDeg": [
+      22.5,
+      67.5,
+      112.5,
+      157.5,
+      202.5,
+      247.5,
+      292.5,
+      337.5
+    ]
+  },
+  "water": {
+    "cisternSurfaceZ": -0.9,
+    "rotundaPoolZ": -0.45,
+    "rillFloorZ": -0.35
+  },
+  "deviations": [
+    "Water arches in the gate are centred at x=+-11.0 (not ~+-8): a >=14 m great arch leaves no room at 8. The rills enter there, run along x 10.5..11.5 to Y 10.4, turn across (Y 10.4..11.4) and join the gallery channels at x 4.6..5.6.",
+    "Great arch clear opening 14.3 m wide x 17.0 m high. Facade gable top ~26.5 m, finial ~29.6 m.",
+    "Nave-to-rotunda portal is 21.2 m clear (not the full 24 m gallery width) because the drum's jamb piers frame it; crown 20.4. Wing portals 19.6 m clear, crown 18.4.",
+    "A copper-roofed wheelhouse dormer was added on the runner's right at Y 97.1..106.9, out to x=20.8, because the wheel (hub x=12.5, r=7) straddles the gallery wall.",
+    "Four corner towers (~27 m) at (+-33, 156+-33) carry the flying ribs between wings, nave and drum.",
+    "Rosette centre uses the Blossom material (no coral tile in the palette; CoralFabric left for cloth).",
+    "Water_Cistern spans the full basin width including |x|<3.6 (surface z=-0.9)."
+  ]
+}

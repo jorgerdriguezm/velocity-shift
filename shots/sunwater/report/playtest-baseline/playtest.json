@@ -1,0 +1,1891 @@
+{
+  "target": "/private/tmp/claude-501/s/495407340290/scratchpad/baseline-dist",
+  "base": "/",
+  "allowFallback": false,
+  "when": "2026-12-13T20:07:23.680Z",
+  "summary": {
+    "pass": 19,
+    "fail": 12,
+    "warn": 0,
+    "skip": 0
+  },
+  "cases": [
+    {
+      "id": "boot",
+      "title": "boots clean: no errors, no failed requests, WebGL2, no asset fallback",
+      "status": "FAIL",
+      "reason": "failed requests: 404 /models/explorer.glb",
+      "failures": [
+        "failed requests: 404 /models/explorer.glb"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+        "requests": [
+          "200 / 1284",
+          "200 /assets/index-hGcSl43o.css 20303",
+          "200 /assets/index-Def9eGbv.js 793837",
+          "404 /models/explorer.glb 9"
+        ],
+        "fallbacks": [],
+        "failedRequests": [
+          "404 /models/explorer.glb"
+        ]
+      },
+      "ms": 1113
+    },
+    {
+      "id": "boot-base-path",
+      "title": "same boot served under /velocity-shift/ (GitHub Pages): nothing leaves the prefix",
+      "status": "FAIL",
+      "reason": "failed requests: 404 /velocity-shift/models/explorer.glb",
+      "failures": [
+        "failed requests: 404 /velocity-shift/models/explorer.glb"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+        "requests": [
+          "200 /velocity-shift/ 1284",
+          "200 /velocity-shift/assets/index-hGcSl43o.css 20303",
+          "200 /velocity-shift/assets/index-Def9eGbv.js 793837",
+          "404 /velocity-shift/models/explorer.glb 9"
+        ],
+        "fallbacks": [],
+        "failedRequests": [
+          "404 /velocity-shift/models/explorer.glb"
+        ]
+      },
+      "ms": 799
+    },
+    {
+      "id": "no-debug",
+      "title": "without ?debug=1: no window.__vs, no debug overlay, no asset banner",
+      "status": "PASS",
+      "reason": "window.__vs undefined; overlay hidden; no asset banner",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1307
+    },
+    {
+      "id": "no-debug-keys",
+      "title": "without ?debug=1 the debug hot-keys (F3 overlay) do nothing",
+      "status": "FAIL",
+      "reason": "F3 turns the debug overlay on for a normal player: \"120 fps · 152 calls (peak 152) · 1947k tris · 221 inst · px 1.00 · start · fixed 0 · drop 0\"",
+      "failures": [
+        "F3 turns the debug overlay on for a normal player: \"120 fps · 152 calls (peak 152) · 1947k tris · 221 inst · px 1.00 · start · fixed 0 · drop 0\""
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "overlayText": "120 fps · 152 calls (peak 152) · 1947k tris · 221 inst · px 1.00 · start · fixed 0 · drop 0"
+      },
+      "ms": 1997
+    },
+    {
+      "id": "launch-space",
+      "title": "Space on the home page starts a run (keyboard)",
+      "status": "PASS",
+      "reason": "\"EXPLORE\" → running after 11 frames; 13.3 m one second later",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 829
+    },
+    {
+      "id": "launch-touch",
+      "title": "tapping the RUN button starts a run (touch, 390×844)",
+      "status": "PASS",
+      "reason": "tap on RUN → running after 11 frames",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 820
+    },
+    {
+      "id": "lanes-keyboard",
+      "title": "lane changes with ← → / A D; cannot leave the three lanes",
+      "status": "PASS",
+      "reason": "lanes -1 → -1 → 0 → 1 → 1 → 0 → 1 → -1; 2 edge presses refused; max |x| 2.00 m",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1027
+    },
+    {
+      "id": "lanes-swipe",
+      "title": "lane changes with swipes; cannot leave the three lanes (touch)",
+      "status": "PASS",
+      "reason": "swipes: lanes -1 → -1 → 0 → 1 → 1; edges refused; short drag ignored (dead zone 27 px)",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1094
+    },
+    {
+      "id": "jump-hurdle",
+      "title": "jump (↑) clears the 60 m hurdle and lands at y = 0",
+      "status": "PASS",
+      "reason": "took off 56.4 m, 2.10 m high over the hurdle (apex 2.13), landed 64.6 m at y 0",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1405
+    },
+    {
+      "id": "roll-arch",
+      "title": "roll (↓) passes under the 182 m arch; not rolling there is a crash",
+      "status": "PASS",
+      "reason": "rolled under at 178.6 m and ran on; upright → crash at 181.4 m",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 5578
+    },
+    {
+      "id": "slam",
+      "title": "↓ in the air is a fast-fall slam that lands (and shortens the jump)",
+      "status": "PASS",
+      "reason": "from 2.13 m: vy -34.0 m/s, down in 4 frames (jump 22 vs 37 frames), lands rolling",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 977
+    },
+    {
+      "id": "dash",
+      "title": "ability (E / Space): 0.3 s dash at ×1.4 speed, 0.7 s cooldown, holds height in the air",
+      "status": "PASS",
+      "reason": "×1.40 for 18 frames; refused during cooldown; Space dashes too; air-dash held y 2.11 m",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "note": "Dash-Shatter through cracked stone is exercised in endless-run (no cracked barrier exists on the authored route)."
+      },
+      "ms": 1071
+    },
+    {
+      "id": "glide-gap",
+      "title": "mushroom at 328.4 m + hold ↑ carries every lane across the 330–342 m gap; the gap is real",
+      "status": "PASS",
+      "reason": "glide landings -1: 350.0 m, 0: 350.0 m, 1: 350.0 m (apex 5.6 m); without hold lands 342.7 m (60 vs 90 frames in the air); jumping over the mushroom → fall at 339.8 m",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "noHold": {
+          "landedAt": 342.6978037982366,
+          "airFrames": 60,
+          "alive": true,
+          "cause": null
+        },
+        "jumpOver": {
+          "bounced": 0,
+          "alive": false,
+          "cause": "fall",
+          "d": 339.84334181455995
+        }
+      },
+      "ms": 21124
+    },
+    {
+      "id": "collision-edges",
+      "title": "dead-on hurdle = crash; hurdles in the next lane do not touch; a late swerve = stumble",
+      "status": "PASS",
+      "reason": "dead-on: crash at 59.33 m; adjacent hurdles: clearance 0.83 m, untouched; late swerve: \"clip\" stumble, back to lane 0, recovered by 112.1 m",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "swerve": {
+          "stumble": {
+            "e": "stumble",
+            "d": 80,
+            "t": 6.008,
+            "kind": "clip"
+          },
+          "after": {
+            "lane": 0,
+            "speedMul": 0.6437499999999997,
+            "threat": 0.3678664246986797
+          }
+        }
+      },
+      "ms": 4637
+    },
+    {
+      "id": "relic-358",
+      "title": "the relic on the landing (358 m, centre) is collected and starts the pipe pulse",
+      "status": "PASS",
+      "reason": "relic at 357.0 m, run.relics 1, HUD \"1\"; pulse: not reachable through window.__vs in this build (not asserted)",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 4743
+    },
+    {
+      "id": "route-low",
+      "title": "LOW route 0 → 800 m on the ground, from each of the three lanes (never the 598 m mushroom)",
+      "status": "FAIL",
+      "reason": "low lane -1: left the ground after 600 m (y 3.1 at 756.0 m) (+3 more)",
+      "failures": [
+        "low lane -1: left the ground after 600 m (y 3.1 at 756.0 m)",
+        "low lane -1: left its lane",
+        "low lane 1: left the ground after 600 m (y 3.1 at 756.0 m)",
+        "low lane 1: left its lane"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "lane-1": {
+          "end": {
+            "phase": "running",
+            "d": 800.1558931198108,
+            "speed": 18.546674513324298,
+            "lane": -1,
+            "x": -1.9999999999999998,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 67,
+            "relics": 1,
+            "score": 2149,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 50.56666666666444,
+            "zoneIndex": 1,
+            "bounces": 3,
+            "shatters": 2,
+            "nearMisses": 0,
+            "flow": 4,
+            "threat": 0
+          },
+          "coins": 67,
+          "events": [
+            {
+              "e": "launch",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "runStart",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "jump",
+              "d": 76.48,
+              "t": 5.758
+            },
+            {
+              "e": "land",
+              "d": 84.77,
+              "t": 6.367,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 118.46,
+              "t": 8.808
+            },
+            {
+              "e": "land",
+              "d": 126.96,
+              "t": 9.417,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 178.15,
+              "t": 13.025
+            },
+            {
+              "e": "land",
+              "d": 186.92,
+              "t": 13.633,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 204.22,
+              "t": 14.825
+            },
+            {
+              "e": "land",
+              "d": 213.1,
+              "t": 15.433,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 230.63,
+              "t": 16.625
+            },
+            {
+              "e": "bounce",
+              "d": 327.43,
+              "t": 23.017,
+              "x": -2,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 346.08,
+              "t": 24.225,
+              "impact": 0.708,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 414.22,
+              "t": 28.525
+            },
+            {
+              "e": "jump",
+              "d": 441.72,
+              "t": 30.225
+            },
+            {
+              "e": "land",
+              "d": 451.64,
+              "t": 30.833,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 539.38,
+              "t": 36.108
+            },
+            {
+              "e": "land",
+              "d": 549.7,
+              "t": 36.717,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "dash",
+              "d": 555.23,
+              "t": 37.042
+            },
+            {
+              "e": "shatter",
+              "d": 558.562,
+              "t": 37.15,
+              "kind": 3,
+              "x": -2,
+              "y": 1.2
+            },
+            {
+              "e": "zone",
+              "d": 600.03,
+              "t": 39.533,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "roll",
+              "d": 640.89,
+              "t": 41.875
+            },
+            {
+              "e": "jump",
+              "d": 657.34,
+              "t": 42.808
+            },
+            {
+              "e": "land",
+              "d": 668.12,
+              "t": 43.417,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "bounce",
+              "d": 695.32,
+              "t": 44.933,
+              "x": -2,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 707.29,
+              "t": 45.608,
+              "impact": 0.552,
+              "high": false
+            },
+            {
+              "e": "dash",
+              "d": 708.79,
+              "t": 45.692
+            },
+            {
+              "e": "split",
+              "d": 710.89,
+              "t": 45.767,
+              "route": "wilds"
+            },
+            {
+              "e": "shatter",
+              "d": 712.172,
+              "t": 45.8,
+              "kind": 3,
+              "x": -2,
+              "y": 1.2
+            },
+            {
+              "e": "jump",
+              "d": 717.2,
+              "t": 46.042
+            },
+            {
+              "e": "relic",
+              "d": 727.9,
+              "t": 46.625,
+              "x": -2,
+              "y": 1.15,
+              "total": 1
+            },
+            {
+              "e": "land",
+              "d": 728.2,
+              "t": 46.65,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "bounce",
+              "d": 752.91,
+              "t": 48,
+              "x": -2,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 770.77,
+              "t": 48.983,
+              "impact": 0.863,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 774.3,
+              "t": 49.175
+            },
+            {
+              "e": "land",
+              "d": 785.51,
+              "t": 49.783,
+              "impact": 0.545,
+              "high": false
+            }
+          ]
+        },
+        "lane0": {
+          "end": {
+            "phase": "running",
+            "d": 800.155970115089,
+            "speed": 18.546674965007565,
+            "lane": 0,
+            "x": 3.343060349350568e-63,
+            "y": 2.1138888888888916,
+            "vy": -1.1333333333333213,
+            "grounded": false,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 78,
+            "relics": 1,
+            "score": 2294,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 50.6833333333311,
+            "zoneIndex": 1,
+            "bounces": 2,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "coins": 78,
+          "events": [
+            {
+              "e": "launch",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "runStart",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "jump",
+              "d": 56.42,
+              "t": 4.275
+            },
+            {
+              "e": "land",
+              "d": 64.62,
+              "t": 4.883,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 118.46,
+              "t": 8.808
+            },
+            {
+              "e": "land",
+              "d": 126.96,
+              "t": 9.417,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 178.63,
+              "t": 13.058
+            },
+            {
+              "e": "roll",
+              "d": 230.63,
+              "t": 16.625
+            },
+            {
+              "e": "jump",
+              "d": 286.04,
+              "t": 20.325
+            },
+            {
+              "e": "land",
+              "d": 295.3,
+              "t": 20.933,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "bounce",
+              "d": 327.43,
+              "t": 23.017,
+              "x": 0,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 346.08,
+              "t": 24.225,
+              "impact": 0.708,
+              "high": false
+            },
+            {
+              "e": "relic",
+              "d": 357.03,
+              "t": 24.917,
+              "x": 0,
+              "y": 1.15,
+              "total": 1
+            },
+            {
+              "e": "jump",
+              "d": 387.83,
+              "t": 26.875
+            },
+            {
+              "e": "land",
+              "d": 397.52,
+              "t": 27.483,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 441.72,
+              "t": 30.225
+            },
+            {
+              "e": "land",
+              "d": 451.64,
+              "t": 30.833,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 539.38,
+              "t": 36.108
+            },
+            {
+              "e": "land",
+              "d": 549.7,
+              "t": 36.717,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "dash",
+              "d": 555.23,
+              "t": 37.042
+            },
+            {
+              "e": "shatter",
+              "d": 558.562,
+              "t": 37.15,
+              "kind": 3,
+              "x": -2,
+              "y": 1.2
+            },
+            {
+              "e": "bounce",
+              "d": 575.03,
+              "t": 38.075,
+              "x": 0,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 591.81,
+              "t": 39.058,
+              "impact": 0.863,
+              "high": false
+            },
+            {
+              "e": "zone",
+              "d": 600.03,
+              "t": 39.533,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "roll",
+              "d": 640.89,
+              "t": 41.875
+            },
+            {
+              "e": "jump",
+              "d": 686.37,
+              "t": 44.442
+            },
+            {
+              "e": "land",
+              "d": 697.26,
+              "t": 45.05,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 701.3,
+              "t": 45.275
+            },
+            {
+              "e": "split",
+              "d": 710.89,
+              "t": 45.8,
+              "route": "safe"
+            },
+            {
+              "e": "land",
+              "d": 712.24,
+              "t": 45.883,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 719,
+              "t": 46.258
+            },
+            {
+              "e": "jump",
+              "d": 731.67,
+              "t": 46.958
+            },
+            {
+              "e": "land",
+              "d": 742.73,
+              "t": 47.567,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 793.98,
+              "t": 50.358
+            }
+          ]
+        },
+        "lane1": {
+          "end": {
+            "phase": "running",
+            "d": 800.155970115089,
+            "speed": 18.546674965007565,
+            "lane": 1,
+            "x": 1.9999999999999998,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 50,
+            "relics": 0,
+            "score": 1146,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 50.6833333333311,
+            "zoneIndex": 1,
+            "bounces": 2,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "coins": 50,
+          "events": [
+            {
+              "e": "launch",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "runStart",
+              "d": 0,
+              "t": 0
+            },
+            {
+              "e": "jump",
+              "d": 76.48,
+              "t": 5.758
+            },
+            {
+              "e": "land",
+              "d": 84.77,
+              "t": 6.367,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 118.46,
+              "t": 8.808
+            },
+            {
+              "e": "land",
+              "d": 126.96,
+              "t": 9.417,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 204.22,
+              "t": 14.825
+            },
+            {
+              "e": "land",
+              "d": 213.1,
+              "t": 15.433,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 230.63,
+              "t": 16.625
+            },
+            {
+              "e": "roll",
+              "d": 286.55,
+              "t": 20.358
+            },
+            {
+              "e": "bounce",
+              "d": 327.43,
+              "t": 23.017,
+              "x": 2,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 346.08,
+              "t": 24.225,
+              "impact": 0.708,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 413.68,
+              "t": 28.492
+            },
+            {
+              "e": "land",
+              "d": 423.48,
+              "t": 29.1,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 539.38,
+              "t": 36.108
+            },
+            {
+              "e": "land",
+              "d": 549.7,
+              "t": 36.717,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "dash",
+              "d": 555.23,
+              "t": 37.042
+            },
+            {
+              "e": "shatter",
+              "d": 558.562,
+              "t": 37.15,
+              "kind": 3,
+              "x": -2,
+              "y": 1.2
+            },
+            {
+              "e": "jump",
+              "d": 588.07,
+              "t": 38.842
+            },
+            {
+              "e": "land",
+              "d": 598.58,
+              "t": 39.45,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "zone",
+              "d": 600.03,
+              "t": 39.533,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "roll",
+              "d": 640.89,
+              "t": 41.875
+            },
+            {
+              "e": "jump",
+              "d": 701.3,
+              "t": 45.275
+            },
+            {
+              "e": "split",
+              "d": 710.89,
+              "t": 45.8,
+              "route": "safe"
+            },
+            {
+              "e": "land",
+              "d": 712.24,
+              "t": 45.883,
+              "impact": 0.545,
+              "high": false
+            },
+            {
+              "e": "roll",
+              "d": 719,
+              "t": 46.258
+            },
+            {
+              "e": "bounce",
+              "d": 752.91,
+              "t": 48.117,
+              "x": 2,
+              "y": 0.9,
+              "chain": 1
+            },
+            {
+              "e": "land",
+              "d": 770.77,
+              "t": 49.1,
+              "impact": 0.863,
+              "high": false
+            },
+            {
+              "e": "jump",
+              "d": 774.3,
+              "t": 49.292
+            },
+            {
+              "e": "land",
+              "d": 785.51,
+              "t": 49.9,
+              "impact": 0.545,
+              "high": false
+            }
+          ]
+        }
+      },
+      "ms": 21993
+    },
+    {
+      "id": "route-high",
+      "title": "HIGH route: 598 m mushroom → walkway → relic at 640 → ring → glide over the cistern → 800 m",
+      "status": "FAIL",
+      "reason": "high lane 0: DIED at 644.3 m (crash), lane 0 (+8 more)",
+      "failures": [
+        "high lane 0: DIED at 644.3 m (crash), lane 0",
+        "high lane 0: no bounce on the 598 m mushroom",
+        "high lane 0: did not land on the walkway (601–676 m)",
+        "high lane 0: did not stay on the walkway",
+        "high lane 0: missed the relic at 640 m",
+        "high lane 0: did not jump off the walkway end",
+        "high lane 0: no glide over the cistern",
+        "high lane 0: no landing beyond the cistern lip",
+        "relics 1, expected 2 (358 m and 640 m)"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "end": {
+          "phase": "dead",
+          "d": 644.2786557249323,
+          "speed": 4.216577339383372,
+          "lane": 0,
+          "x": -5.416459784493107e-78,
+          "y": 1.617416993643474,
+          "vy": 6.116666666666667,
+          "grounded": false,
+          "rolling": false,
+          "gliding": false,
+          "alive": false,
+          "cause": "crash",
+          "coins": 74,
+          "relics": 1,
+          "score": 2129,
+          "supportY": 4.6,
+          "slamming": false,
+          "dashT": 0,
+          "dashCd": 0,
+          "rollT": 0,
+          "speedMul": 1,
+          "simTime": 41.8833333333316,
+          "zoneIndex": 1,
+          "bounces": 2,
+          "shatters": 1,
+          "nearMisses": 0,
+          "flow": 2,
+          "threat": 0
+        },
+        "events": [
+          {
+            "e": "launch",
+            "d": 0,
+            "t": 0
+          },
+          {
+            "e": "runStart",
+            "d": 0,
+            "t": 0
+          },
+          {
+            "e": "jump",
+            "d": 56.42,
+            "t": 4.275
+          },
+          {
+            "e": "land",
+            "d": 64.62,
+            "t": 4.883,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "jump",
+            "d": 118.46,
+            "t": 8.808
+          },
+          {
+            "e": "land",
+            "d": 126.96,
+            "t": 9.417,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "roll",
+            "d": 178.63,
+            "t": 13.058
+          },
+          {
+            "e": "roll",
+            "d": 230.63,
+            "t": 16.625
+          },
+          {
+            "e": "jump",
+            "d": 286.04,
+            "t": 20.325
+          },
+          {
+            "e": "land",
+            "d": 295.3,
+            "t": 20.933,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "bounce",
+            "d": 327.43,
+            "t": 23.017,
+            "x": 0,
+            "y": 0.9,
+            "chain": 1
+          },
+          {
+            "e": "glide",
+            "d": 335.18,
+            "t": 23.525,
+            "on": true
+          },
+          {
+            "e": "glide",
+            "d": 342.18,
+            "t": 23.975,
+            "on": false
+          },
+          {
+            "e": "land",
+            "d": 346.08,
+            "t": 24.225,
+            "impact": 0.708,
+            "high": false
+          },
+          {
+            "e": "relic",
+            "d": 357.03,
+            "t": 24.917,
+            "x": 0,
+            "y": 1.15,
+            "total": 1
+          },
+          {
+            "e": "jump",
+            "d": 387.83,
+            "t": 26.875
+          },
+          {
+            "e": "land",
+            "d": 397.52,
+            "t": 27.483,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "jump",
+            "d": 441.72,
+            "t": 30.225
+          },
+          {
+            "e": "land",
+            "d": 451.64,
+            "t": 30.833,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "jump",
+            "d": 539.38,
+            "t": 36.108
+          },
+          {
+            "e": "land",
+            "d": 549.7,
+            "t": 36.717,
+            "impact": 0.545,
+            "high": false
+          },
+          {
+            "e": "dash",
+            "d": 555.23,
+            "t": 37.042
+          },
+          {
+            "e": "shatter",
+            "d": 558.562,
+            "t": 37.15,
+            "kind": 3,
+            "x": -2,
+            "y": 1.2
+          },
+          {
+            "e": "bounce",
+            "d": 575.03,
+            "t": 38.075,
+            "x": 0,
+            "y": 0.9,
+            "chain": 1
+          },
+          {
+            "e": "land",
+            "d": 586.93,
+            "t": 38.775,
+            "impact": 0.362,
+            "high": true
+          },
+          {
+            "e": "zone",
+            "d": 600.03,
+            "t": 39.533,
+            "index": 1,
+            "mist": true
+          },
+          {
+            "e": "jump",
+            "d": 612.03,
+            "t": 40.225
+          },
+          {
+            "e": "ring",
+            "d": 616.97,
+            "t": 40.5,
+            "x": 0,
+            "y": 6.6
+          },
+          {
+            "e": "glide",
+            "d": 622.64,
+            "t": 40.775,
+            "on": true
+          },
+          {
+            "e": "death",
+            "d": 644.24,
+            "t": 41.875,
+            "cause": "crash"
+          }
+        ]
+      },
+      "ms": 6571
+    },
+    {
+      "id": "speed-min",
+      "title": "LOW and HIGH routes with the cruise speed pinned to the minimum (gap jump and 598 m bounce must still work)",
+      "status": "FAIL",
+      "reason": "high lane 0 @ 13 m/s: no bounce on the 598 m mushroom (+4 more)",
+      "failures": [
+        "high lane 0 @ 13 m/s: no bounce on the 598 m mushroom",
+        "high lane 0 @ 13 m/s: did not land on the walkway (601–676 m)",
+        "high lane 0 @ 13 m/s: did not stay on the walkway",
+        "high lane 0 @ 13 m/s: missed the relic at 640 m",
+        "high lane 0 @ 13 m/s: did not jump off the walkway end"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "calibration": {
+          "start": 13,
+          "max": 25
+        },
+        "patch": "Rules.fixedUpdate wrapped: run.speedMul = target / cruise(distance) before every 1/120 s step (see tools/lib/pilot.mjs forceSpeed)",
+        "low": {
+          "end": {
+            "phase": "running",
+            "d": 790.1740121506366,
+            "speed": 13.03704154605234,
+            "lane": 0,
+            "x": 1.9717240389237533e-75,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 81,
+            "relics": 1,
+            "score": 2212,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 0.7051527429545403,
+            "simTime": 60.51666666666387,
+            "zoneIndex": 1,
+            "bounces": 2,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "marks": {
+            "gapLand": 344.51
+          }
+        },
+        "high": {
+          "end": {
+            "phase": "running",
+            "d": 790.1621739395518,
+            "speed": 13.037041412082537,
+            "lane": 0,
+            "x": 1.9717240389237533e-75,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 83,
+            "relics": 1,
+            "score": 2473,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 0.7051553965825453,
+            "simTime": 60.33333333333055,
+            "zoneIndex": 1,
+            "bounces": 3,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "marks": {
+            "gapLand": 344.51,
+            "down": 697.71
+          }
+        }
+      },
+      "ms": 17964
+    },
+    {
+      "id": "speed-max",
+      "title": "LOW and HIGH routes with the cruise speed pinned to the maximum (gap jump and 598 m bounce must still work)",
+      "status": "FAIL",
+      "reason": "high lane 0 @ 25 m/s: no bounce on the 598 m mushroom (+5 more)",
+      "failures": [
+        "high lane 0 @ 25 m/s: no bounce on the 598 m mushroom",
+        "high lane 0 @ 25 m/s: did not land on the walkway (601–676 m)",
+        "high lane 0 @ 25 m/s: did not stay on the walkway",
+        "high lane 0 @ 25 m/s: missed the relic at 640 m",
+        "high lane 0 @ 25 m/s: did not jump off the walkway end",
+        "high lane 0 @ 25 m/s: no glide over the cistern"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "calibration": {
+          "start": 13,
+          "max": 25
+        },
+        "patch": "Rules.fixedUpdate wrapped: run.speedMul = target / cruise(distance) before every 1/120 s step (see tools/lib/pilot.mjs forceSpeed)",
+        "low": {
+          "end": {
+            "phase": "running",
+            "d": 790.2903589762445,
+            "speed": 25.001660441850696,
+            "lane": 0,
+            "x": 6.235807728716773e-40,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 77,
+            "relics": 1,
+            "score": 1780,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1.3522926852896087,
+            "simTime": 31.499999999998852,
+            "zoneIndex": 1,
+            "bounces": 2,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "marks": {
+            "gapLand": 352.34
+          }
+        },
+        "high": {
+          "end": {
+            "phase": "running",
+            "d": 790.267854005951,
+            "speed": 25.00166047067433,
+            "lane": 0,
+            "x": 6.235807728716773e-40,
+            "y": 0,
+            "vy": 0,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": true,
+            "cause": null,
+            "coins": 82,
+            "relics": 1,
+            "score": 2275,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1.3523023875069975,
+            "simTime": 31.31666666666553,
+            "zoneIndex": 1,
+            "bounces": 3,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 4,
+            "threat": 0
+          },
+          "marks": {
+            "gapLand": 352.34,
+            "down": 708.18
+          }
+        }
+      },
+      "ms": 8932
+    },
+    {
+      "id": "endless-course",
+      "title": "hand-over at 780 m: floor in every lane or a marked crossing, a path on foot, pickups, course.dropped = 0 (to 1520 m)",
+      "status": "FAIL",
+      "reason": "seed default: a hole in the paving across the hand-over (770–800 m): lane -1 770.0–776.5, lane 1 770.0–776.5 (+3 more)",
+      "failures": [
+        "seed default: a hole in the paving across the hand-over (770–800 m): lane -1 770.0–776.5, lane 1 770.0–776.5",
+        "seed 1700000111111: a hole in the paving across the hand-over (770–800 m): lane -1 770.0–780.0, lane 0 770.0–780.0",
+        "seed 1700000111111: 3 hole(s) with no way across: lane -1 1308.5–1316.0 m, lane 1 1003.3–1010.5 m, lane 1 1483.3–1508.5 m",
+        "seed 1700000222222: a hole in the paving across the hand-over (770–800 m): lane 0 770.0–774.3, lane 1 770.0–774.3"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "seed default": {
+          "voids": {
+            "edge-of-scan": 2,
+            "bounce+ring": 4,
+            "bounce+steer": 2,
+            "bounce": 2,
+            "jump": 2
+          },
+          "noWay": [],
+          "deadAt": null,
+          "picks": 184,
+          "relics": 3,
+          "obstacles": {
+            "roller": 30,
+            "drone": 33,
+            "arch": 16,
+            "pool": 1,
+            "hurdle": 6,
+            "mushroom": 12,
+            "cracked": 6,
+            "bramble": 17,
+            "ring": 5
+          },
+          "poolPeak": {
+            "spans": 17,
+            "obs": 24,
+            "picks": 64
+          },
+          "generator": {
+            "cursor": 1733.8839200728828,
+            "chunks": 24,
+            "repaired": 0,
+            "lastKind": "gauntlet"
+          },
+          "dropped": 0
+        },
+        "seed 1700000111111": {
+          "voids": {
+            "edge-of-scan": 2,
+            "bounce+steer": 5,
+            "no-way": 3,
+            "jump": 2
+          },
+          "noWay": [
+            {
+              "lane": -1,
+              "d0": 1308.5,
+              "d1": 1316,
+              "len": 7.5,
+              "kind": "no-way",
+              "i0": 2194,
+              "i1": 2223
+            },
+            {
+              "lane": 1,
+              "d0": 1003.25,
+              "d1": 1010.5,
+              "len": 7.25,
+              "kind": "no-way",
+              "i0": 973,
+              "i1": 1001
+            },
+            {
+              "lane": 1,
+              "d0": 1483.25,
+              "d1": 1508.5,
+              "len": 25.25,
+              "kind": "no-way",
+              "i0": 2893,
+              "i1": 2993
+            }
+          ],
+          "deadAt": null,
+          "picks": 196,
+          "relics": 3,
+          "obstacles": {
+            "roller": 33,
+            "hurdle": 9,
+            "arch": 12,
+            "bramble": 18,
+            "cracked": 6,
+            "mushroom": 12,
+            "drone": 2,
+            "ring": 5
+          },
+          "poolPeak": {
+            "spans": 17,
+            "obs": 25,
+            "picks": 73
+          },
+          "generator": {
+            "cursor": 1727.2166048133456,
+            "chunks": 24,
+            "repaired": 0,
+            "lastKind": "gauntlet"
+          },
+          "dropped": 0
+        },
+        "seed 1700000222222": {
+          "voids": {
+            "bounce": 2,
+            "jump": 2,
+            "edge-of-scan": 2,
+            "bounce+steer": 2,
+            "bounce+ring": 4
+          },
+          "noWay": [],
+          "deadAt": null,
+          "picks": 192,
+          "relics": 2,
+          "obstacles": {
+            "bramble": 24,
+            "roller": 27,
+            "hurdle": 7,
+            "arch": 8,
+            "mushroom": 12,
+            "ring": 6,
+            "cracked": 10,
+            "drone": 3
+          },
+          "poolPeak": {
+            "spans": 17,
+            "obs": 26,
+            "picks": 68
+          },
+          "generator": {
+            "cursor": 1730.0783079789128,
+            "chunks": 24,
+            "repaired": 0,
+            "lastKind": "gauntlet"
+          },
+          "dropped": 0
+        }
+      },
+      "ms": 24232
+    },
+    {
+      "id": "endless-run",
+      "title": "the pilot plays on from 780 m to 1500 m; zones change; cracked barriers shatter",
+      "status": "FAIL",
+      "reason": "seed default: pilot died at 1416.5 m (crash, lane 1) — look at the course there before blaming the game (+2 more)",
+      "failures": [
+        "seed default: pilot died at 1416.5 m (crash, lane 1) — look at the course there before blaming the game",
+        "seed 1700000111111: pilot died at 592.7 m (crash, lane -1) — look at the course there before blaming the game",
+        "seed 1700000222222: pilot died at 979.8 m (crash, lane -1) — look at the course there before blaming the game"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "seed default": {
+          "end": {
+            "phase": "dead",
+            "d": 1540,
+            "speed": 5.188350863062293,
+            "lane": 1,
+            "x": 0,
+            "y": 0,
+            "vy": 6.116666666666667,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": false,
+            "cause": "crash",
+            "coins": 128,
+            "relics": 1,
+            "score": 3160,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 81.16666666667733,
+            "zoneIndex": 2,
+            "bounces": 4,
+            "shatters": 2,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "died": {
+            "d": 1416.4920333719392,
+            "cause": "crash",
+            "lane": 1
+          },
+          "zones": [
+            {
+              "e": "zone",
+              "d": 600.03,
+              "t": 39.533,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "zone",
+              "d": 1200.11,
+              "t": 71.067,
+              "index": 2,
+              "mist": false
+            }
+          ],
+          "coins": 128,
+          "shatters": 2,
+          "splits": [
+            "safe",
+            "safe",
+            "safe"
+          ],
+          "stumbles": []
+        },
+        "seed 1700000111111": {
+          "end": {
+            "phase": "dead",
+            "d": 1540,
+            "speed": 4.3180340870178675,
+            "lane": -1,
+            "x": 0,
+            "y": 0,
+            "vy": 6.5,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": false,
+            "cause": "crash",
+            "coins": 60,
+            "relics": 1,
+            "score": 1900,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 39.78333333333172,
+            "zoneIndex": 2,
+            "bounces": 2,
+            "shatters": 1,
+            "nearMisses": 0,
+            "flow": 2,
+            "threat": 0
+          },
+          "died": {
+            "d": 592.6768549550005,
+            "cause": "crash",
+            "lane": -1
+          },
+          "zones": [
+            {
+              "e": "zone",
+              "d": 620,
+              "t": 39.1,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "zone",
+              "d": 1200,
+              "t": 39.5,
+              "index": 2,
+              "mist": false
+            }
+          ],
+          "coins": 60,
+          "shatters": 1,
+          "splits": [],
+          "stumbles": []
+        },
+        "seed 1700000222222": {
+          "end": {
+            "phase": "dead",
+            "d": 1540,
+            "speed": 4.685589731391572,
+            "lane": -1,
+            "x": 0,
+            "y": 0,
+            "vy": 6.116666666666667,
+            "grounded": true,
+            "rolling": false,
+            "gliding": false,
+            "alive": false,
+            "cause": "crash",
+            "coins": 98,
+            "relics": 1,
+            "score": 2450,
+            "supportY": 0,
+            "slamming": false,
+            "dashT": 0,
+            "dashCd": 0,
+            "rollT": 0,
+            "speedMul": 1,
+            "simTime": 60.5999999999972,
+            "zoneIndex": 2,
+            "bounces": 4,
+            "shatters": 0,
+            "nearMisses": 0,
+            "flow": 1,
+            "threat": 0
+          },
+          "died": {
+            "d": 979.7894598506695,
+            "cause": "crash",
+            "lane": -1
+          },
+          "zones": [
+            {
+              "e": "zone",
+              "d": 600.03,
+              "t": 39.65,
+              "index": 1,
+              "mist": true
+            },
+            {
+              "e": "zone",
+              "d": 1200,
+              "t": 60.317,
+              "index": 2,
+              "mist": false
+            }
+          ],
+          "coins": 98,
+          "shatters": 0,
+          "splits": [
+            "safe"
+          ],
+          "stumbles": []
+        }
+      },
+      "ms": 0
+    },
+    {
+      "id": "pause-key",
+      "title": "Esc / P pause, any key resumes; nothing advances while paused",
+      "status": "PASS",
+      "reason": "Esc: frozen at 10.21 m for 120 frames, resumed at the same speed (6.55 m in 0.5 s); P pauses; a key resumes; blur pauses [note: the key that resumes is also played: ← resumed and moved the runner to lane -1]",
+      "failures": [],
+      "warnings": [],
+      "notes": [
+        "the key that resumes is also played: ← resumed and moved the runner to lane -1"
+      ],
+      "details": {
+        "resumeKeyAlsoActs": true
+      },
+      "ms": 1477
+    },
+    {
+      "id": "pause-touch",
+      "title": "the HUD pause button pauses, RESUME resumes (touch)",
+      "status": "PASS",
+      "reason": "pause button (38×38 px) froze the run at 10.2 m; RESUME continued it",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1133
+    },
+    {
+      "id": "pause-tap-anywhere",
+      "title": "the pause card says \"any key or tap resumes\": a tap beside the card resumes (touch)",
+      "status": "FAIL",
+      "reason": "card says \"any key or tap resumes\" but a tap on the dimmed screen (element under the finger: pause) leaves the game paused",
+      "failures": [
+        "card says \"any key or tap resumes\" but a tap on the dimmed screen (element under the finger: pause) leaves the game paused"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 906
+    },
+    {
+      "id": "death-restart",
+      "title": "death → results card → RUN AGAIN: everything reset, the next run plays; HOME returns to the home page",
+      "status": "PASS",
+      "reason": "crash 391.3 m → results after 68 frames (\"CRASHED\", 392 m) → R: fresh run (course, player, counters reset) → 170 m → H: home → Space: running",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 7361
+    },
+    {
+      "id": "restart-space",
+      "title": "Space on the results card (\"RUN AGAIN  Space\") restarts — and is not also played as a dash in the new run",
+      "status": "FAIL",
+      "reason": "the Space that pressed \"RUN AGAIN\" was also played as a dash at 0.0 m of the new run (speed 18.2 m/s, cooldown running)",
+      "failures": [
+        "the Space that pressed \"RUN AGAIN\" was also played as a dash at 0.0 m of the new run (speed 18.2 m/s, cooldown running)"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 1596
+    },
+    {
+      "id": "save-fresh",
+      "title": "a fresh profile creates velocity-shift.canopy.v1 (and nothing else)",
+      "status": "PASS",
+      "reason": "no key at boot (0 keys); after one run: velocity-shift.canopy.v1 = v1, 59 m, 9 coins, runsCompleted 1",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "createdAt": "end of the first run"
+      },
+      "ms": 1523
+    },
+    {
+      "id": "save-reload",
+      "title": "a run's results and a changed setting survive a page reload",
+      "status": "PASS",
+      "reason": "after reload: best 104 (59 m), 9 coins, 1 run, muted — home shows BEST 104",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 2397
+    },
+    {
+      "id": "save-old",
+      "title": "a save written by the original build loads untouched: same key, same values, and a run adds to it",
+      "status": "PASS",
+      "reason": "baseline save (best 1691, 446 m, 62 coins, 1 relics, 2 runs, custom settings) read intact; after a run: runs 3, coins 71, best kept; key unchanged",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {
+        "fixture": {
+          "best": 1691,
+          "bestDistance": 446,
+          "coins": 62,
+          "relics": 1,
+          "runsCompleted": 2,
+          "settings": {
+            "master": 0.55,
+            "music": 0.3,
+            "sfx": 0.65,
+            "muted": true,
+            "quality": "performance",
+            "shadows": false,
+            "shake": 0.4,
+            "fps": true,
+            "swipe": 0.8,
+            "haptics": false
+          }
+        },
+        "diffAtBoot": []
+      },
+      "ms": 857
+    },
+    {
+      "id": "save-corrupt",
+      "title": "a corrupted or unusable save does not stop the game booting or saving",
+      "status": "PASS",
+      "reason": "booted, played and saved with: truncated JSON, null, an array, wrong types, binary noise, storage that throws",
+      "failures": [],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 9294
+    },
+    {
+      "id": "portrait-touch",
+      "title": "390×844 touch only: boot, tap RUN, swipe lanes, swipe-up jump, rolls, glide over the gap, double-tap dash, RUN AGAIN",
+      "status": "FAIL",
+      "reason": "failed requests: /models/explorer.glb",
+      "failures": [
+        "failed requests: /models/explorer.glb"
+      ],
+      "warnings": [],
+      "notes": [],
+      "details": {},
+      "ms": 5839
+    }
+  ]
+}
