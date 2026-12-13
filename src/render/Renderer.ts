@@ -17,14 +17,18 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { QualityMode } from '../meta/SaveSystem';
+import { Frame, laneToFrame } from '../world/Path';
 import { BatchSet } from './Batch';
 
 /** Direction TO the sun: mid-morning, ahead and to the left, so forms are side-lit and shadows fall toward the camera. */
 export const SUN_DIR = new Vector3(-0.52, 0.62, -0.58).normalize();
 
 /** Half-size of the sun's shadow window, which follows the runner and leans ahead of them. */
-const SHADOW_HALF = 30;
-const SHADOW_AHEAD = 20;
+const SHADOW_HALF = 34;
+const SHADOW_AHEAD = 22;
+/** How far up the sun's ray the shadow camera sits: high enough to see the dome's ribs and the canopy. */
+const SUN_BACK = 150;
+const _c = { x: 0, z: 0, ry: 0 };
 
 /**
  * Renderer, scene, camera and the two lights. There is deliberately no post-processing chain: the
@@ -78,7 +82,7 @@ export class Renderer {
     sc.top = SHADOW_HALF;
     sc.bottom = -SHADOW_HALF;
     sc.near = 1;
-    sc.far = 160;
+    sc.far = SUN_BACK + 110;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.04;
     sun.shadow.radius = 3;
@@ -112,14 +116,42 @@ export class Renderer {
     return Math.min(88, Math.max(deg, need));
   }
 
-  /** The tight shadow window follows the runner; snapped to the texel grid so edges never crawl. */
+  /**
+   * The tight shadow window follows the runner along the route. The sun is fixed in the world, so in
+   * the runner's frame it swings as the path bends; the window's centre is snapped to the shadow
+   * map's texel grid *in world space*, which keeps every shadow edge still on the stone while the
+   * runner moves and turns.
+   */
   updateSun(x: number, baseY: number): void {
+    laneToFrame(x, -SHADOW_AHEAD, _c);
+    const c = Frame.cos;
+    const s = Frame.sin;
+    // Sun direction and the shadow camera's right / up axes, in the runner's frame.
+    const dx = SUN_DIR.x * c + SUN_DIR.z * s;
+    const dz = -SUN_DIR.x * s + SUN_DIR.z * c;
+    const dy = SUN_DIR.y;
+    const rl = Math.hypot(dx, dz);
+    const rx = dz / rl;
+    const rz = -dx / rl;
+    const ux = dy * rz;
+    const uy = dz * rx - dx * rz;
+    const uz = -dy * rx;
+    // The frame's origin in frame-oriented world coordinates: the grid is anchored to the world.
+    const ox = Frame.x * c + Frame.z * s;
+    const oz = -Frame.x * s + Frame.z * c;
     const texel = (SHADOW_HALF * 2) / this.sun.shadow.mapSize.x;
-    const sx = Math.round(x / texel) * texel;
-    const sy = Math.round(baseY / texel) * texel;
-    this.sun.target.position.set(sx, sy, -SHADOW_AHEAD);
-    this.sun.position.set(sx + SUN_DIR.x * 80, sy + SUN_DIR.y * 80, -SHADOW_AHEAD + SUN_DIR.z * 80);
+    const a = (_c.x + ox) * rx + (_c.z + oz) * rz;
+    const b = (_c.x + ox) * ux + baseY * uy + (_c.z + oz) * uz;
+    const da = Math.round(a / texel) * texel - a;
+    const db = Math.round(b / texel) * texel - b;
+    const tx = _c.x + da * rx + db * ux;
+    const ty = baseY + db * uy;
+    const tz = _c.z + da * rz + db * uz;
+    this.sun.target.position.set(tx, ty, tz);
+    this.sun.position.set(tx + dx * SUN_BACK, ty + dy * SUN_BACK, tz + dz * SUN_BACK);
     this.sun.target.updateMatrixWorld();
+    // The image-based light is the same sky: it turns with the world.
+    this.scene.environmentRotation.y = Frame.th;
   }
 
   setQuality(mode: QualityMode): void {

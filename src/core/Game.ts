@@ -10,10 +10,12 @@ import { SaveSystem, type Settings } from '../meta/SaveSystem';
 import { ExplorerRig } from '../player/ExplorerRig';
 import { Player, PlayerSystem } from '../player/Player';
 import { CameraRig } from '../render/CameraRig';
+import { WorldUniforms } from '../render/CurvedWorld';
 import { Renderer } from '../render/Renderer';
 import { Course } from '../world/Course';
 import { CourseView } from '../world/CourseView';
 import { Generator } from '../world/Generator';
+import { Frame, setFrame } from '../world/Path';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { ZoneDirector } from '../world/Zones';
@@ -239,6 +241,9 @@ export class Game {
     t.nowMs = now;
     t.simTime = run.simTime;
 
+    // One pose for the whole picture: everything drawn this frame is placed against it.
+    setFrame(run.distance);
+    WorldUniforms.uFrame.value.set(Frame.cos, Frame.sin, Frame.x, Frame.z);
     this.cam.update(this.ctx, realDt);
     this.rc.updateSun(p.x, p.supportY);
     this.rc.batches.begin();

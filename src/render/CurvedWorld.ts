@@ -1,5 +1,6 @@
 import { Vector3, Vector4, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 import { TAU } from '../core/MathUtil';
+import { PLAN } from '../world/Plan';
 
 /**
  * The winding-island projection, shared by every world material.
@@ -29,19 +30,25 @@ export const WorldUniforms = {
   uMistRange: { value: new Vector3(-2, -34, 0.94) },
   uHazeColor: { value: new Vector3(0.8, 0.95, 0.9) },
   uTime: { value: 0 },
-  /** Distance run: turns the moving world positions back into fixed track space for surface detail. */
-  uTrack: { value: 0 },
+  /**
+   * The runner's pose in the world (cos θ, sin θ, x, z): turns the moving picture back into fixed
+   * world space, so surface detail, masonry courses and water stay nailed to the stone on a bend.
+   */
+  uFrame: { value: new Vector4(1, 0, 0, 0) },
+  /** Track distance of the relic's pulse front in the brass pipes (far negative = dark). */
+  uPulse: { value: new Vector4(-1e6, 0, 0, 0) },
   /** Direction to the sun (world) and its colour, for foliage translucency. */
   uSunDir: { value: new Vector3(0, 1, 0) },
   uSunCol: { value: new Vector3(1, 0.9, 0.7) },
 };
 
 /**
- * How strongly the path winds, by distance. The authored opening (garden, viaduct, terrace) is laid
- * out for real and runs straight; past it the winding island fades in.
+ * How strongly the path winds, by distance. The authored route (garden, viaduct, terrace,
+ * glasshouse) is laid out for real — its bends are true geometry from `Path` — so this shader sway
+ * stays at zero until the causeway beyond it, where the winding island fades in.
  */
 export function curveStrengthAt(d: number): number {
-  const t = Math.min(1, Math.max(0, (d - 470) / 220));
+  const t = Math.min(1, Math.max(0, (d - PLAN.wild) / 220));
   return t * t * (3 - 2 * t) * 0.6;
 }
 
@@ -55,7 +62,6 @@ export function setCurvePhase(d: number): void {
   H.x = Math.sin(h);
   H.y = Math.cos(h);
   H.w = curveStrengthAt(d);
-  WorldUniforms.uTrack.value = d;
 }
 
 /** CPU mirror of the shader's displacement (camera-facing sprites, tests). */
@@ -93,7 +99,8 @@ varying float vGlow;
 varying float vCwY;
 varying vec3 vCwT;
 varying vec3 vCwN;
-uniform float uTrack;
+varying vec2 vCwUv;
+uniform vec4 uFrame;
 ${CURVE_GLSL}
 `;
 
@@ -104,13 +111,15 @@ vec4 cwPos = vec4( transformed, 1.0 );
 #endif
 cwPos = modelMatrix * cwPos;
 vCwY = cwPos.y;
-vCwT = vec3( cwPos.x, cwPos.y, cwPos.z - uTrack );
+vCwT = vec3( uFrame.x * cwPos.x - uFrame.y * cwPos.z + uFrame.z, cwPos.y, uFrame.y * cwPos.x + uFrame.x * cwPos.z + uFrame.w );
+vCwUv = uv;
 #ifdef CW_NORMAL
   vec4 cwN = vec4( objectNormal, 0.0 );
   #ifdef USE_INSTANCING
     cwN = instanceMatrix * cwN;
   #endif
-  vCwN = normalize( ( modelMatrix * cwN ).xyz );
+  cwN.xyz = normalize( ( modelMatrix * cwN ).xyz );
+  vCwN = vec3( uFrame.x * cwN.x - uFrame.y * cwN.z, cwN.y, uFrame.y * cwN.x + uFrame.x * cwN.z );
 #else
   vCwN = vec3( 0.0, 1.0, 0.0 );
 #endif
@@ -125,7 +134,10 @@ varying float vGlow;
 varying float vCwY;
 varying vec3 vCwT;
 varying vec3 vCwN;
+varying vec2 vCwUv;
 uniform float uDetail;
+uniform vec4 uPulse;
+uniform vec4 uFlow;
 uniform float uDetailScale;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
@@ -174,6 +186,19 @@ export interface PatchOptions {
   still?: boolean;
   /** Falling water: bright streaks slide down the surface (world height + time, no texture). */
   water?: boolean;
+  /**
+   * Running water on a lit surface: two layers of ripples slide along UV.v (m) at this speed (m/s)
+   * over a slower, darker bed pattern, with thin bright foam lines. 0 = a still, breathing pool.
+   */
+  flow?: number;
+  /** Ripple height for `flow`. */
+  ripple?: number;
+  /** Free-falling sheet (unlit, alpha): strands slide down UV.v (m) and tear apart as they fall. */
+  fall?: boolean;
+  /** Self-lit inlay that carries the relic's pulse: brightens as the pulse front passes its place on the route. */
+  pulse?: boolean;
+  /** Extra tag for the program cache when a caller adds its own chunk. */
+  tag?: string;
 }
 
 /** Patch a built-in material (Lambert / Toon / Basic) with the curve, height fog, haze and glow. */
@@ -191,12 +216,15 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
     u.uHazeColor = WorldUniforms.uHazeColor;
     u.uHaze = haze;
     u.uTime = WorldUniforms.uTime;
-    u.uTrack = WorldUniforms.uTrack;
+    u.uFrame = WorldUniforms.uFrame;
+    u.uPulse = WorldUniforms.uPulse;
+    u.uFlow = { value: new Vector4(o.flow ?? 0, o.ripple ?? 0.5, 0, 0) };
     u.uDetail = detail;
     u.uDetailScale = detailScale;
     u.uSunDir = WorldUniforms.uSunDir;
     u.uSunCol = WorldUniforms.uSunCol;
     const defs = (o.foliage || o.courses) && lit ? '#define CW_NORMAL\n' : '';
+    if (o.flow !== undefined || o.fall) u.uFlow.value.z = 1;
     u.uCourse = { value: o.courses ?? 0.6 };
     shader.vertexShader = defs + VERT_PARS + shader.vertexShader.replace('#include <project_vertex>', vertProject(!o.still));
     let f = FRAG_PARS + shader.fragmentShader.replace('#include <fog_fragment>', FRAG_ATMOS);
@@ -226,11 +254,13 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
         '#include <color_fragment>',
         `#include <color_fragment>
         {
-          vec3 an = abs( normalize( vCwN ) );
+          vec3 cwn = normalize( vCwN );
+          vec3 an = abs( cwn );
           float ch = uCourse;
           float yy = vCwT.y / ch;
           float row = floor( yy );
-          float h = an.x > an.z ? vCwT.z : vCwT.x;
+          // Distance along the wall, whichever way it faces: walls meet the route at every angle now.
+          float h = ( cwn.x * vCwT.z - cwn.z * vCwT.x ) / max( 0.2, length( cwn.xz ) );
           float bl = ch * ( 1.7 + cwHash( vec3( row, 3.1, 0.0 ) ) * 0.8 );
           float hu = h / bl + row * 0.5;
           float v = fract( yy );
@@ -255,10 +285,63 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
         }
         #include <fog_fragment>`,
       );
+    if (o.flow !== undefined && lit) {
+      // Bed pattern and foam in the albedo; the ripples tilt the shading normal (the surfaces are level).
+      f = f.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 cwW = vec3( vCwUv.x * 1.1, vCwUv.y * 0.55 - uTime * uFlow.x * 0.55, uTime * 0.21 );
+        float cwBed = cwNoise( vec3( vCwUv.x * 0.45, vCwUv.y * 0.3 - uTime * uFlow.x * 0.12, 3.7 ) );
+        float cwR0 = cwNoise( cwW * 1.9 ) + 0.5 * cwNoise( cwW * 4.3 + 7.1 );
+        float cwRx = cwNoise( ( cwW + vec3( 0.09, 0.0, 0.0 ) ) * 1.9 ) + 0.5 * cwNoise( ( cwW + vec3( 0.09, 0.0, 0.0 ) ) * 4.3 + 7.1 );
+        float cwRy = cwNoise( ( cwW + vec3( 0.0, 0.09, 0.0 ) ) * 1.9 ) + 0.5 * cwNoise( ( cwW + vec3( 0.0, 0.09, 0.0 ) ) * 4.3 + 7.1 );
+        diffuseColor.rgb *= 0.74 + cwBed * 0.52;
+        float cwFoam = smoothstep( 0.05, 0.0, abs( cwR0 - 0.86 ) ) * ( 0.25 + 0.75 * step( 0.01, uFlow.x ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 1.0, 0.97 ), cwFoam * 0.5 );`,
+      );
+      f = f.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        normal = normalize( normal + ( viewMatrix * vec4( cwRx - cwR0, 0.0, cwRy - cwR0, 0.0 ) ).xyz * ( uFlow.y * 6.0 ) );`,
+      );
+    }
+    if (o.fall)
+      f = f.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float cwV = vCwUv.y;
+          float cwU = ( vCwT.x + vCwT.z ) * 0.7;
+          float cwS = cwNoise( vec3( cwU * 2.6, cwV * 0.3 - uTime * 2.4, 1.3 ) ) * 0.62 + cwNoise( vec3( cwU * 7.5 + 4.0, cwV * 0.75 - uTime * 3.9, 5.1 ) ) * 0.38;
+          // The sheet is whole at the lip and tears into strands, then mist, as it falls.
+          float cwTear = smoothstep( 2.0, 38.0, cwV );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), smoothstep( 0.42, 0.78, cwS ) * 0.75 );
+          diffuseColor.a *= smoothstep( 0.2 + cwTear * 0.32, 0.5 + cwTear * 0.22, cwS + 0.3 ) * ( 1.0 - 0.55 * smoothstep( 20.0, 90.0, cwV ) );
+        }`,
+      );
+    if (o.pulse) {
+      const glowLine = `{
+          float cwD = uPulse.y - vCwT.z;
+          float cwP = uPulse.x - cwD;
+          // A hot front with a tail that cools behind it; the pipe keeps a faint ember once lit.
+          float cwHot = exp( -cwP * cwP * 0.02 ) * step( 0.0, cwP ) + exp( -cwP * cwP * 0.4 ) * step( cwP, 0.0 );
+          float cwLit = smoothstep( 0.0, 6.0, cwP ) * ( 0.55 + 0.25 * sin( uTime * 3.0 + cwD * 0.35 ) );
+          cwPulse = 0.12 + cwHot * 2.6 + cwLit * uPulse.z;
+        }`;
+      f = lit
+        ? f.replace('#include <color_fragment>', `#include <color_fragment>
+float cwPulse = 0.0;
+${glowLine}
+totalEmissiveRadiance += diffuseColor.rgb * cwPulse;`)
+        : f.replace('#include <color_fragment>', `#include <color_fragment>
+float cwPulse = 0.0;
+${glowLine}
+diffuseColor.rgb *= cwPulse;`);
+    }
     if (o.water) f = f.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.78 + 0.3 * smoothstep( 0.35, 0.9, fract( vCwY * 0.11 + uTime * 0.9 + vGlow * 7.0 ) );');
     shader.fragmentShader = f;
   };
   mat.customProgramCacheKey = () =>
-    `canopy-${lit ? 'lit' : 'unlit'}-${o.still ? 'still' : 'bend'}-${o.water ? 'water' : 'dry'}-${o.detail ? 'd' : ''}${o.foliage ? 'f' : ''}${o.glass ? 'g' : ''}${o.courses ? 'c' : ''}`;
+    `canopy-${lit ? 'lit' : 'unlit'}-${o.still ? 'still' : 'bend'}-${o.water ? 'water' : 'dry'}-${o.detail ? 'd' : ''}${o.foliage ? 'f' : ''}${o.glass ? 'g' : ''}${o.courses ? 'c' : ''}${o.flow !== undefined ? 'w' : ''}${o.fall ? 'F' : ''}${o.pulse ? 'p' : ''}${o.tag ?? ''}`;
   return mat;
 }

@@ -19,6 +19,7 @@ import { boulder, rockFormation, type RockAsset } from '../art/Rocks';
 import { cypress, hedge, oak, shrub, stonePine, type PlantAsset } from '../art/Trees';
 import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
+import { Frame } from './Path';
 import { ROUTE } from './Route';
 
 // ---------------------------------------------------------------------------------------------
@@ -503,7 +504,9 @@ export class Landscape {
 
   /** Track distance d sits at z = D − d. */
   update(distance: number): void {
-    this.root.position.z = distance;
+    void distance;
+    this.root.rotation.y = Frame.th;
+    this.root.position.set(-(Frame.x * Frame.cos + Frame.z * Frame.sin), 0, Frame.x * Frame.sin - Frame.z * Frame.cos);
     this.root.visible = distance < 1400;
   }
 }

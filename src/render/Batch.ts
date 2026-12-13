@@ -1,4 +1,7 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type BufferGeometry, type Material } from 'three';
+import { Frame, laneToFrame } from '../world/Path';
+
+const _f = { x: 0, z: 0, ry: 0 };
 
 export interface BatchOptions {
   /** Instances cast into the sun's shadow map. */
@@ -6,11 +9,15 @@ export interface BatchOptions {
   receive?: boolean;
   /** Per-instance tint (multiplies the vertex colours). */
   tint?: boolean;
+  /** Placed in the runner's frame as given (sky, camera-anchored things) instead of along the path. */
+  free?: boolean;
 }
 
 /**
  * Immediate-mode instancing: every frame the owner calls `put()` once per visible copy and the batch
- * draws them all in one call. Matrices are written straight into the instance buffer with inline
+ * draws them all in one call. Positions are lane space (x right of the centre line, z = D − d): each
+ * copy goes through the shared path frame, so on a bend it lands — and turns — exactly where the
+ * simulation's straight coordinates say it is. Matrices are written straight into the instance buffer with inline
  * maths — no Matrix4 / Quaternion objects, nothing allocated per frame — and an empty batch is hidden
  * so it costs no draw call at all.
  */
@@ -19,6 +26,7 @@ export class Batch {
   private n = 0;
   private readonly m: Float32Array;
   private readonly c: Float32Array | null;
+  private readonly free: boolean;
 
   constructor(geometry: BufferGeometry, material: Material, readonly capacity: number, o: BatchOptions = {}) {
     const mesh = new InstancedMesh(geometry, material, capacity);
@@ -29,6 +37,7 @@ export class Batch {
     mesh.receiveShadow = o.receive !== false;
     mesh.count = 0;
     mesh.visible = false;
+    this.free = !!o.free;
     this.m = mesh.instanceMatrix.array as Float32Array;
     if (o.tint) {
       const attr = new InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
@@ -50,6 +59,12 @@ export class Batch {
   /** Translate · yaw · scale. */
   put(x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0): void {
     if (this.n >= this.capacity) return;
+    if (!Frame.straight && !this.free) {
+      laneToFrame(x, z, _f);
+      x = _f.x;
+      z = _f.z;
+      ry += _f.ry;
+    }
     const m = this.m;
     const o = this.n * 16;
     const c = ry === 0 ? 1 : Math.cos(ry);
@@ -100,6 +115,20 @@ export class Batch {
     m[o + 9] = -b * c * sz;
     m[o + 10] = a * c * sz;
     m[o + 11] = 0;
+    if (!Frame.straight && !this.free) {
+      // Yaw the finished basis with the track and move the copy onto the bend.
+      laneToFrame(x, z, _f);
+      x = _f.x;
+      z = _f.z;
+      const yc = Math.cos(_f.ry);
+      const ys = Math.sin(_f.ry);
+      for (let k = 0; k < 12; k += 4) {
+        const vx = m[o + k];
+        const vz = m[o + k + 2];
+        m[o + k] = yc * vx + ys * vz;
+        m[o + k + 2] = -ys * vx + yc * vz;
+      }
+    }
     m[o + 12] = x;
     m[o + 13] = y;
     m[o + 14] = z;
