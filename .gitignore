@@ -5,3 +5,5 @@ dist
 .env*
 *.local
 playtest/
+__pycache__/
+*.blend1
