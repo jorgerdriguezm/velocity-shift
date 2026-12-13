@@ -1,186 +1,183 @@
-import type { RigId } from '../core/GameContext';
+import { CLOAKS, GLIDERS } from './Styles';
 
-/** One of the three active mission slots (or the daily challenge). */
-export interface MissionState {
-  /** Mission definition id (see Missions.ts). */
-  id: string;
-  /** Target for this instance (tiered by rank when the set was rolled). */
-  target: number;
-  /** Lifetime progress for cumulative missions, best single run for "in one run" missions. */
-  progress: number;
-  done: boolean;
-}
+/** A fresh key: the retired subway build's save (`velocity-shift.save.v1`) is left untouched. */
+const KEY = 'velocity-shift.canopy.v1';
 
-export interface DailyState extends MissionState {
-  /** Local date the challenge belongs to (YYYY-MM-DD). */
-  day: string;
-}
-
-export interface RunRecord {
-  score: number;
-  distance: number;
-  /** ms since epoch. */
-  at: number;
-}
+export type QualityMode = 'auto' | 'high' | 'performance';
 
 export interface Settings {
+  master: number;
   music: number;
   sfx: number;
   muted: boolean;
+  quality: QualityMode;
+  shadows: boolean;
+  /** Camera shake scale 0..1. */
+  shake: number;
+  fps: boolean;
+  /** Swipe sensitivity 0..1 (higher = shorter swipes). */
+  swipe: number;
+  haptics: boolean;
 }
 
-export interface LifetimeStats {
-  runs: number;
-  distance: number;
-  coins: number;
-  closeCalls: number;
-  sentinelsDown: number;
+export interface GoalState {
+  /** Index into GOAL_TEMPLATES. */
+  kind: number;
+  /** How many times this template has been completed (scales its target). */
+  tier: number;
+  progress: number;
 }
 
 export interface SaveData {
   v: 1;
   best: number;
-  /** Top five runs, best first. */
-  top: RunRecord[];
-  /** Coins banked across runs (spent on gear mods). */
-  bank: number;
-  /** Permanent mission score multiplier, 1..30. */
+  bestDistance: number;
+  /** Sun-Coins banked across runs. */
+  coins: number;
+  /** Ancient Relics found, ever. */
+  relics: number;
+  /** Relic Shards: spent on styles. */
+  shards: number;
+  /** Expedition Rank multiplier, 1..30. */
   rank: number;
-  /** Mission sets cleared (also seeds the next set). */
-  sets: number;
-  missions: MissionState[];
-  daily: DailyState | null;
-  rig: RigId;
-  /** Gear mods bought, and the one equipped per rig. */
-  mods: { owned: string[]; equipped: Partial<Record<RigId, string>> };
+  goals: GoalState[];
+  /** Completions per goal template. */
+  tiers: number[];
+  goalCursor: number;
+  cloak: string;
+  glider: string;
+  owned: string[];
   settings: Settings;
-  stats: LifetimeStats;
+  runsCompleted: number;
+  /** 0 = first launch (vista + RUN only), 1 = full home page. */
+  onboardingStage: 0 | 1;
+  seen: Record<string, boolean>;
 }
 
-const KEY = 'velocity-shift.save.v1';
-const LEGACY_BEST = 'velocity-shift.bestScore';
-const LEGACY_RIG = 'velocity-shift.rig';
+export const defaultSettings = (): Settings => ({
+  master: 0.8,
+  music: 0.7,
+  sfx: 0.9,
+  muted: false,
+  quality: 'auto',
+  shadows: true,
+  shake: 1,
+  fps: false,
+  swipe: 0.5,
+  haptics: true,
+});
 
-function defaults(): SaveData {
-  return {
-    v: 1,
-    best: 0,
-    top: [],
-    bank: 0,
-    rank: 1,
-    sets: 0,
-    missions: [],
-    daily: null,
-    rig: 'aegis',
-    mods: { owned: [], equipped: {} },
-    settings: { music: 0.7, sfx: 0.85, muted: false },
-    stats: { runs: 0, distance: 0, coins: 0, closeCalls: 0, sentinelsDown: 0 },
-  };
-}
+const fresh = (): SaveData => ({
+  v: 1,
+  best: 0,
+  bestDistance: 0,
+  coins: 0,
+  relics: 0,
+  shards: 0,
+  rank: 1,
+  goals: [],
+  tiers: [],
+  goalCursor: 0,
+  cloak: CLOAKS[0].id,
+  glider: GLIDERS[0].id,
+  owned: [CLOAKS[0].id, GLIDERS[0].id],
+  settings: defaultSettings(),
+  runsCompleted: 0,
+  onboardingStage: 0,
+  seen: {},
+});
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
+const num = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 
-const isRig = (v: unknown): v is RigId => v === 'aegis' || v === 'blink' || v === 'pulse';
-const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-
-/** Parse + sanitise whatever is stored; anything malformed falls back to defaults field by field. */
+/** Rebuild a save from untrusted JSON: every field is range-checked, unknown ones are dropped. */
 function sanitise(raw: unknown): SaveData {
-  const d = defaults();
+  const d = fresh();
   if (!raw || typeof raw !== 'object') return d;
-  const r = raw as Partial<SaveData>;
-  d.best = Math.max(0, Math.floor(num(r.best, 0)));
-  d.top = Array.isArray(r.top)
-    ? r.top.filter((t) => t && typeof t === 'object').map((t) => ({ score: num(t.score, 0), distance: num(t.distance, 0), at: num(t.at, 0) })).slice(0, 5)
-    : [];
-  d.bank = Math.max(0, Math.floor(num(r.bank, 0)));
-  d.rank = Math.min(30, Math.max(1, Math.floor(num(r.rank, 1))));
-  d.sets = Math.max(0, Math.floor(num(r.sets, 0)));
-  const ms = (m: unknown): MissionState | null => {
-    if (!m || typeof m !== 'object') return null;
-    const o = m as MissionState;
-    if (typeof o.id !== 'string') return null;
-    return { id: o.id, target: Math.max(1, num(o.target, 1)), progress: Math.max(0, num(o.progress, 0)), done: !!o.done };
-  };
-  d.missions = Array.isArray(r.missions) ? (r.missions.map(ms).filter(Boolean) as MissionState[]).slice(0, 3) : [];
-  const dl = r.daily ? ms(r.daily) : null;
-  d.daily = dl && typeof (r.daily as DailyState).day === 'string' ? { ...dl, day: (r.daily as DailyState).day } : null;
-  d.rig = isRig(r.rig) ? r.rig : 'aegis';
-  if (r.mods && typeof r.mods === 'object') {
-    d.mods.owned = Array.isArray(r.mods.owned) ? r.mods.owned.filter((s) => typeof s === 'string') : [];
-    const eq = r.mods.equipped ?? {};
-    for (const k of ['aegis', 'blink', 'pulse'] as const) if (typeof eq[k] === 'string' && d.mods.owned.includes(eq[k]!)) d.mods.equipped[k] = eq[k];
+  const r = raw as Record<string, unknown>;
+  d.best = Math.floor(num(r.best, 0, 0, 1e12));
+  d.bestDistance = Math.floor(num(r.bestDistance, 0, 0, 1e9));
+  d.coins = Math.floor(num(r.coins, 0, 0, 1e9));
+  d.relics = Math.floor(num(r.relics, 0, 0, 1e9));
+  d.shards = Math.floor(num(r.shards, 0, 0, 1e9));
+  d.rank = Math.floor(num(r.rank, 1, 1, 30));
+  d.goalCursor = Math.floor(num(r.goalCursor, 0, 0, 1e6));
+  d.runsCompleted = Math.floor(num(r.runsCompleted, 0, 0, 1e9));
+  d.onboardingStage = r.onboardingStage === 1 || d.runsCompleted > 0 ? 1 : 0;
+  if (Array.isArray(r.goals))
+    for (const g of r.goals.slice(0, 3)) {
+      if (!g || typeof g !== 'object') continue;
+      const o = g as Record<string, unknown>;
+      d.goals.push({ kind: Math.floor(num(o.kind, 0, 0, 99)), tier: Math.floor(num(o.tier, 0, 0, 999)), progress: num(o.progress, 0, 0, 1e9) });
+    }
+  if (Array.isArray(r.tiers)) d.tiers = r.tiers.slice(0, 32).map((t) => Math.floor(num(t, 0, 0, 999)));
+  if (Array.isArray(r.owned)) {
+    const known = new Set([...CLOAKS, ...GLIDERS].map((s) => s.id));
+    for (const id of r.owned) if (typeof id === 'string' && known.has(id) && !d.owned.includes(id)) d.owned.push(id);
   }
+  if (typeof r.cloak === 'string' && d.owned.includes(r.cloak) && CLOAKS.some((s) => s.id === r.cloak)) d.cloak = r.cloak;
+  if (typeof r.glider === 'string' && d.owned.includes(r.glider) && GLIDERS.some((s) => s.id === r.glider)) d.glider = r.glider;
   if (r.settings && typeof r.settings === 'object') {
-    d.settings.music = Math.min(1, Math.max(0, num(r.settings.music, d.settings.music)));
-    d.settings.sfx = Math.min(1, Math.max(0, num(r.settings.sfx, d.settings.sfx)));
-    d.settings.muted = !!r.settings.muted;
+    const s = r.settings as Record<string, unknown>;
+    const o = d.settings;
+    o.master = num(s.master, o.master, 0, 1);
+    o.music = num(s.music, o.music, 0, 1);
+    o.sfx = num(s.sfx, o.sfx, 0, 1);
+    o.muted = bool(s.muted, o.muted);
+    o.quality = s.quality === 'high' || s.quality === 'performance' ? s.quality : 'auto';
+    o.shadows = bool(s.shadows, o.shadows);
+    o.shake = num(s.shake, o.shake, 0, 1);
+    o.fps = bool(s.fps, o.fps);
+    o.swipe = num(s.swipe, o.swipe, 0, 1);
+    o.haptics = bool(s.haptics, o.haptics);
   }
-  if (r.stats && typeof r.stats === 'object') {
-    for (const k of Object.keys(d.stats) as (keyof LifetimeStats)[]) d.stats[k] = Math.max(0, num(r.stats[k], 0));
-  }
+  if (r.seen && typeof r.seen === 'object') for (const [k, v] of Object.entries(r.seen as Record<string, unknown>)) if (v === true && k.length < 32) d.seen[k] = true;
   return d;
 }
 
-/**
- * The one persistent blob (versioned JSON in localStorage): best + top runs, banked coins, the
- * permanent mission multiplier, mission + daily progress, rig / gear mods, audio settings and
- * lifetime stats. Writes are explicit (`commit()`), so nothing touches storage in the frame loop.
- * Missing storage (private mode, node tests) just means nothing persists.
- */
+/** localStorage persistence. Every read is sanitised; every failure (private mode, quota) is survivable. */
 export class SaveSystem {
-  data: SaveData;
+  readonly data: SaveData;
 
   constructor() {
-    this.data = this.load();
-  }
-
-  private load(): SaveData {
-    const s = storage();
-    if (!s) return defaults();
+    let raw: unknown = null;
     try {
-      const raw = s.getItem(KEY);
-      if (raw) return sanitise(JSON.parse(raw));
+      const s = localStorage.getItem(KEY);
+      if (s) raw = JSON.parse(s);
     } catch {
-      /* corrupt → defaults */
+      raw = null;
     }
-    // First launch with this format: carry over the Phase 2/3 keys.
-    const d = defaults();
-    d.best = Math.max(0, Math.floor(Number(s.getItem(LEGACY_BEST)) || 0));
-    const rig = s.getItem(LEGACY_RIG);
-    if (isRig(rig)) d.rig = rig;
-    return d;
+    this.data = sanitise(raw);
   }
 
   commit(): void {
-    const s = storage();
-    if (!s) return;
     try {
-      s.setItem(KEY, JSON.stringify(this.data));
+      localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch {
-      /* quota / private mode */
+      /* storage unavailable: the session still works */
     }
   }
 
-  /** Record a finished run; returns its place in the top list (0-based) or −1. */
-  recordRun(score: number, distance: number): number {
+  /** Bank a finished run. Returns whether it set a new best score. */
+  recordRun(score: number, distance: number, coins: number, relics: number): boolean {
     const d = this.data;
-    d.best = Math.max(d.best, score);
-    const rec = { score, distance: Math.floor(distance), at: Date.now() };
-    d.top.push(rec);
-    d.top.sort((a, b) => b.score - a.score);
-    d.top.length = Math.min(d.top.length, 5);
-    return d.top.indexOf(rec);
+    const newBest = score > d.best;
+    if (newBest) d.best = score;
+    if (distance > d.bestDistance) d.bestDistance = distance;
+    d.coins += coins;
+    d.relics += relics;
+    d.shards += relics * 3;
+    d.runsCompleted++;
+    d.onboardingStage = 1;
+    this.commit();
+    return newBest;
   }
 
-  /** Wipe everything (debug / settings). */
+  /** Erase progress but keep the player's settings. Mutates in place so every holder stays valid. */
   reset(): void {
-    this.data = defaults();
+    const keep = this.data.settings;
+    Object.assign(this.data, fresh());
+    this.data.settings = keep;
     this.commit();
   }
 }

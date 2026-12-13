@@ -12,6 +12,12 @@ export const damp = (current: number, target: number, halfLife: number, dt: numb
 
 export const TAU = Math.PI * 2;
 
+/** Stable 0..1 hash of a number (placement variety without storing any state). */
+export const hash1 = (n: number): number => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
 /** Mulberry32 — tiny, fast, seedable. */
 export class Rng {
   private s: number;

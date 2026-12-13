@@ -1,142 +1,51 @@
-import {
-  AdditiveBlending,
-  Color,
-  DoubleSide,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  type ColorRepresentation,
-  type Material,
-} from 'three';
-import type { TextureLibrary, TexSet } from '../graphics/ProceduralTextures';
-import type { MatKey } from '../world/GeometryKit';
-import { applyCurvedWorld } from './CurvedWorld';
+import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Material } from 'three';
+import { patch } from './CurvedWorld';
 
-interface StdOpts {
-  bumpScale?: number;
-  metalness?: number;
-  roughness?: number;
-  envMapIntensity?: number;
-  emissiveIntensity?: number;
-  rim?: boolean;
-  alphaTest?: number;
-  side?: Material['side'];
-}
+const std = (roughness: number, metalness = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
+  new MeshStandardMaterial({ vertexColors: true, roughness, metalness, ...extra });
 
-/** PBR-lite world surface: texture × vertex tint, bump + roughness maps, curved-world projection. */
-export function texturedMaterial(t: TexSet, o: StdOpts = {}): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({
-    map: t.map,
-    vertexColors: true,
-    roughness: o.roughness ?? 1,
-    roughnessMap: t.rough ?? null,
-    bumpMap: t.bump ?? null,
-    bumpScale: o.bumpScale ?? 1,
-    metalness: o.metalness ?? 0,
-    envMapIntensity: o.envMapIntensity ?? 0.55,
-    emissive: t.emissive ? new Color(0xffffff) : new Color(0x000000),
-    emissiveMap: t.emissive ?? null,
-    emissiveIntensity: o.emissiveIntensity ?? 1,
-    alphaTest: o.alphaTest ?? 0,
-  });
-  if (o.side !== undefined) m.side = o.side;
-  return applyCurvedWorld(m, { rim: o.rim });
-}
-
-/** Unlit glow: HDR vertex colours (>1) so only these cross the bloom threshold. */
-export function makeGlowVertexMaterial(): MeshBasicMaterial {
-  return applyCurvedWorld(new MeshBasicMaterial({ vertexColors: true }));
-}
-
-export function makeAdditiveMaterial(): MeshBasicMaterial {
-  return applyCurvedWorld(
-    new MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      fog: true,
-    }),
-  );
-}
-
-export type WorldMaterials = Record<MatKey, Material>;
-
-export function createWorldMaterials(tex: TextureLibrary): WorldMaterials {
-  const signs = applyCurvedWorld(new MeshBasicMaterial({ map: tex.signs.map, color: new Color(2.2, 2.2, 2.2) }));
-  return {
-    gravel: texturedMaterial(tex.gravel, { bumpScale: 2.2 }),
-    trackbed: texturedMaterial(tex.trackbed, { bumpScale: 2 }),
-    wood: texturedMaterial(tex.wood, { bumpScale: 1.6 }),
-    steel: texturedMaterial(tex.steel, { metalness: 0.75, roughness: 0.9, bumpScale: 0.5, envMapIntensity: 1.1 }),
-    concrete: texturedMaterial(tex.concrete, { bumpScale: 1.2 }),
-    tiles: texturedMaterial(tex.tiles, { bumpScale: 1.5 }),
-    stripes: texturedMaterial(tex.stripes, { bumpScale: 0.8 }),
-    brick: texturedMaterial(tex.brick, { bumpScale: 2 }),
-    facadeA: texturedMaterial(tex.facadeA, { bumpScale: 1, emissiveIntensity: 1.6 }),
-    facadeB: texturedMaterial(tex.facadeB, { bumpScale: 0.8, emissiveIntensity: 1.6 }),
-    roof: texturedMaterial(tex.roof, { bumpScale: 1.2 }),
-    metal: texturedMaterial(tex.metal, { metalness: 0.35, roughness: 0.9, bumpScale: 0.6, envMapIntensity: 0.9 }),
-    paint: texturedMaterial(tex.metal, { metalness: 0.1, roughness: 0.85, bumpScale: 0.4, envMapIntensity: 0.7 }),
-    foliage: texturedMaterial(tex.foliage, { bumpScale: 2.5, envMapIntensity: 0.35 }),
-    bark: texturedMaterial(tex.wood, { bumpScale: 2 }),
-    graffiti: texturedMaterial(tex.graffiti, { alphaTest: 0.5, bumpScale: 0, roughness: 0.75, side: DoubleSide }),
-    water: texturedMaterial(tex.water, { roughness: 0.08, metalness: 0.15, bumpScale: 0.5, envMapIntensity: 1.9 }),
-    signs,
-    glass: applyCurvedWorld(
-      new MeshStandardMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.32,
-        roughness: 0.05,
-        metalness: 0.4,
-        envMapIntensity: 2.2,
-        depthWrite: false,
-        side: DoubleSide,
-      }),
-    ),
-    glow: makeGlowVertexMaterial(),
-    additive: makeAdditiveMaterial(),
-  };
-}
-
-// ---------------------------------------------------------------- characters
-
-const charCache = new Map<string, MeshStandardMaterial>();
-
-/** Character / hero-prop material: smooth stylised PBR + Fresnel rim. Cached. */
-export function characterMaterial(
-  color: ColorRepresentation,
-  o: { roughness?: number; metalness?: number; emissive?: ColorRepresentation; emissiveIntensity?: number } = {},
-): MeshStandardMaterial {
-  const key = `${new Color(color).getHexString()}|${o.roughness ?? 0.55}|${o.metalness ?? 0}|${o.emissive ?? ''}|${o.emissiveIntensity ?? 0}`;
-  let m = charCache.get(key);
-  if (!m) {
-    m = applyCurvedWorld(
-      new MeshStandardMaterial({
-        color,
-        roughness: o.roughness ?? 0.55,
-        metalness: o.metalness ?? 0,
-        emissive: o.emissive ?? 0x000000,
-        emissiveIntensity: o.emissiveIntensity ?? 1,
-        envMapIntensity: 0.9,
-      }),
-      { rim: true },
-    );
-    charCache.set(key, m);
-  }
-  return m;
-}
-
-const glowCache = new Map<string, MeshBasicMaterial>();
-
-/** Unlit HDR glow for small emissive parts (visor, heel lights, headlights). */
-export function glowMaterial(color: ColorRepresentation, intensity = 2.5): MeshBasicMaterial {
-  const key = `${new Color(color).getHexString()}|${intensity}`;
-  let m = glowCache.get(key);
-  if (!m) {
-    m = applyCurvedWorld(new MeshBasicMaterial({ color: new Color(color).multiplyScalar(intensity) }));
-    glowCache.set(key, m);
-  }
-  return m;
-}
+/**
+ * Every surface family gets its own response to light, all driven by vertex colour:
+ *
+ *  - stone (limestone, paving, masonry): rough, with two scales of track-space albedo variation so
+ *    no two slabs share a tone and nothing tiles;
+ *  - foliage: soft, with sunlight glowing through the shaded side of a crown;
+ *  - bark / earth: rough with finer variation;
+ *  - brass: metallic, picking up the sky through the image-based light;
+ *  - glass: tinted, reflective, transparent face-on and opaque at grazing angles;
+ *  - cloth / skin (the explorer): matte, no surface noise.
+ *
+ * The image-based light comes from `scene.environment` (a prefiltered copy of the sky), so shaded
+ * sides fall toward the cool sky colour while sunlit sides stay warm.
+ */
+export const Mats = {
+  /** Gameplay props: obstacles, collectibles, the Guardian. */
+  world: patch(std(0.78)),
+  stone: patch(std(0.92, 0, { envMapIntensity: 0.9 }), { detail: 0.2, detailScale: 2.2 }),
+  /** Built stone: walls, piers, the viaduct, the gate — ashlar courses on every vertical face. */
+  masonry: patch(std(0.9, 0, { envMapIntensity: 0.9 }), { detail: 0.14, detailScale: 3, courses: 0.56 }),
+  /** Paving under the runner: finer variation so it reads its own speed. */
+  paving: patch(std(0.88, 0, { envMapIntensity: 0.85 }), { detail: 0.16, detailScale: 0.9 }),
+  rock: patch(std(0.95, 0, { envMapIntensity: 0.9 }), { detail: 0.24, detailScale: 3.5 }),
+  foliage: patch(std(0.88, 0, { envMapIntensity: 0.75 }), { detail: 0.18, detailScale: 1.6, foliage: true }),
+  bark: patch(std(0.95), { detail: 0.22, detailScale: 0.5 }),
+  brass: patch(std(0.36, 0.85, { envMapIntensity: 1.25 })),
+  /** Still water: pools, the river. */
+  pool: patch(std(0.12, 0, { envMapIntensity: 1.4 })),
+  glass: patch(std(0.06, 0.1, { transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.8 }), { glass: true }),
+  /** Far landforms: fog is replaced by a constant blend toward the horizon colour. */
+  far: patch(std(0.95, 0, { fog: false, color: 0x86b6c0 }), { haze: 0.5, detail: 0.12, detailScale: 14 }),
+  landmark: patch(std(0.9, 0, { fog: false }), { haze: 0.34, still: true }),
+  cloud: patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, depthWrite: false }), { lit: false, still: true, haze: 0.08 }),
+  /** Waterfalls: unlit, with streaks sliding down. */
+  water: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false, water: true }),
+  /** The explorer: matte cloth and skin. */
+  cloth: patch(std(0.82, 0, { envMapIntensity: 0.8 })),
+  clothDouble: patch(std(0.82, 0, { side: DoubleSide, envMapIntensity: 0.8 })),
+  /** Kept for systems that ask for the old names. */
+  toon: patch(std(0.8)),
+  toonDouble: patch(std(0.8, 0, { side: DoubleSide })),
+  unlit: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false }),
+  /** Soft contact shadow: black with per-vertex alpha. */
+  blob: patch(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { lit: false }),
+} satisfies Record<string, Material>;

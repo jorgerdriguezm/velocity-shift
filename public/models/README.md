@@ -1,10 +1,9 @@
-# Optional hero models
+# Optional explorer model
 
-Drop these files here and reload — they replace the procedural fallbacks automatically.
+The game ships with a procedural explorer. To use your own character instead, drop a file here and reload:
 
 | File | Contents |
 |---|---|
-| `runner.glb` | Rigged character, ~1.8 m tall (auto-normalised), feet at y = 0, **facing −Z**. Clips named (case-insensitive substring match): `Idle`, `Run`, `Jump`, `Roll`, `Stumble`. |
-| `train.glb`  | One train car, length along Z (auto-normalised to 12 m), wheels at y = 0, front facing −Z. |
+| `explorer.glb` | Rigged character (Mixamo-compatible skeleton), about 1.8 m tall (auto-normalised), feet at y = 0, **facing −Z**. Animation clips are matched by case-insensitive substring: `Idle`, `Run`, `Jump`, `Fall`, `Glide`, `Roll`. |
 
-Draco-compressed GLBs are supported (the decoder is bundled automatically).
+Export as an uncompressed binary glTF (`.glb`) — Draco / meshopt compression is not loaded. If the file is missing or fails to parse, the procedural explorer is used.

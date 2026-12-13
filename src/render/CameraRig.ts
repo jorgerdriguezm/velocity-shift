@@ -1,100 +1,151 @@
-import { Vector3, type PerspectiveCamera } from 'three';
+import { Vector3 } from 'three';
 import { Tuning } from '../config/Tuning';
-import { clamp, damp } from '../core/MathUtil';
-import type { RenderContext } from './RenderContext';
+import { clamp, damp, hash1 } from '../core/MathUtil';
+import type { GameContext } from '../core/Types';
+import type { Renderer } from './Renderer';
+
+export type Showcase = 'none' | 'style';
+
+const T = Tuning.camera;
+const ease = (t: number): number => t * t * (3 - 2 * t);
 
 /**
- * Third-person chase camera.
- * - Follows only part of the player's lateral motion (parallax keeps lanes readable).
- * - Vertical follow is lagged so jumps read as jumps instead of the world bobbing.
- * - Trauma-based shake (offset + roll) with smooth multi-sine noise, FOV scales with speed + kicks.
+ * One camera, two poses, blended by `run.menu`:
+ *
+ *  - the **chase** pose: above and behind the runner, following the floor they stand on (so a jump
+ *    reads as a jump, not as the world dropping), widening its lens with speed;
+ *  - the **hero** pose of the home page: off the runner's shoulder on the cliffside bridge, looking
+ *    out over the canyon to the Sky Conservatory. Opening the style drawer swings it round to face
+ *    the explorer.
+ *
+ * Launching a run is just `run.menu` going 1 → 0 over 550 ms — the same scene, no cut.
  */
 export class CameraRig {
-  private readonly cam: PerspectiveCamera;
+  private readonly pos = new Vector3(0, T.height, T.distance);
+  private readonly look = new Vector3(0, T.lookHeight, -T.lookAhead);
+  private readonly heroPos = new Vector3();
+  private readonly heroLook = new Vector3();
+  private readonly outPos = new Vector3();
+  private readonly outLook = new Vector3();
+  private support = 0;
   private x = 0;
-  private y: number = Tuning.camera.height;
-  private roll = 0;
   private trauma = 0;
   private fovKick = 0;
-  private t = 0;
   private dip = 0;
-  /** Height of what the runner stands on (roofs), followed fully but smoothly. */
-  private base = 0;
-  private readonly look = new Vector3();
-  /** Sustained FOV widening (Overdrive) and roll (wall-run), eased toward their targets. */
-  private extraFov = 0;
-  private extraRoll = 0;
-  private fovTarget = 0;
-  private rollTarget = 0;
+  private time = 0;
+  private showcase: Showcase = 'none';
+  private show = 0;
+  /** Drag-to-orbit on the home page (radians), springing back when released. */
+  private orbit = 0;
+  private orbitHeld = false;
+  shakeScale = 1;
 
-  constructor(private readonly rc: RenderContext) {
-    this.cam = rc.camera;
-  }
+  constructor(private readonly rc: Renderer) {}
 
-  addTrauma(amount: number): void {
-    this.trauma = clamp(this.trauma + amount, 0, 1);
+  addTrauma(v: number): void {
+    this.trauma = Math.min(1, this.trauma + v);
   }
 
   kickFov(deg: number): void {
-    this.fovKick += deg;
+    this.fovKick = Math.max(this.fovKick, deg);
   }
 
-  /** Brief downward dip (landing / slam weight). */
-  addDip(amount: number): void {
-    this.dip += amount;
+  addDip(v: number): void {
+    this.dip = Math.min(0.5, this.dip + v);
   }
 
-  /** Sustained mode offsets: extra FOV (deg) and extra roll (rad). */
-  setExtras(fovDeg: number, roll: number): void {
-    this.fovTarget = fovDeg;
-    this.rollTarget = roll;
+  setShowcase(s: Showcase): void {
+    this.showcase = s;
+  }
+
+  drag(dx: number, held: boolean): void {
+    this.orbitHeld = held;
+    if (held) this.orbit = clamp(this.orbit + dx * 0.006, -0.7, 0.7);
   }
 
   reset(): void {
-    this.extraFov = this.extraRoll = this.fovTarget = this.rollTarget = 0;
+    this.support = 0;
     this.x = 0;
-    this.y = Tuning.camera.height;
-    this.roll = 0;
-    this.trauma = 0;
-    this.fovKick = 0;
-    this.dip = 0;
-    this.base = 0;
+    this.trauma = this.fovKick = this.dip = 0;
   }
 
-  update(realDt: number, playerX: number, playerY: number, supportY: number, bank: number, speedNorm: number): void {
-    const c = Tuning.camera;
-    this.t += realDt;
+  update(ctx: GameContext, realDt: number): void {
+    const rc = this.rc;
+    const p = ctx.player;
+    const run = ctx.run;
+    const dt = Math.min(realDt, 0.05);
+    this.time += dt;
+    const portrait = rc.aspect < 1;
 
-    this.x = damp(this.x, playerX * c.followX, c.followXHalfLife, realDt);
-    // Standing height (train roofs) is followed fully; only a fraction of the jump height on top of
-    // it, lagged — sells verticality without nausea.
-    this.base = damp(this.base, supportY, 0.2, realDt);
-    const targetY = c.height + this.base + Math.max(0, playerY - this.base) * 0.55;
-    this.y = damp(this.y, targetY, c.followYHalfLife, realDt);
-    this.extraRoll = damp(this.extraRoll, this.rollTarget, 0.12, realDt);
-    this.extraFov = damp(this.extraFov, this.fovTarget, 0.3, realDt);
-    this.roll = damp(this.roll, -bank * c.rollFromBank + this.extraRoll, 0.08, realDt);
-    this.dip = damp(this.dip, 0, 0.09, realDt);
+    // ---- Chase pose ---------------------------------------------------------------------------
+    if (p.alive || run.deathCause !== 'fall') this.support = damp(this.support, p.supportY, 0.11, dt);
+    this.x = damp(this.x, p.x * T.followX, 0.07, dt);
+    const air = clamp(p.y - this.support, -3, 8);
+    this.dip = damp(this.dip, 0, 0.09, dt);
+    // A tall phone frame gets its own composition: a higher camera pitched down ~24°, so the horizon
+    // sits in the top quarter, the explorer in the lower middle and the next 30 m of route fill the
+    // rest. Landscape keeps the low, close chase. Aspects in between blend.
+    const k = ease(clamp((1.15 - rc.aspect) / 0.6, 0, 1));
+    const camH = T.height + (6.0 - T.height) * k;
+    const back = T.distance + (6.2 - T.distance) * k;
+    const lookH = T.lookHeight + (1.2 - T.lookHeight) * k;
+    const lookA = T.lookAhead + (4.6 - T.lookAhead) * k;
+    // Follow a jump with most of its height so the whole explorer and the landing stay in frame.
+    this.pos.set(this.x, this.support + camH + air * 0.55 - this.dip, back);
+    this.look.set(p.x * 0.82, this.support + lookH + air * 0.7, -lookA);
+    this.fovKick = damp(this.fovKick, 0, 0.18, dt);
+    const chaseFov = T.fov + run.speedNorm * T.fovSpeed * (run.phase === 'ready' ? 0 : 1) + this.fovKick;
 
-    // Shake
-    this.trauma = Math.max(0, this.trauma - c.shakeDecay * realDt);
-    const s = this.trauma * this.trauma;
-    const n1 = Math.sin(this.t * 37.1) * 0.5 + Math.sin(this.t * 61.7 + 1.3) * 0.3 + Math.sin(this.t * 89.3 + 2.1) * 0.2;
-    const n2 = Math.sin(this.t * 41.9 + 0.7) * 0.5 + Math.sin(this.t * 73.1 + 2.9) * 0.3 + Math.sin(this.t * 97.7 + 0.2) * 0.2;
-    const n3 = Math.sin(this.t * 29.3 + 1.9) * 0.6 + Math.sin(this.t * 53.9 + 0.4) * 0.4;
+    // ---- Hero pose ----------------------------------------------------------------------------
+    const s = (this.show = damp(this.show, this.showcase === 'style' ? 1 : 0, 0.13, dt));
+    if (!this.orbitHeld) this.orbit = damp(this.orbit, 0, 0.35, dt);
+    const sway = Math.sin(this.time * 0.25) * 0.12;
+    // Vista: off the right shoulder, low, the bridge running away to the left of frame.
+    // A phone held upright sees a narrow slice: stand further back and squarer behind the explorer,
+    // looking a little right, so the explorer and the Conservatory both stay in frame.
+    const a = (portrait ? 0.2 : 0.34) + this.orbit + sway * 0.25;
+    const r = portrait ? 7.4 : 5.2;
+    const vx = Math.sin(a) * r;
+    const vz = Math.cos(a) * r;
+    // Style: round in front of the explorer, close.
+    const b = 2.55 + this.orbit;
+    const fx = Math.sin(b) * 3.1;
+    const fz = Math.cos(b) * 3.1;
+    this.heroPos.set(vx + (fx - vx) * s, 1.75 + (1.25 - 1.75) * s + (portrait ? 0.5 : 0), vz + (fz - vz) * s);
+    this.heroLook.set((portrait ? 0.7 : 0.9) * (1 - s), 1.55 + (0.9 - 1.55) * s, -16 * (1 - s));
+    const heroFov = portrait ? 62 - s * 6 : 46 - s * 6;
 
-    const px = this.x + n1 * s * c.shakeMaxOffset;
-    const py = this.y + n2 * s * c.shakeMaxOffset - this.dip;
-    this.cam.position.set(px, py, c.distance);
-    this.look.set(this.x * 0.9 + playerX * 0.08, c.lookHeight + this.base + Math.max(0, playerY - this.base) * 0.35 - this.dip * 0.4, -c.lookAhead);
-    this.cam.lookAt(this.look);
-    this.cam.rotateZ(this.roll + n3 * s * c.shakeMaxRoll);
+    // ---- Blend --------------------------------------------------------------------------------
+    const w = ease(clamp(run.menu, 0, 1));
+    this.outPos.copy(this.pos).lerp(this.heroPos, w);
+    this.outLook.copy(this.look).lerp(this.heroLook, w);
+    // A small rise through the middle of the move gives the launch an arc instead of a slide.
+    this.outPos.y += Math.sin(w * Math.PI) * 0.55;
 
-    this.fovKick = damp(this.fovKick, 0, 0.18, realDt);
-    const fov = this.rc.verticalFovFor(c.fov + c.fovSpeedBonus * Math.min(1, speedNorm) + this.extraFov + this.fovKick);
-    if (Math.abs(fov - this.cam.fov) > 0.01) {
-      this.cam.fov = fov;
-      this.cam.updateProjectionMatrix();
+    this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    const sh = this.trauma * this.trauma * this.shakeScale * (1 - w);
+    if (sh > 0.0005) {
+      const n = this.time * 31;
+      this.outPos.x += (hash1(Math.floor(n)) - 0.5) * 0.5 * sh;
+      this.outPos.y += (hash1(Math.floor(n) + 71) - 0.5) * 0.4 * sh;
     }
+
+    const cam = rc.camera;
+    cam.position.copy(this.outPos);
+    cam.lookAt(this.outLook);
+    cam.rotateZ(-clamp(p.xs.velocity * 0.0035, -0.05, 0.05) * (1 - w));
+    const fov = rc.verticalFovFor(chaseFov) * (1 - w) + heroFov * w;
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    // The style drawer covers the right of the screen: slide the picture left to keep the explorer clear.
+    const off = s * w * (portrait ? 0 : 0.17);
+    const offY = s * w * (portrait ? 0.2 : 0);
+    if (off > 0.001 || offY > 0.001) {
+      const W = rc.canvas.clientWidth || 1;
+      const H = rc.canvas.clientHeight || 1;
+      cam.setViewOffset(W, H, off * W, -offY * H, W, H);
+    } else if (cam.view?.enabled) cam.clearViewOffset();
   }
 }

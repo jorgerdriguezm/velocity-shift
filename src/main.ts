@@ -1,7 +1,10 @@
 import './style.css';
+import { AdventureAudio } from './audio/AdventureAudio';
 import { Game } from './core/Game';
 import { AssetManager } from './graphics/AssetManager';
-import { Loadout } from './ui/Loadout';
+import { Home } from './ui/Home';
+import { Hud } from './ui/Hud';
+import { SettingsPanel } from './ui/Settings';
 
 function hasWebGL2(): boolean {
   try {
@@ -13,68 +16,110 @@ function hasWebGL2(): boolean {
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const overlay = document.getElementById('overlay') as HTMLDivElement;
-  const prompt = overlay.querySelector('.prompt') as HTMLDivElement;
+  const bootEl = document.getElementById('boot') as HTMLDivElement;
+  const bootMsg = bootEl.querySelector('.boot-msg') as HTMLDivElement;
+  const pauseEl = document.getElementById('pause') as HTMLDivElement;
 
   if (!hasWebGL2()) {
-    prompt.textContent = 'WebGL2 is required to run Velocity Shift.';
+    bootMsg.textContent = 'WebGL2 is required to run Velocity Shift.';
     return;
   }
 
   const params = new URLSearchParams(location.search);
   const dbg = params.get('debug');
-  const promptText = prompt.innerHTML;
-  prompt.textContent = 'Loading…';
-  const assets = await new AssetManager().loadAll();
-  const game = new Game(canvas, { overlay: dbg !== null, platforms: dbg === 'platforms', collision: dbg === 'collision', startD: Math.max(0, Number(params.get('from')) || 0) }, assets);
-  prompt.innerHTML = promptText;
+  const assets = new AssetManager();
+  await assets.loadAll();
+  const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets);
+  const bus = game.bus;
 
-  // Title-screen loadout: rig, gear mods, missions, sound.
-  const loadout = new Loadout(overlay.querySelector('.loadout') as HTMLDivElement, {
+  // --- Audio and HUD are frame systems like any other.
+  const audio = new AdventureAudio(bus);
+  audio.setVolumes(game.save.data.settings);
+  const hud = new Hud(document.getElementById('hud') as HTMLDivElement, game);
+  game.extras.push(audio, hud);
+
+  // --- Settings: one press away (gear or Esc) from the home page and the pause card.
+  const settings = new SettingsPanel(document.getElementById('settings') as HTMLDivElement, {
+    get: () => game.save.data.settings,
+    set: (patch) => game.updateSettings(patch),
+    ping: () => {
+      audio.unlock();
+      audio.ping();
+    },
+    resetSave: () => {
+      settings.close();
+      game.resetSave();
+      home.render();
+    },
+    onClose: () => home.render(),
+  });
+
+  // --- Home page: a thin layer of controls over the live island.
+  const home = new Home(document.getElementById('home') as HTMLDivElement, {
     save: game.save,
-    rig: () => game.ctx.run.rig,
-    selectRig: (id) => game.selectRig(id),
-    setSound: (kind, on) => game.setSound(kind, on),
-    ui: (kind) => game.sfx.ui(kind),
+    goals: () => game.goals.report(),
+    launch: () => game.launch(),
+    toggleMute: () => game.toggleMute(),
+    openSettings: () => settings.open(),
+    setStyle: (cloak, glider) => game.setStyle(cloak, glider),
+    ui: (kind) => audio.ui(kind),
+    showcase: (on) => game.cam.setShowcase(on ? 'style' : 'none'),
+    orbit: (dx, held) => game.cam.drag(dx, held),
   });
-  loadout.render();
-  game.onRigChange = () => loadout.render();
-  const openLoadout = (): void => {
-    loadout.render();
-    prompt.innerHTML = promptText;
-    document.body.classList.add('loadout-open');
-    overlay.classList.remove('hidden');
-  };
-  game.onOpenLoadout = openLoadout;
 
+  game.onSettings = () => audio.setVolumes(game.save.data.settings);
+  game.uiBlocked = () => settings.isOpen;
+  game.onEscape = () => {
+    if (settings.isOpen) {
+      settings.close();
+      return true;
+    }
+    if (game.phase === 'ready') {
+      if (game.isLaunching) return true;
+      if (home.openDrawer) home.open(null);
+      else settings.open();
+      return true;
+    }
+    // Nothing to pause on the results card.
+    return game.phase === 'over' || game.phase === 'dead';
+  };
+
+  bus.on('launch', () => home.launchOut());
+  bus.on('home', () => home.show());
   game.onPhaseChange = (phase) => {
-    // The title/pause card; the game-over card is the HUD's.
-    document.body.classList.remove('loadout-open');
-    overlay.classList.toggle('hidden', phase === 'running' || phase === 'dead' || phase === 'over');
-    overlay.classList.toggle('paused', phase === 'paused');
-    if (phase === 'paused') prompt.textContent = 'Paused — press any key or tap to resume';
-    if (phase === 'ready') loadout.render();
-  };
-  // Browsers only allow audio after a gesture: the first press anywhere unlocks it.
-  const unlock = (): void => game.audio.unlock();
-  window.addEventListener('pointerdown', unlock, { capture: true });
-  window.addEventListener('keydown', unlock, { capture: true });
-  window.addEventListener('touchend', unlock, { capture: true });
-  window.addEventListener('pointerup', unlock, { capture: true });
-  game.ctx.input.onAnyPress = () => {
-    if (game.ctx.run.phase !== 'running') game.start();
+    pauseEl.classList.toggle('hidden', phase !== 'paused');
+    if (phase === 'running') home.hide();
+    if (phase !== 'paused' && phase !== 'ready') settings.close();
   };
 
-  overlay.addEventListener('pointerdown', (e) => {
+  // --- Audio unlock: the very first interaction anywhere resumes the AudioContext. There is no
+  // "click to enable sound" step.
+  const unlock = (): void => audio.unlock();
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const) window.addEventListener(type, unlock, { capture: true });
+
+  // --- Pause card: any tap or key resumes (keys are Game's), the buttons are explicit.
+  game.input.onAnyPress = () => {
+    if (game.phase === 'paused' && !settings.isOpen) game.resume();
+  };
+  const pauseAct = (e: Event): void => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pz]');
+    if (!el) return;
+    e.stopPropagation();
     e.preventDefault();
-    game.start();
-  });
+    if (el.dataset.pz === 'settings') settings.open();
+    else game.resume();
+  };
+  pauseEl.addEventListener('pointerdown', pauseAct);
+  pauseEl.addEventListener('click', (e) => e.detail === 0 && pauseAct(e));
 
-  game.run();
+  bus.emit('home', { fromRun: false });
+  game.rc.prewarm();
+  game.start();
+  // The island has rendered behind the boot card by the time it fades.
+  requestAnimationFrame(() => bootEl.classList.add('done'));
+  window.setTimeout(() => bootEl.classList.add('done'), 400);
 
-  if (import.meta.env.DEV || dbg !== null) {
-    (window as unknown as { __vs: Game }).__vs = game;
-  }
+  if (import.meta.env.DEV || dbg !== null) (window as unknown as { __vs: Game }).__vs = game;
 }
 
 void boot();

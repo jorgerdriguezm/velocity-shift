@@ -22,9 +22,8 @@ const KEYMAP: Record<string, Action> = {
   KeyS: 'down',
   Space: 'ability',
   KeyE: 'ability',
+  ShiftLeft: 'ability',
 };
-
-const MENU_KEYS = new Set(['Digit1', 'Digit2', 'Digit3', 'KeyM', 'KeyL', 'F3', 'F4', 'Backquote']);
 
 /**
  * Raw device input → timestamped gameplay actions.
@@ -41,11 +40,21 @@ export class InputManager {
   enabled = false;
   /** Non-gameplay key hooks (pause, debug). */
   onKey: ((code: string) => void) | null = null;
-  /** Fired on any press/tap — used by menus ("press to start"). */
+  /** Fired on any pointer press on the play field (the pause card resumes on it). */
   onAnyPress: (() => void) | null = null;
+  /** Jump keys currently down, and a finger still resting after an up-swipe: both mean "hold to glide". */
+  private readonly jumpKeys = new Set<string>();
+  private touchHold = -1;
+
+  /** Jump is being held (Canopy Glide). */
+  get jumpHeld(): boolean {
+    return this.enabled && (this.jumpKeys.size > 0 || this.touchHold >= 0);
+  }
 
   constructor(private readonly target: HTMLElement) {
     window.addEventListener('keydown', this.keydown, { passive: false });
+    window.addEventListener('keyup', (e) => this.jumpKeys.delete(e.code));
+    window.addEventListener('blur', () => this.releaseHolds());
     target.addEventListener('pointerdown', this.pointerdown, { passive: false });
     target.addEventListener('pointermove', this.pointermove, { passive: false });
     target.addEventListener('pointerup', this.pointerup, { passive: false });
@@ -71,11 +80,17 @@ export class InputManager {
 
   private readonly keydown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Focused form controls keep their own keys: arrows move a slider, Space / Enter press a
+    // button (which then arrives as a click). Esc always gets through.
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (e.code !== 'Escape') {
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (tag === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) return;
+    }
     const a = KEYMAP[e.code];
     if (a || e.code === 'Space') e.preventDefault();
+    if (a === 'jump') this.jumpKeys.add(e.code);
     if (e.repeat) return;
-    // Menu keys (rig select 1–3) must not double as "press any key to start".
-    if (!MENU_KEYS.has(e.code)) this.onAnyPress?.();
     this.onKey?.(e.code);
     if (a) this.emit(a);
   };
@@ -111,12 +126,15 @@ export class InputManager {
     p.fired = true;
     if (a === p.last) return;
     p.last = a;
+    // The finger that swiped up is the one that holds the glider open.
+    this.touchHold = a === 'jump' ? p.id : this.touchHold === p.id ? -1 : this.touchHold;
     this.emit(a);
   };
 
   private readonly pointerup = (e: PointerEvent): void => {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    if (this.touchHold === e.pointerId) this.touchHold = -1;
     if (!p || p.fired) return;
     const now = performance.now();
     if (now - p.t0 > 250) return;
@@ -133,9 +151,16 @@ export class InputManager {
 
   private readonly pointercancel = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId);
+    if (this.touchHold === e.pointerId) this.touchHold = -1;
   };
 
+  private releaseHolds(): void {
+    this.jumpKeys.clear();
+    this.touchHold = -1;
+  }
+
   resetGestures(): void {
+    this.touchHold = -1;
     this.pointers.clear();
     this.queue.length = 0;
   }
