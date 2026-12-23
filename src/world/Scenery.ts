@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry as BG, Color, ConeGeometry, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { blob, softenNormals } from '../art/Kit';
 import { fbm } from '../art/Noise';
-import { rockFormation } from '../art/Rocks';
+import { rockFormation, type RockAsset } from '../art/Rocks';
 import { blossomTree, cypress, oak, shrub, stonePine, type PlantAsset } from '../art/Trees';
 import { hash1 } from '../core/MathUtil';
 import type { FrameTime, GameContext, System } from '../core/Types';
@@ -12,6 +12,7 @@ import { Mats } from '../render/Materials';
 import type { Renderer } from '../render/Renderer';
 import type { SunwaterKit } from '../graphics/SunwaterKit';
 import { PLAN } from './Plan';
+import { CloudMap } from './Sky';
 import { FAR_AQ, World } from './World';
 
 /** The procedural scenery takes over from the authored landscape here. */
@@ -171,15 +172,31 @@ export class Scenery implements System {
     this.world = new World(kit, study);
     this.world.onRaise = () => rc.warm(this.world.root);
     rc.scene.add(this.world.root);
-    const spireRocks = [rockFormation(201, 14, 52, 13, { strata: 5, inset: 0.16, taper: 0.5, block: 0.6, cap: 0.86 }), rockFormation(202, 18, 48, 16, { strata: 4, inset: 0.2, taper: 0.55, block: 0.5, cap: 0.84 })];
-    this.spires = spireRocks.map((r) => new PropBatch(rc, [{ geo: r.geo, mat: Mats.rock }], 60));
-    this.spireLedges = spireRocks.map((r) => r.ledges);
-    this.crowns = [oak(211, 1), stonePine(212, 1), cypress(213, 1), blossomTree(214, 1)].map((p) => new PropBatch(rc, plantParts(p), 260));
-    this.shrubs = new PropBatch(rc, plantParts(shrub(221, 1.3, 0.4)), 420);
-    const mesaRocks = [rockFormation(231, 40, 100, 34, { strata: 6, inset: 0.12, taper: 0.3, block: 0.5, detail: 3 }), rockFormation(232, 48, 110, 40, { strata: 5, inset: 0.15, taper: 0.4, block: 0.55, detail: 3 })];
-    this.mesas = mesaRocks.map((r) => new PropBatch(rc, [{ geo: r.geo, mat: Mats.rock }], 40));
-    this.mesaLedges = mesaRocks.map((r) => r.ledges);
-    this.ridges = new PropBatch(rc, [{ geo: rockFormation(241, 180, 140, 110, { strata: 4, inset: 0.12, taper: 0.6, block: 0.7, detail: 3 }).geo, mat: Mats.far }], 16);
+    // Phase 7: the canyon's spires, mesas, trees and hills are the valley's own models; what is built in code stands in
+    // only if that file did not load.
+    const of = (name: string, lod = ''): { geo: BufferGeometry; mat: Material }[] | null => (kit?.has(name + lod) ? kit.get(name + lod)!.parts : null);
+    const grown = (name: string, make: () => PlantAsset): PropBatch => new PropBatch(rc, of(name, '_LOD1') ?? plantParts(make()), 260);
+    const rock = (name: string, make: () => RockAsset, n: number): { batch: PropBatch; ledges: Vector3[] } => {
+      const parts = of(name);
+      const r = parts ? null : make();
+      return { batch: new PropBatch(rc, parts ?? [{ geo: r!.geo, mat: Mats.rock }], n), ledges: r?.ledges ?? [] };
+    };
+    const spires = [
+      rock('Spire7_A', () => rockFormation(201, 14, 52, 13, { strata: 5, inset: 0.16, taper: 0.5, block: 0.6, cap: 0.86 }), 60),
+      rock('Spire7_B', () => rockFormation(202, 18, 48, 16, { strata: 4, inset: 0.2, taper: 0.55, block: 0.5, cap: 0.84 }), 60),
+    ];
+    this.spires = spires.map((r) => r.batch);
+    this.spireLedges = spires.map((r) => r.ledges);
+    this.crowns = [grown('Oak7_A', () => oak(211, 1)), grown('Pine7', () => stonePine(212, 1)), grown('Cypress7', () => cypress(213, 1)), grown('Bloom7_A', () => blossomTree(214, 1))];
+    this.shrubs = new PropBatch(rc, of('Shrub7_B', '_LOD1') ?? plantParts(shrub(221, 1.3, 0.4)), 420);
+    const mesas = [
+      rock('Mesa7_A', () => rockFormation(231, 40, 100, 34, { strata: 6, inset: 0.12, taper: 0.3, block: 0.5, detail: 3 }), 40),
+      rock('Mesa7_B', () => rockFormation(232, 48, 110, 40, { strata: 5, inset: 0.15, taper: 0.4, block: 0.55, detail: 3 }), 40),
+    ];
+    this.mesas = mesas.map((r) => r.batch);
+    this.mesaLedges = mesas.map((r) => r.ledges);
+    const hill = of('Ridge7_A')?.[0].geo ?? rockFormation(241, 180, 140, 110, { strata: 4, inset: 0.12, taper: 0.6, block: 0.7, detail: 3 }).geo;
+    this.ridges = new PropBatch(rc, [{ geo: hill, mat: Mats.far }], 16);
     this.clouds = rc.batches.add(new Batch(cloud(7), Mats.cloud, 18, { receive: false }));
     rc.scene.add(this.clouds.mesh);
     // Phase 4: towering cumulus over a far blue range, behind everything (the concept's horizon).
@@ -239,7 +256,8 @@ export class Scenery implements System {
           const ry = hash1(id * 4.1) * 6.283;
           const base = -44 * sy - 1.5 - hash1(id * 8.1) * 5;
           this.spires[id & 1].put(x, base, D - d, s, ry, sy);
-          const top = base + (id & 1 ? 48 * 0.84 : 52 * 0.86) * sy - 2.2;
+          // (Where the rock's own turf lies: the valley's models are not as tall as the ones built in code.)
+          const top = base + (this.spireLedges[0].length ? (id & 1 ? 48 * 0.84 : 52 * 0.86) * sy - 2.2 : (id & 1 ? 40.6 : 45.2) * sy);
           this.crowns[Math.floor(hash1(id * 6.6) * 3)].put(x, top, D - d, 0.8 + hash1(id * 9.1) * 0.4, ry);
           if (hash1(id * 2.2) > 0.4) this.shrubs.put(x + 2.4 * s, top + 0.2, D - d + 1.5, 0.9, ry);
           // Phase 4 refinement: green on the spire's own ledges, thickest on its upper half, a flowering tree
@@ -271,11 +289,13 @@ export class Scenery implements System {
     }
 
     // ---- Sky -------------------------------------------------------------------------------------
+    // (Phase 7 paints its clouds on the sky itself; these stand in only if that picture did not load.)
+    const painted = ((CloudMap.value.image as { width?: number } | null)?.width ?? 0) > 8;
     for (let i = 0; i < 12; i++) {
       const span = 3600;
       const x = ((((hash1(i * 3.3) * span + time * (2 + hash1(i * 1.7) * 3)) % span) + span) % span) - span / 2;
       const s = 30 + hash1(i * 5.9) * 42;
-      this.clouds.put(x, 90 + hash1(i * 7.1) * 160, -900 - hash1(i * 9.7) * 1200, s, s * 0.7, s * 0.8, hash1(i) * 3);
+      if (!painted) this.clouds.put(x, 90 + hash1(i * 7.1) * 160, -900 - hash1(i * 9.7) * 1200, s, s * 0.7, s * 0.8, hash1(i) * 3);
     }
     // The far range: a nearer, darker one and a paler one behind it; the towers stand behind both.
     // (Inside the camera's 2600 m far plane.)
@@ -284,7 +304,7 @@ export class Scenery implements System {
     for (let i = 0; i < 5; i++) {
       const x = -1700 + i * 850 + (hash1(i * 4.1) - 0.5) * 300 + Math.sin(time * 0.01 + i) * 40;
       const s = 70 + hash1(i * 2.3) * 50;
-      this.towers.put(x, 70 + hash1(i * 6.1) * 40, -2380 - hash1(i * 8.3) * 120, s, s * (0.9 + hash1(i) * 0.3), s * 0.7, 0);
+      if (!painted) this.towers.put(x, 70 + hash1(i * 6.1) * 40, -2380 - hash1(i * 8.3) * 120, s, s * (0.9 + hash1(i) * 0.3), s * 0.7, 0);
     }
     for (let i = 0; i < 7; i++) {
       const a = time * 0.2 + i * 0.25 + hash1(i) * 0.3;

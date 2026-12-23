@@ -4,13 +4,14 @@ import { fbm, rand } from '../art/Noise';
 import { boulder, rockFormation, type RockAsset } from '../art/Rocks';
 import { blossomTree, cypress, hedge, oak, shrub, stonePine, type PlantAsset } from '../art/Trees';
 import type { SunwaterKit } from '../graphics/SunwaterKit';
-import { WorldUniforms } from '../render/CurvedWorld';
+import { Shade, WorldUniforms } from '../render/CurvedWorld';
 import { SUN_DIR } from '../render/Renderer';
 import { Geo } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import { AXIS_SLIP, AXIS_X, Frame, pathAt, trackToWorld } from './Path';
 import { PLAN } from './Plan';
 import { Flow, Lift, lightShafts, splash, spray, type Emitter, type Shaft, DeckWater } from './Atmos';
+import { Nave } from './Nave';
 import { Stage, type Prop, type PropOptions } from './Stage';
 import { BUTTE, CHANNEL, HOUSE, SHELF, eastWall, groundAt, riverZ, terrainGeometry, zOf } from './Terrain';
 
@@ -21,7 +22,8 @@ interface Part {
   geo: BufferGeometry;
   mat: Material;
 }
-type Asset = Part[];
+/** Something to place many times: parts to instance here, or (Phase 7) a kit piece with levels of its own. */
+type Asset = Part[] | Prop;
 
 const plantAsset = (p: PlantAsset): Asset => (p.bark ? [{ geo: p.bark, mat: Mats.bark }, { geo: p.leaves, mat: Mats.foliage }] : [{ geo: p.leaves, mat: Mats.foliage }]);
 
@@ -33,9 +35,13 @@ const _s = new Vector3();
 
 /** Collects placements per asset and builds one static InstancedMesh per part. */
 class Placer {
-  private readonly map = new Map<Asset, number[]>();
+  private readonly map = new Map<Part[], number[]>();
 
   add(a: Asset, x: number, y: number, z: number, s = 1, ry = 0, sy = s): void {
+    if (!Array.isArray(a)) {
+      a.add(x, y, z, ry, s, sy);
+      return;
+    }
     let list = this.map.get(a);
     if (!list) this.map.set(a, (list = []));
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, ry, 0)), _s.set(s, sy, s));
@@ -305,7 +311,7 @@ export class World {
     }
     this.root.matrixAutoUpdate = true;
     this.root.name = 'world';
-    const ground = new Mesh(terrainGeometry(), Mats.rock);
+    const ground = new Mesh(terrainGeometry(), Mats.ground);
     ground.receiveShadow = true;
     ground.matrixAutoUpdate = false;
     ground.frustumCulled = false;
@@ -342,12 +348,23 @@ export class World {
     this.stage?.build();
     // The glasshouse file streams in behind the first screen: stand it up now if it is already here,
     // otherwise as soon as it lands.
-    if (kit?.loaded.has('glasshouse')) this.raiseHouse();
+    // All of it, or none: the older file landing first would put up pieces that Phase 7 replaces, for good.
+    if (kit?.whole) this.raiseHouse();
     else void kit?.late.then(() => this.raiseHouse());
     if (SHAFTS.length) this.gGarden.add(lightShafts(SHAFTS));
     if (this.emitters.length) this.root.add(spray(this.emitters));
     WorldUniforms.uPulse.value.set(-1e6, AXIS_SLIP, 0, 0);
     this.setWater(true);
+  }
+
+  /**
+   * Phase 7: a tree or bush of the kit, at the fineness its distance asks for; built in code only without that file.
+   * `near` = stands where she passes it (and casts a shadow); otherwise it is landscape.
+   */
+  private grown(name: string, near: boolean, make: () => PlantAsset): Asset {
+    const st = this.stage;
+    if (!st?.kit.has(`${name}_LOD0`)) return plantAsset(make());
+    return near ? st.prop(name, { near: 44, mid: 130, cast: true, shadowRange: 58 }, `${name}@near`) : st.prop(name, { near: 0, mid: 135 }, `${name}@far`);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -357,8 +374,10 @@ export class World {
     const st = this.stage;
     const rr = rand(808);
     if (st) {
-      st.prop('Tree_Trunk', { near: 150, mid: 420 }).add(0, 0, 0);
-      st.prop('Tree_Canopy', { near: 150, mid: 420 }).add(0, 0, 0);
+      // (Phase 7: `near` counts from the piece's own origin at the start, ~26 m short of the trunk.)
+      const n7 = st.kit.has('Border7_A_LOD0');
+      st.prop('Tree_Trunk', n7 ? { near: 70, mid: 170 } : { near: 150, mid: 420 }).add(0, 0, 0);
+      st.prop('Tree_Canopy', n7 ? { near: 70, mid: 170 } : { near: 150, mid: 420 }).add(0, 0, 0);
       st.prop('Tree_SHADOW', { shadowOnly: true, rule: (D) => (D < 150 ? 0 : -1) }).add(0, 0, 0);
       st.prop('RootWall_A', { near: 90, cast: true }).add(-6.6, 0, -30);
       st.prop('RootWall_B', { near: 90, cast: true }).add(6.6, 0, -50, Math.PI);
@@ -366,12 +385,41 @@ export class World {
       // Rills behind railings along both sides of the walk.
       // The module's railing is on its local +X and its water runs toward local −Z: the right-hand
       // run is the same module turned round, with its water running back the other way to match.
-      const rail = st.prop('RillRail', { near: 70, mid: 220, far: 460 });
-      const railR = st.prop('RillRail', { near: 70, mid: 220, far: 460, swap: { Water: 'WaterBack' } }, 'RillRail:right');
+      const rail = st.prop('RillRail', { near: 45, mid: 150, far: 460 });
+      const railR = st.prop('RillRail', { near: 45, mid: 150, far: 460, swap: { Water: 'WaterBack' } }, 'RillRail:right');
+      // Phase 7: what grows in the raised borders, never the same either side of the walk; and beyond them the garden's
+      // terraces, where there used to be lawn.
+      const grow = n7 ? ['A', 'B', 'C'].map((n) => st.prop(`Border7_${n}`, { near: 34, mid: 90, far: 300 })) : null;
+      const turns = [1, 0, 2, 0, 1, 2, 0, 1, 0, 2, 1, 0, 2, 1];
+      if (n7) {
+        const wall = ['A', 'B'].map((n) => st.prop(`Terrace7_${n}`, { near: 50, mid: 130, far: 420 }));
+        for (const [x, z, up, k] of [
+          [-10.2, 4, 0, 0], [-12.6, 14, 0.5, 1],
+          [10.6, 20, 0, 1], [10.6, 9.6, 0, 0], [13.6, 14, 0.85, 1], [10.6, -34, 0, 1], [13.8, -38, 0.85, 0],
+          [-10.2, -46, 0, 1], [-10.2, -56.4, 0, 0], [-13.4, -51, 0.85, 1], [-10.2, -76, 0, 0], [-13.6, -72, 0.85, 1],
+          [10.4, -66, 0, 0], [10.4, -76.4, 0, 1], [13.6, -70, 0.85, 0], [13.6, -81, 0.85, 1],
+        ] as const)
+          wall[k].add(x, up, z, x < 0 ? 0 : Math.PI);
+        // The slope behind the start, seen past her on the Style screen: planted in rows along its steps, low and leafy, so
+        // what stands behind her hat is quiet green and not a bare lawn. (Never in view once she runs.)
+        const row = ['A', 'B'].map((n) => st.prop(`Shrub7_${n}`, { near: 30, mid: 60, far: 260 }, `Shrub7_${n}@slope`));
+        for (let r = 0; r < 13; r++)
+          for (let i = 0; i < 17; i++) {
+            const j = Math.sin(r * 12.9 + i * 78.2) * 43758.5453;
+            const f = j - Math.floor(j);
+            const x = (i - 8) * (4.4 + r * 0.75) + (r % 2) * 2.3 + f * 1.3;
+            const z = 27 + r * (8 + r * 0.32) + f * 2.4;
+            if (Math.abs(x) < 8.5 || f < 0.12) continue;
+            row[Math.abs(x) > 34 && (i + r) % 3 === 0 ? 1 : 0].add(x, groundAt(x, z) - 0.15, z, f * 6.28, 1.5 + r * 0.2 + f * 0.8);
+          }
+      }
       for (let z = 22; z > -84; z -= 8) {
         // Unbroken past the root walls: their toes stop at the trough's outer edge.
         rail.add(-4.75, 0, z);
         railR.add(4.75, 0, z - 8, Math.PI);
+        const i = Math.round((22 - z) / 8);
+        grow?.[turns[i % 14]].add(-4.75, 0, z);
+        grow?.[turns[(i * 3 + 2) % 14]].add(4.75, 0, z - 8, Math.PI);
       }
       const fernA = st.prop('Fern_A', { near: 60, far: 160 });
       const fernB = st.prop('Fern_B', { near: 60, far: 160 });
@@ -381,7 +429,7 @@ export class World {
       for (let i = 0; i < 46; i++) {
         const z = 26 - i * 2.6 - rr() * 1.5;
         const sx = i % 2 ? -1 : 1;
-        const x = sx * (6.2 + rr() * 5.5);
+        const x = sx * (n7 ? 7.3 + rr() * 5.5 : 6.2 + rr() * 5.5);
         const k = rr();
         if (k < 0.34) fernA.add(x, groundAt(x, z), z, rr() * 6.28, 0.5 + rr() * 0.3);
         else if (k < 0.62) fernB.add(x, groundAt(x, z), z, rr() * 6.28, 0.5 + rr() * 0.3);
@@ -399,28 +447,36 @@ export class World {
       if (st.kit.has('Awning_LOD0')) this.plantNursery(st);
       const vineA = st.prop('HangingVine_A', { near: 70, far: 220 });
       // Anchored on the coped wall sections (garden manifest: vineAnchors); +Y of the piece points out of the wall.
-      vineA.add(-6.45, 4.2, -35.2, -Math.PI / 2);
-      vineA.add(6.45, 3.06, -50.2, Math.PI / 2);
+      if (!n7) {
+        vineA.add(-6.45, 4.2, -35.2, -Math.PI / 2);
+        vineA.add(6.45, 3.06, -50.2, Math.PI / 2);
+      }
     }
+    const n7 = !!st?.kit.has('Border7_A_LOD0');
 
     // Old masonry the garden grew around: a ruined colonnade and wall ends, kept well off the walk.
-    stone.add(Mats.masonry, ruinWall(3, 8, 3.2), -17, 0, -44, 0.15);
-    stone.add(Mats.masonry, ruinWall(4, 16, 5.2, 0.9, true), 12.5, 0, -72, Math.PI / 2 + 0.04);
-    stone.add(Mats.masonry, ruinWall(7, 12, 5.8, 1, true), 14, 0, -4, Math.PI / 2 - 0.1);
+    // (Phase 7: kept terraces stand here instead.)
+    if (!n7) {
+      stone.add(Mats.masonry, ruinWall(3, 8, 3.2), -17, 0, -44, 0.15);
+      stone.add(Mats.masonry, ruinWall(4, 16, 5.2, 0.9, true), 12.5, 0, -72, Math.PI / 2 + 0.04);
+      stone.add(Mats.masonry, ruinWall(7, 12, 5.8, 1, true), 14, 0, -4, Math.PI / 2 - 0.1);
+    }
     // Phase 4: behind the start the nursery takes the place of this wall end, and on the right of the walk its
     // second awning takes the place of three of the columns (`plantNursery`).
     const nursery = !!st?.kit.has('Awning_LOD0');
     if (!nursery) stone.add(Mats.masonry, ruinWall(6, 10, 3.6), -9.5, 0, 16, Math.PI / 2);
-    for (let i = 0; i < (nursery ? 1 : 4); i++) stone.add(Mats.stone, column(10 + i, [5.6, 3.1, 4.4, 1.6][i]), 9.4, 0, -12 - i * 4.2);
-    for (let i = 0; i < 3; i++) stone.add(Mats.stone, column(20 + i, [2.4, 6.2, 3.8][i]), -9.6, 0, -66 - i * 4.6);
-    stone.add(Mats.stone, fallenDrums(41), 11.5, 0, -28.5, 0.4);
-    stone.add(Mats.stone, fallenDrums(42), -11, 0, -80, 2.1);
+    for (let i = 0; i < (n7 ? 0 : nursery ? 1 : 4); i++) stone.add(Mats.stone, column(10 + i, [5.6, 3.1, 4.4, 1.6][i]), 9.4, 0, -12 - i * 4.2);
+    for (let i = 0; i < (n7 ? 0 : 3); i++) stone.add(Mats.stone, column(20 + i, [2.4, 6.2, 3.8][i]), -9.6, 0, -66 - i * 4.6);
+    if (!n7) {
+      stone.add(Mats.stone, fallenDrums(41), 11.5, 0, -28.5, 0.4);
+      stone.add(Mats.stone, fallenDrums(42), -11, 0, -80, 2.1);
+    }
 
     // Planting: cypress spears and pines for silhouette behind the tree, oaks further out.
-    const oaks = [oak(11), oak(12), oak(13)].map(plantAsset);
-    const pines = [stonePine(31), stonePine(32)].map(plantAsset);
-    const cyps = [cypress(41, 2), cypress(42, 2)].map(plantAsset);
-    const shrubs = [shrub(51, 1), shrub(52, 1.2, 0.5), shrub(53, 0.9, 0.9), shrub(54, 1.4)].map(plantAsset);
+    const oaks = [this.grown('Oak7_A', true, () => oak(11)), this.grown('Oak7_B', true, () => oak(12)), this.grown('Bloom7_A', true, () => blossomTree(13))];
+    const pines = [this.grown('Pine7', true, () => stonePine(31)), this.grown('Pine7', true, () => stonePine(32))];
+    const cyps = [this.grown('Cypress7', true, () => cypress(41, 2)), this.grown('Cypress7', true, () => cypress(42, 2))];
+    const shrubs = [this.grown('Shrub7_A', true, () => shrub(51, 1)), this.grown('Shrub7_B', true, () => shrub(52, 1.2, 0.5)), this.grown('Shrub7_B', true, () => shrub(53, 0.9, 0.9)), this.grown('Shrub7_A', true, () => shrub(54, 1.4))];
     const hedgeA: Asset = [{ geo: hedge(10, 1.3, 1.2, 61), mat: Mats.foliage }];
     const lampA = lamp();
     const lampAsset: Asset = [
@@ -455,7 +511,7 @@ export class World {
       [-7.6, 50],
       [7.6, 46],
     ] as const)
-      near.add(hedgeA, x, -0.05, z, 1, Math.PI / 2);
+      if (!n7) near.add(hedgeA, x, -0.05, z, 1, Math.PI / 2);
     for (let i = 0; i < 16; i++) {
       const z = 44 - rr() * 130;
       const x = (rr() < 0.5 ? -1 : 1) * (12 + rr() * 14);
@@ -518,9 +574,11 @@ export class World {
     ] as const)
       (k ? treeB : treeA).add(x, groundAt(x, z) - 0.04, z, r, s);
     // Right of the walk, between the column and the old wall end: a second awning, beds and trees.
-    const B = { x: 14.6, z: -22, ry: -Math.PI / 2 };
+    const n7 = st.kit.has('Border7_A_LOD0');
+    const B = { x: n7 ? 9.3 : 14.6, z: -20.5, ry: -Math.PI / 2 };
     awning.add(B.x, groundAt(B.x, B.z) - 0.05, B.z, B.ry);
     for (const lx of [-1.4, 1.4]) {
+      if (n7) break;
       const [x, z] = under(B.x, B.z, B.ry, lx, 1.45);
       bench.add(x, groundAt(x, z) - 0.03, z, B.ry);
     }
@@ -535,6 +593,14 @@ export class World {
     // Phase 4 refinement: two working groups by the rails, past the root walls, where the running camera looks.
     // A phone held upright sees only a narrow slice beside the walk; from the start these stand in it for the
     // first forty metres. Each pairs stepped beds and a bench of seedlings with lifted trees and an old bed.
+    if (n7) {
+      // Phase 7: the terraces carry this stretch; two pairs of potted standards mark the turn to the gate.
+      treeA.add(-7.6, groundAt(-7.6, -66) - 0.04, -66, 0.7, 1.05);
+      treeB.add(8.0, groundAt(8.0, -59.6) - 0.04, -59.6, 1.9, 1);
+      treeB.add(-7.7, groundAt(-7.7, -82) - 0.04, -82, 3.6, 0.98);
+      treeA.add(7.8, groundAt(7.8, -82) - 0.04, -82, 5.2, 1);
+      return;
+    }
     beds.add(-9.0, groundAt(-9.0, -55.8) - 0.03, -55.8, Math.PI / 2);
     treeA.add(-11.2, groundAt(-11.2, -59.6) - 0.04, -59.6, 0.7, 1.05);
     treeB.add(-10.6, groundAt(-10.6, -66.0) - 0.04, -66.0, 3.6, 0.95);
@@ -551,24 +617,30 @@ export class World {
   private buildGorge(far: Placer, water: Merger): void {
     const st = this.stage;
     const rr = rand(4242);
-    const cliffs: RockAsset[] = [
+    const rocks = st?.kit.has('Cliff7_A_LOD0') ? ['A', 'B', 'C'].map((n) => st.prop(`Cliff7_${n}`, { near: 90, mid: 210 })) : null;
+    const cliffs: RockAsset[] = rocks ? [] : [
       rockFormation(101, 26, 80, 22, { strata: 6, inset: 0.1, taper: 0.3, block: 0.5 }),
       rockFormation(102, 32, 82, 26, { strata: 5, inset: 0.14, taper: 0.22, block: 0.45 }),
       rockFormation(103, 22, 78, 20, { strata: 7, inset: 0.08, taper: 0.35, block: 0.55 }),
       rockFormation(104, 36, 90, 30, { strata: 6, inset: 0.12, taper: 0.4, block: 0.5 }),
     ];
     const cliffA: Asset[] = cliffs.map((r) => [{ geo: r.geo, mat: Mats.rock }]);
-    const oaksLo = [oak(21, 1), oak(22, 1), oak(23, 1)].map(plantAsset);
-    const pinesLo = [stonePine(33, 1)].map(plantAsset);
-    const cypsLo = [cypress(43, 1)].map(plantAsset);
-    const shrubs = [shrub(51, 1), shrub(52, 1.2, 0.5)].map(plantAsset);
-    const blooms = [blossomTree(27, 1), blossomTree(28, 1)].map(plantAsset);
+    const oaksLo = [this.grown('Oak7_A', false, () => oak(21, 1)), this.grown('Oak7_B', false, () => oak(22, 1)), this.grown('Oak7_A', false, () => oak(23, 1))];
+    const pinesLo = [this.grown('Pine7', false, () => stonePine(33, 1))];
+    const cypsLo = [this.grown('Cypress7', false, () => cypress(43, 1))];
+    const shrubs = [this.grown('Shrub7_A', false, () => shrub(51, 1)), this.grown('Shrub7_B', false, () => shrub(52, 1.2, 0.5))];
+    const blooms = [this.grown('Bloom7_A', false, () => blossomTree(27, 1)), this.grown('Bloom7_B', false, () => blossomTree(28, 1))];
     const topOf = (r: RockAsset): number => {
       r.geo.computeBoundingBox();
       return r.geo.boundingBox!.max.y;
     };
     /** Stand a formation against a cliff so its top sits just under the ground there, and plant its ledges. */
     const cliff = (i: number, x: number, z: number, topY: number, s: number, ry: number, seed: number): void => {
+      if (rocks) {
+        // (Phase 7: these carry their planting themselves. Their turf tops stand 60–63 m over their feet.)
+        rocks[i % 3].add(x, topY - [62.8, 60.8, 58.8][i % 3] * s, z, ry, s);
+        return;
+      }
       const r = cliffs[i];
       const y = topY - topOf(r) * s;
       far.add(cliffA[i], x, y, z, s, ry, s);
@@ -623,7 +695,7 @@ export class World {
       cliff((i + 1) % 4, x, z, groundAt(x + 8, z) - 3, 1.05 + (i % 2) * 0.15, i * 1.3 + 2, 600 + i);
     }
     if (st && ledges) {
-      const hazed = { Rock: 'RockHaze', Moss: 'MossHaze', FoliageJade: 'FoliageHaze' };
+      const hazed = { Rock: 'RockHaze', Moss: 'MossHaze', FoliageJade: 'FoliageHaze', Crag: 'CragHaze', Crown: 'CrownHaze' };
       const la = st.prop('Ledge_A', { near: 4000, swap: hazed }, 'Ledge_A@east');
       const lb = st.prop('Ledge_B', { near: 4000, swap: hazed }, 'Ledge_B@east');
       for (const [p, z, dx, top, ry, sc] of EAST_LEDGES) {
@@ -684,8 +756,20 @@ export class World {
       ] as const)
         towers[k].add(x, Math.max(-150, groundAt(x, z)) - 6, z, ry, s);
     }
+    // Phase 7: garden shelves standing out of the gorge's west side, one stack close to the crossing, one a step back.
+    if (st?.kit.has('Shelf7_A_LOD0')) {
+      const big = st.prop('Shelf7_A', { near: 95, mid: 200 });
+      const small = st.prop('Shelf7_B', { near: 95, mid: 200 });
+      const stack = (x: number, z: number, k: number, top: number, s: number, ry: number, list: readonly (readonly [number, number, number, number])[]): void => {
+        rocks?.[k].add(x, top - [62.8, 60.8, 58.8][k] * s, z, ry, s);
+        list.forEach(([y, a, r, sc], i) => (i % 2 ? small : big).add(x + Math.sin(a) * r, y, z + Math.cos(a) * r, a, sc));
+      };
+      stack(AXIS_X - 33, zOf(296), 1, 9.5, 0.62, 0.6, [[4.6, 0.95, 7.6, 0.92], [-1.8, 0.5, 8.2, 1.1], [-7.4, 1.15, 8.4, 1.05], [-15, 0.6, 9, 1.4]]);
+      stack(AXIS_X - 62, zOf(352), 0, 20, 0.9, 2.2, [[13, 0.7, 10.2, 1.25], [5.5, 1.1, 10.6, 1.5], [-4, 0.5, 11, 1.5]]);
+    }
     // Far ridges, layered into the haze: only ahead and to the east; the west stays open sky.
-    const ridges = [rockFormation(121, 160, 150, 90, { strata: 5, inset: 0.12, taper: 0.5, block: 0.6, detail: 3 }), rockFormation(122, 220, 120, 120, { strata: 4, inset: 0.15, taper: 0.6, block: 0.7, detail: 3 })];
+    const hills = ['A', 'B'].map((n) => st?.kit.has(`Ridge7_${n}`) && st.kit.get(`Ridge7_${n}`)!.parts[0].geo);
+    const ridges = hills[0] && hills[1] ? [{ geo: hills[0] }, { geo: hills[1] }] : [rockFormation(121, 160, 150, 90, { strata: 5, inset: 0.12, taper: 0.5, block: 0.6, detail: 3 }), rockFormation(122, 220, 120, 120, { strata: 4, inset: 0.15, taper: 0.6, block: 0.7, detail: 3 })];
     const ridgeA: Asset[] = ridges.map((r) => [{ geo: r.geo, mat: Mats.far }]);
     (
       [
@@ -722,7 +806,7 @@ export class World {
     }
 
     // Water, third layer: the river on the gorge floor.
-    water.add(this.water, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.7, 7.5, 150, this.tone[0], this.tone[1]), 0, 0, 0);
+    water.add(this.water, ribbon((t) => -330 + t * 430, riverZ, () => PLAN.valleyY - 1.2, 10.5, 150, this.tone[0], this.tone[1]), 0, 0, 0);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -756,8 +840,26 @@ export class World {
       pier.add(x, 0, z, yaw);
       const g = groundAt(x, z);
       // Out over the gorge the pier comes down onto living rock a third of the way up the wall.
-      if (g < -30) feet[footN % 3].add(x, Math.min(-26, g + 34 + (footN % 3) * 5), z, footN * 2.1, 1 + (footN % 2) * 0.15);
+      if (g < -30) {
+        const top = Math.min(-26, g + 34 + (footN % 3) * 5);
+        feet[footN % 3].add(x, top, z, footN * 2.1, 1 + (footN % 2) * 0.15);
+        tops.push({ x, z, top });
+      }
       footN++;
+    };
+    // Phase 7: every fall is cut to the height it falls, onto the rock a pier stands on or the valley's floor, and lands
+    // in a pool of its own among boulders.
+    const tops: { x: number; z: number; top: number }[] = [];
+    const pools = st.kit.has('FallPool7_LOD0') ? st.prop('FallPool7', { near: 70, mid: 150, far: 420 }) : null;
+    const landing = (len: number, at: number, x: number, z: number, yaw: number): void => {
+      const lip = CHANNEL_Y - 2.6;
+      let y = groundAt(x, z);
+      for (const t of tops) if (Math.hypot(t.x - x, t.z - z) < 8.5) y = Math.max(y, t.top + 0.5);
+      if (!pools) return void (len === 90 ? fall90 : len === 45 ? fall45 : fall20)(at).add(x, lip, z, yaw);
+      const drop = lip - y - 0.3;
+      const own = drop > 62 ? 90 : drop > 30 ? 45 : 20;
+      (own === 90 ? fall90 : own === 45 ? fall45 : fall20)(at).add(x, lip, z, yaw, 1, drop / own);
+      pools.add(x - Math.sin(yaw) * 1.6, y, z - Math.cos(yaw) * 1.6, yaw * 3 + x, drop > 40 ? 1.35 : 1.1);
     };
     /** A run of bays from (x, z) along the direction (ux, uz); returns the far end. */
     const run = (x: number, z: number, ux: number, uz: number, yaw: number, bays: readonly number[], onBay?: (i: number, cx: number, cz: number, len: number) => void): { x: number; z: number } => {
@@ -811,7 +913,7 @@ export class World {
         // fall to start once the wheel turns, to the right of the arch while she is still approaching it.
         const at = S_HEAD + 12 + 12 + 9 - 3;
         spill(at).add(cx + f.x * HALF_DEPTH - AX * 3, CHANNEL_Y, cz + f.z * HALF_DEPTH - AZ * 3, f.yaw);
-        fall90(at + 1).add(cx + f.x * (HALF_DEPTH + 1.1) - AX * 3, CHANNEL_Y - 2.6, cz + f.z * (HALF_DEPTH + 1.1) - AZ * 3, f.yaw);
+        landing(90, at + 1, cx + f.x * (HALF_DEPTH + 1.1) - AX * 3, cz + f.z * (HALF_DEPTH + 1.1) - AZ * 3, f.yaw);
       }
     });
     // The head of the channel: a closure block on the terminal pier, where the lift's flume comes in.
@@ -828,7 +930,7 @@ export class World {
       const at = S_TOWER + Math.hypot(cx - TOWER.x, cz - TOWER.z);
       if (i === 1 || i === 3 || i === 5) {
         spill(at).add(cx + gorge.x * HALF_DEPTH, CHANNEL_Y, cz + gorge.z * HALF_DEPTH, gorge.yaw);
-        (i === 3 ? fall45 : fall90)(at + 1).add(cx + gorge.x * (HALF_DEPTH + 1.1), CHANNEL_Y - 2.6, cz + gorge.z * (HALF_DEPTH + 1.1), gorge.yaw);
+        landing(i === 3 ? 45 : 90, at + 1, cx + gorge.x * (HALF_DEPTH + 1.1), cz + gorge.z * (HALF_DEPTH + 1.1), gorge.yaw);
       }
       if (i === 2) leak(1, at + len / 2).add(cx + gorge.x * HALF_DEPTH + (BX * len) / 2, LEAK_Y, cz + gorge.z * HALF_DEPTH + (BZ * len) / 2, gorge.yaw);
     });
@@ -848,7 +950,8 @@ export class World {
           const px = cx + CX3 * o;
           const pz = cz + CZ3 * o;
           spill(at + o).add(px + south.x * HALF_DEPTH, CHANNEL_Y, pz + south.z * HALF_DEPTH, south.yaw);
-          (o === 0 ? fall45 : fall20)(at + o + 1).add(px + south.x * (HALF_DEPTH + 1.1), CHANNEL_Y - 2.6, pz + south.z * (HALF_DEPTH + 1.1), south.yaw);
+          // Phase 7: all three come down to the shelf, each into a pool; none stops against the wall.
+          landing(o === 0 ? 45 : 20, at + o + 1, px + south.x * (HALF_DEPTH + 1.1), pz + south.z * (HALF_DEPTH + 1.1), south.yaw);
         }
         const fx = cx + south.x * (HALF_DEPTH + 2.5);
         const fz = cz + south.z * (HALF_DEPTH + 2.5);
@@ -932,11 +1035,11 @@ export class World {
       const o = { rule };
       // Seen from 150–350 m, only stone, water, leaves, petals and the piers' warm caps and banners read: the brass,
       // patina, small tiles and moss of the near kit are a pixel or less there, and each is a draw of its own.
-      const STONE = ['LimestoneCarved', 'Limestone'];
-      const fPier = st.prop('AqPier', { ...o, keep: [...STONE, 'Copper', 'CoralFabric'] }, 'AqPier@far');
+      const STONE = ['LimestoneCarved', 'Limestone', 'Ashlar', 'Trim'];
+      const fPier = st.prop('AqPier', { ...o, keep: [...STONE, 'Copper', 'CoralFabric', 'Teal', 'Banner'] }, 'AqPier@far');
       // (One kind of bay, foot and bloom: every kind of piece is a draw per material, however many copies.)
-      const fBay = st.prop('AqBay18', { ...o, keep: [...STONE, 'TileTurquoise', 'Water'] }, 'AqBay18@far');
-      const fFoot = st.prop('RockFoot_B', { ...o, keep: ['Rock'] }, 'RockFoot_B@far');
+      const fBay = st.prop('AqBay18', { ...o, keep: [...STONE, 'TileTurquoise', 'Tile7', 'Water'] }, 'AqBay18@far');
+      const fFoot = st.prop('RockFoot_B', { ...o, keep: ['Rock', 'Crag'] }, 'RockFoot_B@far');
       const fStand = (x: number, z: number): void => {
         fPier.add(x, 0, z, 0);
         const g = groundAt(x, z);
@@ -953,7 +1056,7 @@ export class World {
         s0 += len;
         fStand(x0 + s0, zA);
         const f = faceN(0, -1);
-        const bloomA = st.prop('Blooms_A', { ...o, keep: ['Petal'] }, 'Blooms_A@far');
+        const bloomA = st.prop('Blooms_A', { ...o, keep: ['Petal', 'Flora', 'Crown'] }, 'Blooms_A@far');
         const bloomB = bloomA;
         const leafy = st.prop('BroadLeaf_A', o, 'BroadLeaf_A@far');
         const vine = st.prop('HangingVine_B', o, 'HangingVine_B@far');
@@ -965,7 +1068,7 @@ export class World {
         }
         if (i === 0) {
           const at = S_END + FAR_AQ.wait;
-          const sp = st.prop('AqSpillway', { ...o, keep: ['LimestoneCarved', ...WET] }, 'AqSpillway@far');
+          const sp = st.prop('AqSpillway', { ...o, keep: ['LimestoneCarved', 'Ashlar', 'Trim', ...WET] }, 'AqSpillway@far');
           const fl = st.prop('AqFall90', o, 'AqFall90@far');
           this.gates.push({ at, on: null, set: (on) => (sp.mute(WET, !on), fl.mute(WET, !on)) });
           sp.add(cx - 2, CHANNEL_Y, cz + f.z * HALF_DEPTH, f.yaw);
@@ -1064,10 +1167,20 @@ export class World {
       strip(dA - 0.3, dB + 0.3, CHANNEL.bed + 0.34, 27, 84 + sx);
       strip(dB + 0.3, PLAN.gate - 6, 4.8, 27, 87 + sx);
     }
-    stone.add(Mats.stone, balustrade(22, 7), X + 16, 0, zL - 0.2, Math.PI / 2);
-    stone.add(Mats.stone, balustrade(22, 8), X - 16, 0, zL - 0.2, Math.PI / 2);
-    stone.add(Mats.stone, balustrade(120, 9), X + 27.3, 0, (zL + zG) / 2 + 8);
-    stone.add(Mats.stone, balustrade(96, 10), X - 27.3, 0, (zL + zG) / 2 + 20);
+    const t7 = !!st?.kit.has('TerraceBed7_A_LOD0');
+    if (st && t7) {
+      // Phase 7: panelled posts and turned balusters, as on the crossing.
+      const edge = st.prop('Balustrade7', { near: 34, mid: 110, far: 420 });
+      for (const sx of [-1, 1]) {
+        for (let x = 7; x < 27; x += 4) edge.add(X + sx * x, 0, zL - 0.35, sx > 0 ? Math.PI / 2 : -Math.PI / 2);
+        for (let k = 0; k < (sx > 0 ? 29 : 24); k++) edge.add(X + sx * 27.3, 0, zL - 2.6 - k * 4, 0);
+      }
+    } else {
+      stone.add(Mats.stone, balustrade(22, 7), X + 16, 0, zL - 0.2, Math.PI / 2);
+      stone.add(Mats.stone, balustrade(22, 8), X - 16, 0, zL - 0.2, Math.PI / 2);
+      stone.add(Mats.stone, balustrade(120, 9), X + 27.3, 0, (zL + zG) / 2 + 8);
+      stone.add(Mats.stone, balustrade(96, 10), X - 27.3, 0, (zL + zG) / 2 + 20);
+    }
 
     // The aqueduct's water runs down a glazed channel on each side of the walk, from the landing to the
     // portico, and on in narrow rills through the gate's water arches. The stone is always there; the water
@@ -1138,8 +1251,9 @@ export class World {
       this.bloom = bloom;
       // Phase 4 refinement: the planters stand in groups (pairs 7–8 m apart, then a longer reach of open channel),
       // each side to its own rhythm, instead of one every 12 m down both sides.
+      // Phase 7: threes and pairs about a tree, then twenty-odd metres of quiet water.
       for (const sx of [-1, 1])
-        for (const d of rhythm(dA + (sx < 0 ? 15 : 19), dB - 4, sx < 0 ? [7, 17, 8, 15] : [8, 15, 7, 19])) {
+        for (const d of t7 ? rhythm(dA + (sx < 0 ? 9 : 18), dB - 4, sx < 0 ? [4.4, 4.4, 22, 4.6, 24] : [4.6, 23, 4.4, 4.4, 21]) : rhythm(dA + (sx < 0 ? 15 : 19), dB - 4, sx < 0 ? [7, 17, 8, 15] : [8, 15, 7, 19])) {
           const px = X + sx * PLANTER_X;
           const pz = zOf(d);
           const yaw = sx > 0 ? 0 : SPOUT_YAW_L;
@@ -1162,7 +1276,23 @@ export class World {
       const bed = st.prop('FlowerBed_A', { near: 70, far: 210 });
       const shrubsK = [st.prop('Shrub_Jade_A', { near: 70, far: 260 }), st.prop('Shrub_Jade_B', { near: 70, far: 260 })];
       // The beds beyond each channel: a low front of flowers along the wall, ferns behind, shrubs at the back.
-      for (const sx of [-1, 1])
+      // (Phase 7: two planted steps, in lengths that go with the fountains; only what opens with the water is separate.)
+      if (t7) {
+        const beds = ['A', 'B', 'C'].map((n) => st.prop(`TerraceBed7_${n}`, { near: 34, mid: 95, far: 320 }));
+        for (const sx of [-1, 1])
+          for (let d = dA, i = 0; d < dB - 1; d += 8, i++) {
+            const v = (sx < 0 ? [0, 2, 1, 1, 0, 2, 1] : [1, 1, 0, 2, 1, 1, 2, 0])[i % (sx < 0 ? 7 : 8)];
+            if (sx > 0) beds[v].add(X, 0, zOf(d), 0);
+            else beds[v].add(X, 0, zOf(d + 8), Math.PI);
+            for (let k = 0; k < (v === 1 ? 1 : 2) && this.bloom; k++) this.bloom(1, X + sx * (10.7 + rr() * 0.3), 0.62 + rr() * 0.12, zOf(d + 2 + k * 3.6 + rr() * 1.2), rr() * 6.28, 1.05 + rr() * 0.4, d + 3, 0.2 + rr() * 0.7);
+          }
+        // Clipped oranges on the open paving, in twos; low planted walls where the lawn used to begin.
+        const citrus = st.prop('Citrus7', { near: 40, mid: 110, far: 330, cast: true, shadowRange: 50 });
+        for (const [x, d] of [[-17.2, 351], [-21.6, 354], [17.4, 372], [21.8, 375], [-17.2, 383], [-21.4, 380], [17.2, 409], [21.6, 412], [-17.6, 415], [-21.8, 418], [-14.8, 447], [14.8, 447], [-14.8, 470], [14.8, 470]] as const) citrus.add(X + x, 0, zOf(d), 0);
+        const wall = ['A', 'B'].map((n) => st.prop(`Terrace7_${n}`, { near: 50, mid: 130, far: 420 }));
+        for (const [x, d, y, k] of [[-19, 446, 0, 0], [-19, 456.4, 0, 1], [-19, 466.8, 0, 0], [-22.4, 451, 0.9, 1], [-22.4, 462, 0.9, 0], [19, 446, 0, 1], [19, 456.4, 0, 0], [19, 466.8, 0, 1], [22.4, 451, 0.9, 0], [22.4, 462, 0.9, 1]] as const) wall[k].add(X + x, y, zOf(d), x < 0 ? 0 : Math.PI);
+      }
+      for (const sx of t7 ? [] : [-1, 1])
         for (let d = dA + 2; d < dB - 1; d += 4) {
           const x0 = X + sx * (CHANNEL.wall + 0.75);
           bed.add(x0 + sx * rr() * 0.2, 0.2, zOf(d + rr()), 1.57 + (rr() - 0.5) * 0.3, 0.95 + rr() * 0.25);
@@ -1176,7 +1306,7 @@ export class World {
       // Big-leaf plants fill the beds between the flowers; the tall flowering ones mark the ends and the valve.
       const broad = [st.prop('BroadLeaf_A', { near: 34, mid: 90, far: 190 }), st.prop('BroadLeaf_B', { near: 34, mid: 90, far: 190 })];
       const heli = st.prop('Heliconia', { near: 36, mid: 95, far: 200 });
-      for (const sx of [-1, 1])
+      for (const sx of t7 ? [] : [-1, 1])
         for (let d = dA + 3, i = 0; d < dB - 1; d += 5, i++) {
           const x = X + sx * (CHANNEL.wall + 0.9 + rr() * 1.6);
           if (i % 4 === (sx > 0 ? 1 : 3)) heli.add(X + sx * (CHANNEL.wall + 1.9 + rr() * 0.8), 0.2, zOf(d + rr() * 2), rr() * 6.28, 0.95 + rr() * 0.3);
@@ -1193,7 +1323,7 @@ export class World {
       for (const d of [357, 390, 423]) shade.add(X + 1.2 + SUN_DIR.x * k, H, zOf(d) + SUN_DIR.z * k, 0);
 
       // The left-hand view: rock ledges standing out of the valley beyond the headland, each a step further into the haze.
-      const hazed = { Rock: 'RockHaze', Moss: 'MossHaze', FoliageJade: 'FoliageHaze' };
+      const hazed = { Rock: 'RockHaze', Moss: 'MossHaze', FoliageJade: 'FoliageHaze', Crag: 'CragHaze', Crown: 'CrownHaze' };
       const ledgeA = st.prop('Ledge_A', { near: 4000, swap: hazed });
       const ledgeB = st.prop('Ledge_B', { near: 4000, swap: hazed });
       ledgeB.add(X - 118, -16, zOf(505), 0, 2.6);
@@ -1213,11 +1343,11 @@ export class World {
 
     // Formal planting: cypresses stand in the beds behind the planters, hedges and more cypress further out.
     // The ridge in front of the glasshouse stays clear.
-    const cyps = [cypress(41, 2), cypress(42, 2)].map(plantAsset);
+    const cyps = [this.grown('Cypress7', true, () => cypress(41, 2)), this.grown('Cypress7', true, () => cypress(42, 2))];
     const hedgeB: Asset = [{ geo: hedge(6, 1.3, 1.2, 62), mat: Mats.foliage }];
     // Phase 4 refinement: cypresses in twos and threes with gaps, not a row at 12 m.
     for (const sx of [-1, 1])
-      rhythm(dA + (sx < 0 ? 6 : 10), dB - 2, sx < 0 ? [4.5, 4.5, 19, 5, 17] : [5, 16, 4.5, 4.5, 20]).forEach((d, i) => near.add(cyps[i & 1], X + sx * (CHANNEL.wall + 2.2), 0.2, zOf(d), 0.6 + (i % 3) * 0.07, i));
+      rhythm(dA + (sx < 0 ? 26 : 10), dB - 2, t7 ? (sx < 0 ? [4.5, 34, 4.5, 4.5, 40] : [5, 46, 4.5, 40]) : sx < 0 ? [4.5, 4.5, 19, 5, 17] : [5, 16, 4.5, 4.5, 20]).forEach((d, i) => near.add(cyps[i & 1], X + sx * (CHANNEL.wall + (t7 ? 3.2 : 2.2)), t7 ? 0.7 : 0.2, zOf(d), 0.6 + (i % 3) * 0.07, i));
     for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) near.add(cyps[i & 1], X + sx * 25.6, 0, zOf(PLAN.landing + 14 + i * 22), 0.8, i);
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 2; j++) {
@@ -1225,6 +1355,9 @@ export class World {
         near.add(hedgeB, X + 16.8 + j * 4.8, 0, zOf(402 + i * 9), 1, 0);
       }
   }
+
+  /** The glasshouse's long gallery (Phase 7). */
+  private nave: Nave | null = null;
 
   /** Stand a flower cluster on the terrace (set while the terrace is being built). */
   private bloom: ((v: number, x: number, y: number, z: number, yaw: number, scale: number, d: number, wait: number) => void) | null = null;
@@ -1260,7 +1393,10 @@ export class World {
     const col = st.prop('PorticoColumn', { near: 150, mid: 420, cast: true, shadowRange: 100 });
     const ring = st.prop('PetalRing', { near: 150, mid: 420 });
     PORTICO.forEach((d, k) => {
-      for (const sx of [-1, 1]) col.add(X + sx * 7.5, 0, zOf(d), k * 2.1 + (sx > 0 ? 1.3 : 0));
+      const g7 = st.kit.has('GateArch7_LOD0');
+      for (const sx of [-1, 1]) col.add(X + sx * 7.5, 0, zOf(d), g7 ? 0 : k * 2.1 + (sx > 0 ? 1.3 : 0));
+      // Phase 7: an enamelled arch from pier to pier, in front and behind; the middle pair carries the ring alone.
+      if (g7 && k !== 1) st.prop('GateArch7', { near: 120, mid: 300, cast: true, shadowRange: 90 }).add(X, 0, zOf(d), 0);
       ring.add(X, 10.5, zOf(d), 0);
       for (let j = 0; j < 8; j++) {
         const name = `Petal_0${j}`;
@@ -1282,19 +1418,46 @@ export class World {
     WorldUniforms.uClear.value.set(X, Z - 150, 78, 172);
     WorldUniforms.uClearK.value = 0.5;
     WorldUniforms.uFarTint.value.set(0.9, 0.97, 1.07);
+    // Phase 7: leaves overhead break the sunlight in the long gallery, under the orchard's fig and in the root court.
+    Shade.box.value[0].set(X, Z - 58, 20, 70);
+    Shade.box.value[1].set(X, Z - 160, 34, 36);
+    Shade.box.value[2].set(0, -26, 26, 74);
+    Shade.box.value[3].set(X, zOf(733), 18, 22);
+    Shade.amt.value.set(0.78, 0.6, 0.62, 0.5);
     const section = (name: string, d0: number, d1: number, out: number): void => {
       // Far away the whole building is one light mesh; then each wing steps up as the runner closes on it.
       const rule = (D: number): number => (D < GLASS_FAR_UNTIL || D > out ? -1 : D > d0 && D < d1 ? 0 : 1);
       st.prop(`Shell_${name}`, { rule, cast: true }).addHome(X, 0, Z);
-      if (name !== 'Cistern') st.prop(`Glass_${name}`, { rule: (D) => (rule(D) < 0 ? -1 : 0) }).addHome(X, 0, Z);
+      if (name !== 'Cistern' && !(name === 'Nave' && st.kit.has('NavePortal_LOD0'))) st.prop(`Glass_${name}`, { rule: (D) => (rule(D) < 0 ? -1 : 0) }).addHome(X, 0, Z);
     };
     section('Nave', 430, 660, 790);
+    // Phase 7: the gallery itself. (What is left of the old one is its gate front and the wheel's alcove.)
+    if (st.kit.has('NavePortal_LOD0')) {
+      this.nave = new Nave(this.root, st.kit).plan();
+      this.nave.build();
+    }
     section('Rotunda', 520, 705, 800);
-    section('WingL', 570, 690, 770);
-    section('WingR', 570, 690, 770);
+    // (Phase 7: the dome is glazed all round and stands in its garden; the two closed wings beside it are gone.)
     section('Cistern', 600, 790, 830);
+    // What carries the high walk: a slim enamelled rib from either side of the path, clear of the lanes and of the tree's feet.
+    if (st.kit.has('WalkYoke_LOD0')) {
+      const yoke = st.prop('WalkYoke', { rule: (D) => (D > 500 && D < 690 ? 0 : -1), cast: true });
+      for (const d of [612.5, 620.5, 652.5, 660.5, 668.5]) yoke.add(X, 0, zOf(d));
+    }
     // What grows in the wings: from the terrace the glass has green depth behind it, not sky.
-    if (st.kit.has('CanopyTree_LOD0')) {
+    if (st.kit.has('EstateIn_A_LOD0')) {
+      // Phase 7: terraces of oranges on both sides of the house, all the way along; round the dome only the upper one.
+      const far = { near: 46, mid: 120, far: 420 };
+      const inn = ['A', 'B'].map((v) => st.prop(`EstateIn_${v}`, far));
+      const out = st.prop('EstateOut', far);
+      for (const sx of [-1, 1])
+        for (let i = 0; i < 12; i++) {
+          const d = 456 + i * 24;
+          const z = sx > 0 ? zOf(d) : zOf(d + 24);
+          if (i < 6) inn[(i + (sx > 0 ? 1 : 0)) % 2].add(X, 0, z, sx > 0 ? 0 : Math.PI);
+          out.add(X, 0, z, sx > 0 ? 0 : Math.PI);
+        }
+    } else if (st.kit.has('CanopyTree_LOD0')) {
       const wingRule = (D: number): number => (D < GLASS_FAR_UNTIL || D > 770 ? -1 : D > 570 && D < 690 ? 1 : 2);
       const grove = st.prop('CanopyTree', { rule: wingRule }, 'CanopyTree@wings');
       const under = st.prop('BroadLeaf_A', { rule: wingRule }, 'BroadLeaf_A@wings');
@@ -1343,6 +1506,22 @@ export class World {
   // Past the cistern court: the headland ends and the causeway runs out over the canyon.
 
   private buildBeyond(far: Placer): void {
+    const st = this.stage;
+    if (st?.kit.has('Cliff7_A_LOD0')) {
+      const z = zOf(PLAN.courtEnd + 14);
+      for (let i = 0; i < 8; i++) {
+        const x = AXIS_X - 78 + i * 26;
+        if (Math.abs(x - AXIS_X) < 9) continue;
+        const k = i % 3;
+        st.prop(`Cliff7_${'ABC'[k]}`, { near: 90, mid: 210 }, `Cliff7_${'ABC'[k]}@end`).add(x, -1.4 - [62.8, 60.8, 58.8][k] * 1.3, z - 6 - (i % 3) * 3, i * 1.7, 1.3);
+      }
+      // The headland is a garden to its edge: flowering trees, cypresses in pairs, shrubs between.
+      for (const s of [-1, 1]) {
+        ([['Bloom7_A', 9.5, 4.5, 0.85], ['Cypress7', 7.4, 8.5, 0.9], ['Bloom7_B', 20, 6, 1], ['Cypress7', 14.6, 5, 1.05], ['Cypress7', 26, 5, 1.1], ['Oak7_A', 33, 4, 0.9]] as const).forEach(([n, x, back, k], i) => st.prop(n, { near: 60, mid: 260, cast: true, shadowRange: 60 }, `${n}@end`).add(AXIS_X + s * x, -0.9, zOf(PLAN.courtEnd) - back, i * 2.1 + s, k));
+        for (let i = 0; i < 9; i++) st.prop(i % 2 ? 'Shrub7_A' : 'Shrub7_B', { near: 45, mid: 160 }, `Shrub7_${i % 2}@end`).add(AXIS_X + s * (6.6 + i * 2.9), -0.7, zOf(PLAN.courtEnd) - 3.2 - (i % 3) * 2.6, i * 1.9, 1.1 + 0.3 * (i % 3));
+      }
+      return;
+    }
     const cliffs = [rockFormation(131, 30, 86, 26, { strata: 6, inset: 0.1, taper: 0.3, block: 0.5 }), rockFormation(132, 36, 90, 30, { strata: 5, inset: 0.14, taper: 0.3, block: 0.5 })];
     const zE = zOf(PLAN.courtEnd + 14);
     cliffs.forEach((r) => r.geo.computeBoundingBox());
@@ -1556,6 +1735,7 @@ export class World {
       }
     }
     this.stage?.update(Frame.x, Frame.z, D);
+    this.nave?.update(D, GLASS_FAR_UNTIL);
   }
 }
 

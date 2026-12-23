@@ -1,0 +1,37 @@
+{
+  "name": "tree7",
+  "file": "models/tree7.glb",
+  "bytes": 1032416,
+  "space": "glTF: +Y up, -Z down-track, metres",
+  "materials": [
+    "Bark7",
+    "Moss",
+    "FloraGrow",
+    "Gilt",
+    "Teal",
+    "Tile7",
+    "Glow",
+    "FoliageJade",
+    "Flora",
+    "Crown",
+    "Trim",
+    "Water",
+    "Petal7"
+  ],
+  "triangles": {
+    "CradleTree_LOD0": 47832,
+    "CradleTree_LOD1": 17877,
+    "CradleTree_LOD2": 4322,
+    "CradleTree_SHADOW": 2810,
+    "TreeSpots_LOD0": 75,
+    "TreeRoot_LOD0": 4175,
+    "TreeSap_LOD0": 500,
+    "Blossom_LOD0": 172,
+    "Garland_LOD0": 1218
+  },
+  "generator": "art/gardens/tree.mjs",
+  "compression": "EXT_meshopt_compression",
+  "source": "Modelled in code for Velocity Shift, Phase 7 (Node.js, no third-party model, picture or generator)",
+  "licence": "Original work made for Velocity Shift; no third-party assets.",
+  "cost": "0 USD"
+}

@@ -5,7 +5,7 @@ import type { FrameTime, GameContext, System } from '../core/Types';
 import type { Fx } from '../fx/Fx';
 import type { SunwaterKit } from '../graphics/SunwaterKit';
 import { REPAIR_WHEEL } from '../meta/Expedition';
-import { patch } from '../render/CurvedWorld';
+import { water7 } from '../graphics/Water7';
 import type { Renderer } from '../render/Renderer';
 import { AXIS_X } from './Path';
 import { Row, casters } from './Row';
@@ -226,7 +226,7 @@ export class GalleryView implements System {
     for (const v of [ROOTS.valve1, ROOTS.valve2]) stand('RootValve_LOD0', v.lane * 2, v.d, 480, v.d + 1.4);
     this.many(this.blades, 'ValveLeaf_LOD0');
     stand('RootBarrier_LOD0', -2, ROOTS.arch, 500, ROOTS.arch + 1.2);
-    const sap = this.rising_(kit.mats.WaterGlaze as MeshStandardMaterial);
+    const sap = this.rising_();
     for (const mirror of [false, true]) {
       stand('TreeRoot_LOD0', 0, TREE_D, 500, 700, 0, mirror);
       this.place('TreeSap_LOD0', 0, 0, TREE_D, 500, 700, { mirror, cast: false, swap: { Water: sap } });
@@ -263,19 +263,20 @@ export class GalleryView implements System {
   }
 
   /** Water that has climbed only so high (the veins of the roots). */
-  private rising_(src: MeshStandardMaterial): Material {
-    const m = patch(src.clone(), { flow: 1.6, ripple: 0.4, caustic: 0.6, tag: 'sap' }) as MeshStandardMaterial;
-    m.emissive.set(0x1fd0c0);
-    m.emissiveIntensity = 0.75;
-    m.opacity = 0.95;
-    const prev = m.onBeforeCompile;
-    m.onBeforeCompile = (shader, renderer) => {
-      prev.call(m, shader, renderer);
-      shader.uniforms.uSap = this.sapTop;
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSap;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSap = position.y;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSap;\nuniform float uSap;').replace('#include <color_fragment>', '#include <color_fragment>\nif ( vSap > uSap ) discard;\nfloat sapHead = exp( -( uSap - vSap ) * 1.4 );\ntotalEmissiveRadiance += vec3( 0.7, 0.9, 0.8 ) * sapHead;\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), 0.7 * sapHead );');
-    };
-    return m;
+  private rising_(): Material {
+    // (Phase 7: the island's one water, run fast and pale; its head is white where it is still climbing.)
+    return water7({
+      speed: -2.2,
+      foam: 0.75,
+      opacity: 0.96,
+      glow: 0.2,
+      env: 0.4,
+      tag: 'sap',
+      uniforms: { uSap: this.sapTop },
+      vertex: ['varying float vSap;', 'vSap = position.y;'],
+      pars: 'varying float vSap; uniform float uSap;',
+      body: 'if ( vSap > uSap ) discard; wDepth = 0.55; wWhite = 1.1 * exp( -( uSap - vSap ) * 1.4 );',
+    });
   }
 
   /** Where the tree flowers: clusters on the outside of its leaf masses, most of them low and on the side she comes from; and a few on its feet. */
@@ -285,7 +286,14 @@ export class GalleryView implements System {
     this.many(this.blossoms, 'Blossom_LOD0');
     if (!node) return;
     const cand: Vector3[] = [];
-    for (const part of node.parts) {
+    // (Phase 7's tree says itself where they open: one point and one direction each.)
+    const marks = kit.get('TreeSpots_LOD0')?.parts[0]?.geo;
+    if (marks) {
+      const P = marks.getAttribute('position');
+      const ix = marks.index!;
+      for (let i = 0; i < ix.count; i += 3) cand.push(new Vector3().fromBufferAttribute(P, ix.getX(i)));
+    }
+    for (const part of marks ? [] : node.parts) {
       if (part.matName !== 'FoliageLight' && part.matName !== 'FoliageJade') continue;
       const P = part.geo.getAttribute('position');
       const N = part.geo.getAttribute('normal');
@@ -303,7 +311,7 @@ export class GalleryView implements System {
     for (let k = 0; k < cand.length * 3 && pick.length < BLOSSOMS; k++) {
       const c = cand[Math.floor(hash1(k * 1.37 + 5) * cand.length)];
       if (!c) break;
-      const near = 2.5 - 0.9 * smoothstep(0, cand.length * 2, k);
+      const near = marks ? 0.5 : 2.5 - 0.9 * smoothstep(0, cand.length * 2, k);
       if (pick.some((q) => q.distanceToSquared(c) < near * near)) continue;
       pick.push(c);
     }
@@ -313,7 +321,7 @@ export class GalleryView implements System {
       this.spots.push({ m: new Matrix4().compose(new Vector3(x, y, z), _q.clone(), new Vector3(s, s, s)), y, phase: hash1(this.spots.length * 3.1) });
     };
     pick.forEach((p, i) => {
-      const s = 1.15 + 0.75 * hash1(i * 7.7) + 0.35 * smoothstep(14, 30, p.y);
+      const s = (1.15 + 0.75 * hash1(i * 7.7) + 0.35 * smoothstep(14, 30, p.y)) * (marks ? 0.8 : 1);
       put(p.x, p.y, p.z - (640 - O), p.x, 5 + 6 * hash1(i * 2.3) - 7 * smoothstep(18, 11, p.y), p.z + 3, s);
     });
     // On the two roots by the path, from the floor up (they flower first).

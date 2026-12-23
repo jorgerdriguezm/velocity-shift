@@ -1,0 +1,38 @@
+{
+  "name": "walk7",
+  "file": "models/walk7.glb",
+  "bytes": 167920,
+  "space": "glTF: +Y up, -Z down-track, metres",
+  "materials": [
+    "HonedHall",
+    "BrassHall",
+    "Honed",
+    "BrassInlay",
+    "Trim"
+  ],
+  "triangles": {
+    "HallDeck_A_LOD0": 351,
+    "GardenDeck_A_LOD0": 501,
+    "HallDeck_A_LOD1": 287,
+    "GardenDeck_A_LOD1": 309,
+    "HallDeck_A_LOD2": 6,
+    "GardenDeck_A_LOD2": 30,
+    "HallDeck_B_LOD0": 376,
+    "GardenDeck_B_LOD0": 491,
+    "HallDeck_B_LOD1": 312,
+    "GardenDeck_B_LOD1": 299,
+    "HallDeck_B_LOD2": 6,
+    "GardenDeck_B_LOD2": 30,
+    "HallDeck_C_LOD0": 364,
+    "GardenDeck_C_LOD0": 465,
+    "HallDeck_C_LOD1": 300,
+    "GardenDeck_C_LOD1": 273,
+    "HallDeck_C_LOD2": 6,
+    "GardenDeck_C_LOD2": 30
+  },
+  "generator": "art/gardens/walk.mjs",
+  "compression": "EXT_meshopt_compression",
+  "source": "Modelled in code for Velocity Shift, Phase 7 (Node.js, no third-party model, picture or generator)",
+  "licence": "Original work made for Velocity Shift; no third-party assets.",
+  "cost": "0 USD"
+}

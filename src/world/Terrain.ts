@@ -61,7 +61,7 @@ const table = (x: number, z: number, t: { x: number; z: number; rx: number; rz: 
 function houseFloor(x: number, z: number): number {
   const lx = x - HOUSE.x;
   const ly = HOUSE.z - z;
-  if (ly < -40 || ly > 268) return 0;
+  if (ly < -40 || ly > 290) return 0;
   const ax = Math.abs(lx);
   // Cistern basin, rotunda pool.
   if (ly > 193 && ly < 239 && ax < 24) return -4.2;
@@ -70,7 +70,9 @@ function houseFloor(x: number, z: number): number {
   const inRot = Math.hypot(lx, ly - 156) < 34;
   const inWing = ly > 142 && ly < 170 && ax < 88;
   const inCourt = ly >= 186 && ly < 264 && ax < 40;
-  return inNave || inRot || inWing || inCourt ? -0.7 : 0;
+  // Phase 7: past the court the walk carries its water in side channels, as on the viaduct: no lawn in them.
+  const inWalk = ly >= 258 && ax < 9;
+  return inNave || inRot || inWing || inCourt || inWalk ? -0.9 : 0;
 }
 
 /** The terrace's channels are built stone, lower than the walk: the ground stays under them (see World.buildTerrace). */
@@ -80,6 +82,16 @@ function terraceCut(x: number, z: number): number {
   if (d < CHANNEL.from - 5 || d > CHANNEL.to + 5) return 0;
   return -1.75 * sm(11.9, 10.3, Math.abs(x - AXIS_X)) * sm(CHANNEL.from - 4, CHANNEL.from - 0.5, d) * sm(CHANNEL.to + 4, CHANNEL.to + 0.5, d);
 }
+
+/**
+ * Phase 7: hillsides cut into garden terraces: level steps `r` metres high with a steep bank between them. `k` = how far
+ * the cut goes there (0 = the plain slope).
+ */
+const stepped = (h: number, r: number, k: number): number => {
+  const q = h / r;
+  const f = q - Math.floor(q);
+  return h + ((Math.floor(q) + sm(0.62, 0.98, f)) * r - h) * k;
+};
 
 /** Ground height at a world point. */
 export function groundAt(x: number, z: number): number {
@@ -111,7 +123,7 @@ export function groundAt(x: number, z: number): number {
   if (south > 0) {
     const ax = Math.abs(x);
     const lawn = -0.06 + n1 * 0.3 * sm(7, 16, ax);
-    const hills = sm(26, 100, x < 0 ? ax * 0.9 : ax * 1.1) * (8 + n2 * 14) + sm(60, 170, z) * 10;
+    const hills = stepped(Math.max(0, sm(22, 96, x < 0 ? ax * 0.95 : ax * 1.1) * (11 + n2 * 14) + sm(60, 170, z) * 10), 2.8, 0.9);
     h += (lawn + hills - h) * south;
   }
 
@@ -123,7 +135,7 @@ export function groundAt(x: number, z: number): number {
     const lx = x - AXIS_X;
     const lawn = -0.08 + n1 * 0.25 * sm(9, 22, Math.abs(lx));
     // The ground rises a little toward the east wall, and in low swells west of the grounds.
-    const rise = sm(40, 90, lx) * (6 + n2 * 6) * (1 - sm(-470, -500, z) * sm(150, 100, lx));
+    const rise = stepped(sm(34, 90, lx) * (9 + n2 * 6), 2.6, 0.9) * (1 - sm(-470, -500, z) * sm(150, 100, lx));
     h += (Math.max(lawn + rise, wall > 0.5 ? h : -1e9) - h) * head;
     h += (houseFloor(x, z) + terraceCut(x, z)) * head;
   }
@@ -132,10 +144,10 @@ export function groundAt(x: number, z: number): number {
 
 const GRASS_DARK = new Color(0x2f5a34);
 const GRASS = new Color(0x4f8a44);
-const GRASS_LIGHT = new Color(0x86ad54);
+const GRASS_LIGHT = new Color(0x7fa552);
 const MEADOW = new Color(0xa5ab60);
-const LIMESTONE = new Color(0xbfa884);
-const LIMESTONE_DARK = new Color(0x86725a);
+const LIMESTONE = new Color(0xcfc6b4);
+const LIMESTONE_DARK = new Color(0x9a958c);
 const GRAVEL = new Color(0xbcab8a);
 const WET = new Color(0x4f6f62);
 const _c = new Color();

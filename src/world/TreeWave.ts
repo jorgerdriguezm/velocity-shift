@@ -9,8 +9,11 @@ export const OPEN = 1e3;
 export const ASLEEP = -40;
 export const TreeWave = { value: { x: OPEN, y: 0, z: 0, w: 0 } };
 
-/** A leaf material of the tree: it unfurls outward from the bough as the wave passes its height, bright, then its own green. */
-export function growing<M extends Material>(m: M): M {
+/**
+ * A leaf material of the tree: it unfurls outward from the bough as the wave passes its height, bright, then its own
+ * colour. `dry` is how much of it hangs on, withered, while the tree sleeps.
+ */
+export function growing<M extends Material>(m: M, dry = 0.36): M {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     prev.call(m, shader, renderer);
@@ -30,10 +33,12 @@ export function growing<M extends Material>(m: M): M {
       .replace('#include <color_fragment>', `#include <color_fragment>
         if ( vGrow < 0.9999 ) {
           float gN = cwNoise( vTreeP * 0.75 ) * 0.7 + cwNoise( vTreeP * 2.3 ) * 0.3;
-          if ( gN > 0.36 + 0.75 * vGrow ) discard;
+          if ( gN > ${dry.toFixed(3)} + 1.0 * vGrow ) discard;
           float gL = dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) );
-          diffuseColor.rgb = mix( vec3( 1.25, 0.92, 0.55 ) * gL, diffuseColor.rgb, smoothstep( 0.05, 0.6, vGrow ) );
-          diffuseColor.rgb += vec3( 0.2, 0.26, 0.03 ) * 3.2 * vGrow * ( 1.0 - vGrow );
+          // Asleep, not dead: closed buds and thin olive leaf, the colour drained from them. It comes back as the wave passes.
+          vec3 own = diffuseColor.rgb;
+          diffuseColor.rgb = mix( mix( vec3( 1.0, 0.99, 0.7 ) * gL, own, 0.45 ), own, smoothstep( 0.0, 0.5, vGrow ) );
+          diffuseColor.rgb += own * 1.5 * vGrow * ( 1.0 - vGrow );
         }`);
   };
   return m;

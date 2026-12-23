@@ -1,0 +1,34 @@
+{
+  "name": "props7",
+  "file": "models/props7.glb",
+  "bytes": 460376,
+  "space": "glTF: +Y up, -Z down-track, metres",
+  "materials": [
+    "Briar",
+    "BriarThorn",
+    "Flora",
+    "Glow",
+    "Trim",
+    "Teal",
+    "Gilt",
+    "CoinFace",
+    "CoinRim"
+  ],
+  "triangles": {
+    "ThornBough_LOD0": 5676,
+    "ThornBough_LOD1": 1412,
+    "ThornTrough_LOD0": 5676,
+    "ThornGate_LOD0": 2838,
+    "ThornGate_LOD1": 898,
+    "SeedPod_LOD0": 6116,
+    "SeedPod_LOD1": 1272,
+    "SunCoin_LOD0": 640,
+    "MendedWall_LOD0": 1364,
+    "MendedWall_LOD1": 492
+  },
+  "generator": "art/gardens/props.mjs",
+  "compression": "EXT_meshopt_compression",
+  "source": "Modelled in code for Velocity Shift, Phase 7 (Node.js, no third-party model, picture or generator)",
+  "licence": "Original work made for Velocity Shift; no third-party assets.",
+  "cost": "0 USD"
+}

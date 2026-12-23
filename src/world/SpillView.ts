@@ -1,13 +1,14 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Group, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, RGFormat, Shape, ShapeGeometry, Path as ShapePath, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, DoubleSide, DynamicDrawUsage, Group, HalfFloatType, Mesh, MeshBasicMaterial, MeshStandardMaterial, NearestFilter, RGBAFormat, Shape, ShapeGeometry, Path as ShapePath, type Material } from 'three';
 import type { EventBus } from '../core/EventBus';
 import { clamp, hash1, smoothstep } from '../core/MathUtil';
 import type { FrameTime, GameContext, System } from '../core/Types';
 import type { Fx } from '../fx/Fx';
 import type { SunwaterKit } from '../graphics/SunwaterKit';
-import { patch, WorldUniforms } from '../render/CurvedWorld';
+import { water7 } from '../graphics/Water7';
+import { FloorCut, patch } from '../render/CurvedWorld';
 import type { Renderer } from '../render/Renderer';
-import { AXIS_X } from './Path';
-import { FEET, HIGH_RILL, KERB_R, RILL_END, SPILL, SpillWater, WALL_R, feederX, kerbTop, rillX, spillX, spillY, surfaceAt, wallTop, waterTop, type SurfacePoint } from './Spillway';
+import { AXIS_SLIP, AXIS_X } from './Path';
+import { FEET, HIGH_RILL, RILL_END, SPILL, SpillWater, feederX, kerbTop, rillX, surfaceAt, wallTop, waterTop, type SurfacePoint } from './Spillway';
 import { Skim, SprayFan, featherPlume, foamMap, plumeMap, sprayMap } from './Spray';
 import { zOf } from './Terrain';
 
@@ -71,6 +72,24 @@ const branchX = (d: number, s: number): number => {
   return from + (s * FEET.x - from) * smoothstep(RILL_END - (s > 0 ? 9 : 2), FEET.d - 0.4, d);
 };
 
+/** Each branch opens into a small round basin at its root's foot. */
+const FEET_END = FEET.d + 0.62;
+const footW = (d: number): number => {
+  const c = FEET.d + 0.04;
+  const round = Math.sqrt(Math.max(0.0004, 0.58 ** 2 - (d - c) ** 2));
+  return d < c ? Math.max(0.24, Math.abs(d - c) < 0.58 ? round : 0) : round;
+};
+/** The long rill is one channel from the pool to the tree's near foot; the way to the far foot leaves it on its right. */
+const longX = (d: number): number => branchX(d, -1);
+const longW = (d: number): number => 0.34 + (footW(d) - 0.34) * smoothstep(RILL_END - 4, RILL_END, d);
+/**
+ * Phase 7: how far up its outer side the ride is *built* (drawn only; `wallTop` is where she may ride). Where it leaves the
+ * floor it is no wider than its water, so no dry tile lies about on the paving; by the time it climbs, the two are one.
+ */
+const bankTop = (d: number): number => wallTop(d) + (0.6 - wallTop(d)) * (1 - smoothstep(503.5, 510.5, d));
+/** The feeder's half width on either side: its bed closes in as the ride draws the water along (`drawn`, see `runSheets`). */
+const feedHalf = (d: number, side: number): number => 0.64 + ((side < 0 ? 0.6 : 0.3) - 0.64) * smoothstep(FROM - 4.5, FROM - 0.4, d);
+
 /** A point of the channel's inner skin, `lift` metres off it. */
 const skin = (d: number, u: number, lift: number): SurfacePoint => {
   surfaceAt(d, u, _s);
@@ -80,87 +99,58 @@ const skin = (d: number, u: number, lift: number): SurfacePoint => {
 };
 
 /**
- * The noise the water is made of, as a picture: the same lattice of random values the shader's own `cwNoise` works out from
- * eight hashes a time, two layers to a texel, so that one look-up does for all eight. The ride fills the screen with this
- * water, a phone's twice over, and that arithmetic was most of what it cost.
+ * The spillway's water: let in as far as the front, white where it climbs and where it leads. Each vertex says where it is
+ * as (metre along, metres across, how high it stands on the wall there); in the floor's own channels the last is their half
+ * width, made negative.
  */
-function noiseTexture(): DataTexture {
-  const N = 256;
-  const v = new Uint8Array(N * N);
-  let h = 0x2f6e2b1;
-  for (let i = 0; i < v.length; i++) {
-    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9;
-    v[i] = ((h ^ (h >>> 13)) >>> 8) & 255;
-  }
-  const px = new Uint8Array(N * N * 2);
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      px[(y * N + x) * 2] = v[y * N + x];
-      px[(y * N + x) * 2 + 1] = v[((y + 17) % N) * N + ((x + 37) % N)];
-    }
-  const t = new DataTexture(px, N, N, RGFormat);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.minFilter = t.magFilter = LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-const NOISE_FROM = /float cwNoise\( vec3 x \) \{[\s\S]*?\n\}/;
-const NOISE_TO = `uniform sampler2D uNoise;
-float cwNoise( vec3 x ) {
-  vec3 i = floor( x );
-  vec3 f = fract( x );
-  f = f * f * ( 3.0 - 2.0 * f );
-  vec2 q = texture2D( uNoise, ( mod( i.xy + vec2( 37.0, 17.0 ) * i.z, 256.0 ) + f.xy + 0.5 ) / 256.0 ).rg;
-  return mix( q.x, q.y, f.z );
-}`;
-
-/** The spillway's water: the game's own running water, let in as far as the front, white where it climbs and where it leads. */
 function spillWater(): MeshStandardMaterial {
-  const m = patch(new MeshStandardMaterial({ color: 0x27b9ad, vertexColors: true, roughness: 0.09, metalness: 0, envMapIntensity: 0.75, transparent: true, opacity: 0.86, emissive: 0x0fa79c, emissiveIntensity: 0.3 }), { flow: 7, ripple: 0.7, caustic: 0.24, tag: 'spill' }) as MeshStandardMaterial;
-  const prev = m.onBeforeCompile;
-  const noise = { value: noiseTexture() };
-  m.onBeforeCompile = (shader, renderer) => {
-    prev.call(m, shader, renderer);
-    shader.uniforms.uSpill = SpillFront;
-    shader.uniforms.uSpillT = WorldUniforms.uTime;
-    shader.uniforms.uRide = RideAt;
-    shader.uniforms.uNoise = noise;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSpill;\nvarying vec3 vSpill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpill = aSpill;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace(NOISE_FROM, NOISE_TO)
-      .replace('#include <common>', `#include <common>
-        varying vec3 vSpill; uniform vec4 uSpill; uniform float uSpillT; uniform vec4 uRide;`)
-      .replace('#include <color_fragment>', `#define spN( p ) cwNoise( vec3( p, 2.0 ) )
-        #include <color_fragment>
-        float spD = vSpill.x; float spU = vSpill.y; float spTop = vSpill.z;
-        float behind = uSpill.x - spD;
-        float run = spD - uSpillT * 5.0;
-        // The leading edge is a torn tongue, the climbing edge laps.
-        float tear = 2.6 * ( 1.0 - uSpill.y ) * spN( vec2( spU * 2.3, uSpillT * 3.0 ) );
-        if ( behind < tear ) discard;
-        float lap = spTop - 0.42 + 0.3 * spN( vec2( run * 0.5, 3.0 ) ) + 0.16 * spN( vec2( run * 1.7, 9.0 ) );
+  return water7({
+    speed: 5,
+    foam: 0.85,
+    opacity: 0.94,
+    env: 0.5,
+    glow: 0.16,
+    tag: 'spill',
+    uniforms: { uSpill: SpillFront, uRide: RideAt },
+    vertex: ['attribute vec3 aSpill;\nvarying vec3 vSpill;', 'vSpill = aSpill;'],
+    pars: 'varying vec3 vSpill; uniform vec4 uSpill; uniform vec4 uRide;',
+    body: /* glsl */ `
+      float spD = vSpill.x; float spU = vSpill.y; float spTop = vSpill.z;
+      float behind = uSpill.x - spD;
+      // The leading edge is a torn tongue, the climbing edge laps.
+      float tear = 2.6 * ( 1.0 - uSpill.y ) * texture2D( uWF, vec2( spU * 0.45, uWT * 0.35 ) ).b;
+      if ( behind < tear ) discard;
+      wWhite = ( 1.0 - 0.75 * uSpill.y ) * exp( -max( 0.0, behind - tear ) / 2.2 );
+      if ( spTop < 0.0 ) {
+        wEdge = -spTop - abs( spU );
+        wDepth = 0.3 + 0.5 * smoothstep( 0.04, 0.42, wEdge );
+      } else {
+        // (A slow swell and a small one: a waterline, not a torn edge. It thins out over the last hand's breadth.)
+        float lap = spTop - 0.34 + 0.24 * cwNoise( vec3( wRun * 0.28, 3.1, 0.0 ) ) + 0.09 * cwNoise( vec3( wRun * 1.1, 9.7, uWT * 0.5 ) );
         // Where she rides, the water she displaces climbs with her: it is always there under her and under her hand.
         float ahead = spD - uRide.x;
         float bow = uRide.z * exp( -max( 0.0, ahead ) * 0.8 ) * exp( min( 0.0, ahead ) * 0.16 );
-        lap = max( lap, mix( lap, uRide.y + 0.62 + 0.22 * spN( vec2( run * 1.3, 5.0 ) ), min( 1.0, bow * 1.5 ) ) );
+        lap = max( lap, mix( lap, uRide.y + 0.70 + 0.10 * cwNoise( vec3( wRun * 1.3, 5.0, uWT ) ), min( 1.0, bow * 1.5 ) ) );
         // (Just arrived, it has not climbed yet.)
         lap = min( lap, 0.45 + max( 0.0, behind ) * 0.24 );
         if ( spU > lap ) discard;
-        float edge = 1.0 - smoothstep( 0.0, 0.34, lap - spU );
-        // Long threads of foam lie along the current: what tells her speed, and which way the channel runs.
-        float streak = spN( vec2( run * 0.22, spU * 3.4 ) ) * 0.65 + spN( vec2( run * 0.55, spU * 7.0 ) ) * 0.35;
-        float thread = spN( vec2( run * 0.13, spU * 9.0 + 0.6 * streak ) );
-        float ride = smoothstep( 0.62, 0.86, streak + 0.12 * smoothstep( 0.6, 2.8, spU ) );
-        float head = ( 1.0 - 0.75 * uSpill.y ) * exp( -max( 0.0, behind - tear ) / 2.2 );
-        float foam = clamp( edge * ( 0.55 + 0.6 * streak ) + ride * 0.42 + 0.5 * smoothstep( 0.68, 0.92, thread ) + head, 0.0, 1.0 );
-        // The plunge pool boils.
-        float boil = smoothstep( 566.2, 567.4, spD ) * ( 1.0 - smoothstep( 572.5, 577.5, spD ) );
-        if ( boil > 0.0 ) foam = clamp( foam + boil * ( 0.25 + 0.9 * spN( vec2( spU * 3.1 + uSpillT * 1.3, spD * 1.7 - uSpillT * 5.0 ) ) ), 0.0, 1.0 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 1.0, 0.985 ), foam );
-        diffuseColor.a = mix( diffuseColor.a, 0.97, foam );
-        totalEmissiveRadiance *= 1.0 - 0.8 * foam;`);
-  };
-  return m;
+        wEdge = lap - spU;
+        wFade = smoothstep( 0.0, 0.07, wEdge );
+        // Deep along the bed, clearing up the wall as it thins; combed into long threads where it is flung round the bend.
+        wDepth = 0.86 - 0.62 * smoothstep( 0.4, 3.0, abs( spU ) );
+        float wall = smoothstep( 0.3, 1.8, spU );
+        wNet = 1.0 - 0.72 * wall;
+        // Long threads, drawn out along the way it runs and slanting up to the crest.
+        float th = texture2D( uWF, vec2( ( spU - 0.05 * spD ) * 0.62, ( spD - uWT * 5.6 ) * 0.045 ) ).g;
+        wStreak = mix( wStreak, th, wall );
+        wComb = 1.0 + 0.7 * wall;
+        wBank = 0.16;
+        wWhite += 0.3 * ( 1.0 - smoothstep( 0.0, 0.45, wEdge ) ) + 0.4 * exp( -pow( ( spD - 546.0 ) / 5.0, 2.0 ) ) * smoothstep( 0.4, 1.8, spU );
+      }
+      // Let through under the sluice, and where the spout lands in the pool.
+      wWhite += 0.5 * exp( -pow( ( spD - 503.6 ) / 1.7, 2.0 ) ) + 1.1 * exp( -pow( ( spD - 502.9 ) / 0.6, 2.0 ) ) + 0.95 * smoothstep( 566.2, 567.4, spD ) * ( 1.0 - smoothstep( 571.0, 577.0, spD ) );
+    `,
+  });
 }
 /** Half the width of the plunge pool at `d`: rounded at both ends. */
 const poolW = (d: number): number => 1.02 * Math.sqrt(Math.max(0.02, 1 - Math.max(0, Math.abs(d - 572.2) - 4.4) ** 2 / 1.9));
@@ -201,20 +191,15 @@ export class SpillView implements System {
   /** And of the two that go up either side of her as she comes down in the pool. */
   private plop = 0;
   private time = 0;
-  /** What grows where the channel runs: in an Expedition it is not drawn (the last triangles of each piece). */
-  private readonly beds: { g: BufferGeometry; keep: number; all: number }[] = [];
-  private cleared = false;
 
   constructor(
     rc: Renderer,
     private readonly fx: Fx,
     bus: EventBus,
     kit: SunwaterKit | null,
-    private readonly world: Group,
+    world: Group,
   ) {
     void rc;
-    // (The house may land after the first screen; `World` raises it on the same promise, before this is asked.)
-    void (kit?.late ?? Promise.resolve()).then(() => this.clearBeds());
     this.root.name = 'spillway';
     this.root.position.set(AXIS_X, 0, zOf(O));
     this.root.updateMatrix();
@@ -303,13 +288,13 @@ export class SpillView implements System {
       new Strips()
         .sheet(FROM, END, 0.75, ROWS, (d, j, o) => {
           const lo = -kerbTop(d);
-          const u = lo + ((wallTop(d) - lo) * j) / (ROWS - 1);
+          const u = lo + ((bankTop(d) - lo) * j) / (ROWS - 1);
           const s = skin(d, u, 0);
-          const seam = 1 - 0.32 * Math.exp(-u * u * 6) - 0.2 * smoothstep(0.5, 0, wallTop(d) - u);
+          const seam = 1 - 0.32 * Math.exp(-u * u * 6) - 0.2 * smoothstep(0.5, 0, bankTop(d) - u);
           o.push(s.x, s.y, u, seam);
         }, true)
         .build(),
-      mat('TileTurquoise'),
+      mat('Tile7'),
       'glaze',
       false,
     );
@@ -318,19 +303,19 @@ export class SpillView implements System {
     const rim = (side: number): BufferGeometry =>
       new Strips()
         .sheet(FROM, END, 0.75, COPE.length, (d, j, o) => {
-          const top = side > 0 ? wallTop(d) : -kerbTop(d);
+          const top = side > 0 ? bankTop(d) : -kerbTop(d);
           const s = skin(d, top, 0);
           const small = side > 0 ? smoothstep(504, 512, d) : smoothstep(515, 524, d);
           o.push(s.x - side * COPE[j][0], s.y + COPE[j][1] * (0.12 + 0.88 * small), j * 0.16, 0.94 + 0.06 * hash1(Math.floor(d / 1.5)));
         }, side > 0)
         .build();
-    add(rim(1), mat('LimestoneCarved'), 'coping');
-    add(rim(-1), mat('LimestoneCarved'), 'kerb');
+    add(rim(1), mat('Trim'), 'coping');
+    add(rim(-1), mat('Trim'), 'kerb');
     // Its back, from the outer rim to the ground.
     add(
       new Strips()
         .sheet(FROM + 6, END, 1, 3, (d, j, o) => {
-          const s = skin(d, wallTop(d), 0);
+          const s = skin(d, bankTop(d), 0);
           const y = s.y * (1 - j / 2);
           o.push(s.x - 0.42, y, y, 0.8 + 0.2 * (y / 4));
         }, false)
@@ -435,34 +420,45 @@ export class SpillView implements System {
     return { wall: g, vault: vault.build(), ring: ring.build() };
   }
 
-  /** Beds for the water's way to the ride and on from it: a trough from the gate, the plunge pool, rills in the paving. */
+  /**
+   * The water's way to the ride and on from it, *in* the floor: a stone-lipped channel from the gate, the plunge pool, rills
+   * through the roots. The hall's paving lies open over them (`FloorCut`), so each has a bed below the floor, sides she can
+   * see down, and water standing a hand under the lip.
+   */
   private buildRuns(add: (g: BufferGeometry, m: Material, name: string, cast?: boolean) => Mesh, mat: (n: string) => Material): void {
-    // The trough stands a hand high beside the walk and sinks flush where it crosses into the left lane.
-    const high = (d: number): number => 1 - smoothstep(491, 495, d);
     const bed = new Strips();
-    const cope = new Strips();
-    bed.sheet(481.5, FROM, 1, 5, (d, j, o) => o.push(feederX(d) + (j - 2) * 0.33, 0.028 + 0.05 * high(d), (j - 2) * 0.33, 0.8 + 0.1 * Math.abs(j - 2)));
-    for (const s of [-1, 1])
-      cope.sheet(481.5, FROM, 1, 4, (d, j, o) => {
-        const h = 0.036 + 0.15 * high(d);
-        const w = 0.66 + [0, 0, 0.2, 0.24][j] * (0.45 + 0.55 * high(d));
-        o.push(feederX(d) + s * w, j === 0 || j === 3 ? 0.02 : h, j * 0.12, j === 0 ? 0.6 : 1);
-      }, s < 0);
-    // The plunge pool: a dark basin let into the left lane, rounded at both ends.
-    bed.sheet(566.5, 578, 0.5, 5, (d, j, o) => o.push(-2 + (j - 2) * 0.5 * poolW(d), 0.03, (j - 2) * 0.5, 0.5));
-    for (const s of [-1, 1])
-      cope.sheet(566.5, 578, 0.5, 4, (d, j, o) => o.push(-2 + s * (poolW(d) + [0, 0, 0.2, 0.22][j]), j === 0 || j === 3 ? 0.02 : 0.05, j * 0.12, j === 0 ? 0.6 : 1), s < 0);
-    // On through the roots, and out to both feet of the tree.
-    const strip = (d0: number, d1: number, x: (d: number) => number, w: number, y = 0): void => {
-      bed.sheet(d0, d1, 1, 3, (d, j, o) => o.push(x(d) + (j - 1) * w, y + 0.026, (j - 1) * w, 0.78));
-      for (const s of [-1, 1]) cope.sheet(d0, d1, 1, 3, (d, j, o) => o.push(x(d) + s * (w + [0, 0.01, 0.12][j]), y + [0.02, 0.04, 0.036][j], j * 0.1, 0.95), s < 0);
+    const lip = new Strips();
+    /** One channel: its middle, half width, depth and how high its lip stands, all along `d`. */
+    const channel = (d0: number, d1: number, step: number, x: (d: number) => number, w: (d: number, side: number) => number, deep: (d: number) => number, high: (d: number) => number, wide = 0.22, open?: (d: number, s: number) => boolean): void => {
+      // Wall, floor, wall: dark where the wall meets the bed.
+      const P = [[-1, 0, 0.95], [-0.985, 0.55, 0.62], [-0.93, 1, 0.42], [-0.5, 1, 0.66], [0, 1, 0.72], [0.5, 1, 0.66], [0.93, 1, 0.42], [0.985, 0.55, 0.62], [1, 0, 0.95]];
+      // (Where another channel runs in, its side is not there either.)
+      bed.sheet(d0, d1, step, P.length, (d, j, o) => o.push(x(d) + P[j][0] * (w(d, P[j][0]) + 0.02), P[j][0] && open?.(d, Math.sign(P[j][0])) ? -Math.max(0.12, P[j][1] * deep(d)) : 0.01 - P[j][1] * deep(d), P[j][0] * w(d, P[j][0]) + (P[j][1] - 1) * 0.3, P[j][2]));
+      // The lip: a rounded stone, low, laid over the paving's cut edge.
+      const L = [[-0.035, -0.1, 0.62], [-0.035, -0.012, 0.9], [-0.012, 0, 1], [0.05, 0.004, 1], [wide - 0.04, 0.004, 1], [wide - 0.006, -0.008, 0.95], [wide, -0.03, 0.6]];
+      for (const s of [-1, 1])
+        lip.sheet(d0, d1, step, L.length, (d, j, o) => {
+          // (Where another channel runs in, there is no stone between the two.)
+          const h = open?.(d, s) ? -0.4 : 0.014 + high(d);
+          o.push(x(d) + s * (w(d, s) + L[j][0]), j === 0 ? Math.min(-0.1, h) : j === L.length - 1 ? Math.min(-0.01, h) : h + L[j][1], j * 0.07, L[j][2] * (0.95 + 0.05 * hash1(Math.floor(d / 1.2) + s)));
+        }, s < 0);
     };
-    strip(577.8, RILL_END, rillX, 0.34);
-    for (const s of [-1, 1]) strip(RILL_END - (s > 0 ? 9 : 2), FEET.d + 0.6, (d) => branchX(d, s), 0.24);
-    // And along the walkway, for whoever is up there.
-    strip(HIGH_RILL.d0, HIGH_RILL.d1, () => 0, 0.4, HIGH_RILL.y);
-    add(bed.build(), mat('TileDeep'), 'run beds', false);
-    add(cope.build(), mat('LimestoneCarved'), 'run kerbs', false);
+    // (Beside the walk its lip stands a hand high; where it crosses into the left lane it sinks flush.)
+    channel(481.5, FROM + 0.1, 0.5, feederX, feedHalf, (d) => 0.05 + 0.4 * (1 - smoothstep(498, 502.6, d)), (d) => 0.1 * (1 - smoothstep(490.5, 494.5, d)), 0.24);
+    channel(566.5, 577.95, 0.4, () => -2, poolW, () => 0.55, () => 0.006, 0.26);
+    const meet = (d: number): number => branchX(d, 1) - longX(d);
+    channel(577.6, FEET_END, 0.3, longX, longW, () => 0.17, () => 0, 0.14, (d, s) => s > 0 && d > RILL_END - 9 && meet(d) < longW(d) + 0.24 + 0.1);
+    channel(RILL_END - 9, FEET_END, 0.3, (d) => branchX(d, 1), footW, () => 0.14, () => 0, 0.12, (d, side) => meet(d) + side * (0.24 + 0.12) < longW(d) + 0.1);
+    add(bed.build(), mat('Tile7'), 'run beds', false);
+    add(lip.build(), mat('Trim'), 'run lips', false);
+    // Along the iron walkway, for whoever is up there, it lies on the boards.
+    const high = new Strips();
+    const kerb = new Strips();
+    high.sheet(HIGH_RILL.d0, HIGH_RILL.d1, 1, 3, (_d, j, o) => o.push((j - 1) * 0.4, HIGH_RILL.y + 0.026, (j - 1) * 0.4, 0.78));
+    for (const s of [-1, 1]) kerb.sheet(HIGH_RILL.d0, HIGH_RILL.d1, 1, 3, (_d, j, o) => o.push(s * (0.4 + [0, 0.01, 0.12][j]), HIGH_RILL.y + [0.02, 0.04, 0.036][j], j * 0.1, 0.95), s < 0);
+    add(high.build(), mat('TileDeep'), 'high bed', false);
+    add(kerb.build(), mat('Gilt'), 'high kerb', false);
+    this.openFloor();
 
     // The lift zone, marked on the thing itself: brass ribs the water runs over, and two tall reeds with pennants where it opens.
     const ribs = new Strips();
@@ -478,29 +474,51 @@ export class SpillView implements System {
     add(ribs.build(), mat('Brass'), 'lift ribs', false);
   }
 
+  /** Cut the paving open over every channel above: see `FloorCut`. */
+  private openFloor(): void {
+    const N = 2048;
+    const from = 480;
+    const span = 150;
+    const px = new Uint16Array(N * 4);
+    for (let i = 0; i < N; i++) {
+      const d = from + ((i + 0.5) / N) * span;
+      const e: number[] = [];
+      const gap = (x: number, w: number): void => void e.push(AXIS_X + x - w, AXIS_X + x + w);
+      if (d > 481.6 && d < FROM) e.push(AXIS_X + feederX(d) - feedHalf(d, -1) - 0.02, AXIS_X + feederX(d) + feedHalf(d, 1) + 0.02);
+      else if (d >= FROM && d < 512) e.push(AXIS_X + skin(d, bankTop(d), 0).x - 0.03, AXIS_X + skin(d, -kerbTop(d), 0).x + 0.05);
+      else if (d > 566.6 && d < 577.8) gap(-2, poolW(d) + 0.02);
+      else if (d >= 577.8 && d < FEET_END) gap(longX(d), longW(d) + 0.02);
+      if (d > RILL_END - 9 && d < FEET_END) gap(branchX(d, 1), footW(d) + 0.02);
+      while (e.length < 4) e.push(1000, 1000);
+      for (let j = 0; j < 4; j++) px[i * 4 + j] = DataUtils.toHalfFloat(e[j]);
+    }
+    const t = new DataTexture(px, N, 1, RGBAFormat, HalfFloatType);
+    t.minFilter = t.magFilter = NearestFilter;
+    t.needsUpdate = true;
+    FloorCut.map.value = t;
+    FloorCut.at.value.set(from, span, AXIS_SLIP, 0);
+  }
+
   private runSheets(): BufferGeometry {
     const S = new Strips();
-    const flat = (d0: number, d1: number, x: (d: number) => number, w: number, y: (d: number) => number, step = 1): void => {
+    const flat = (d0: number, d1: number, x: (d: number) => number, w: (d: number) => number, y: (d: number) => number, step = 0.8): void => {
       S.sheet(d0, d1, step, 5, (d, j, o) => {
-        const u = ((j - 2) / 2) * w;
-        o.push(x(d) + u, y(d), u, 0.85, d, u, 3);
+        const u = ((j - 2) / 2) * w(d);
+        o.push(x(d) + u, y(d), u, 1, d, u, -w(d));
       });
     };
-    // (Under the sluice it draws in to the width of the channel's own water, and runs into it.)
+    // (Under the sluice it rises to the ride's own water and draws in to its width.)
     const draw = (d: number): number => smoothstep(498.5, FROM - 0.4, d);
-    S.sheet(481.4, FROM - 0.2, 1, 5, (d, j, o) => {
-      const e = (j - 2) / 2;
-      const u = e * 0.64 * (1 - draw(d)) + draw(d) * (e < 0 ? e * 0.52 : e * 0.2);
-      o.push(feederX(d) + u, 0.05 + 0.1 * (1 - smoothstep(491, 495, d)) + 0.05 * draw(d), u, 0.85, d, u, 3);
+    S.sheet(481.4, FROM - 0.2, 0.75, 7, (d, j, o) => {
+      const e = (j - 3) / 3;
+      const k = draw(d);
+      const u = e * 0.645 * (1 - k) + k * (e < 0 ? e * 0.56 : e * 0.24);
+      o.push(feederX(d) + u, -0.045 + 0.11 * k, u, 1, d, u, -(0.645 - 0.1 * k));
     });
-    // (The pool to its own rounded rim.)
-    S.sheet(566.6, 577.9, 0.4, 5, (d, j, o) => {
-      const u = ((j - 2) / 2) * (poolW(d) + 0.02);
-      o.push(-2 + u, 0.06, u, 0.85, d, u, 3);
-    });
-    flat(577.6, RILL_END, rillX, 0.33, () => 0.05);
-    for (const s of [-1, 1]) flat(RILL_END - (s > 0 ? 9 : 2), FEET.d + 0.6, (d) => branchX(d, s), 0.23, () => 0.054);
-    flat(HIGH_RILL.d0, HIGH_RILL.d1, () => 0, 0.39, () => HIGH_RILL.y + 0.055);
+    flat(566.6, 577.9, () => -2, (d) => poolW(d) + 0.01, () => -0.03, 0.4);
+    flat(577.6, FEET_END, longX, (d) => longW(d) + 0.005, () => -0.035, 0.3);
+    flat(RILL_END - 9, FEET_END, (d) => branchX(d, 1), (d) => footW(d) + 0.005, () => -0.036, 0.3);
+    flat(HIGH_RILL.d0, HIGH_RILL.d1, () => 0, () => 0.39, () => HIGH_RILL.y + 0.055);
     return S.build();
   }
 
@@ -525,65 +543,16 @@ export class SpillView implements System {
         const lo = -kerbTop(d) + 0.12;
         const top = waterTop(d);
         // (Built to the rim: it stands at `top`, and climbs past it only where she takes it.)
-        const u = lo + ((wallTop(d) - 0.03 - lo) * j) / (ROWS - 1);
+        const u = lo + ((bankTop(d) - 0.03 - lo) * j) / (ROWS - 1);
         const s = skin(d, u, 0.05 + 0.06 * Math.max(0, 1 - Math.abs(u)));
-        const c = new Color(0x2fb5a6).lerp(new Color(0xffffff), 0.6);
-        o.push(s.x, s.y, u, c.r, d, u, top);
+        o.push(s.x, s.y, u, 1, d, u, top);
       }, true)
       .build();
   }
 
-  /**
-   * The nave's left bays are planted where the channel now stands. The planting's triangles inside the channel's path go to
-   * the end of each piece, so an Expedition can leave them out and Endless draws the garden it always had.
-   */
-  private clearBeds(): void {
-    if (this.beds.length) return;
-    const GROWS = ['FoliageJade', 'FoliageLight', 'LeafCard', 'Bark', 'Moss'];
-    // (And what it was planted in: most of a pot is under the channel, but its rim stood up through the water.)
-    const inTrough = (d: number, x: number, y: number): boolean => {
-      const u = x - spillX(d);
-      if (d < 508 || d > 565 || u < -2.75 || u > 1.5 || y > 3.6) return false;
-      const r = u < 0 ? WALL_R : KERB_R;
-      return y > spillY(d) + r - Math.sqrt(Math.max(0, r * r - u * u)) - 0.15;
-    };
-    for (const o of this.world.children) {
-      const [node, name] = o.name.split(':');
-      if (!node.startsWith('Shell_Nave_LOD')) continue;
-      const grows = GROWS.includes(name);
-      const g = (o as Mesh).geometry;
-      const I = g.index;
-      const P = g.getAttribute('position');
-      if (!I) continue;
-      const keep: number[] = [];
-      const cut: number[] = [];
-      for (let i = 0; i < I.count; i += 3) {
-        const a = I.getX(i);
-        const b = I.getX(i + 1);
-        const c = I.getX(i + 2);
-        const x = (P.getX(a) + P.getX(b) + P.getX(c)) / 3;
-        const y = (P.getY(a) + P.getY(b) + P.getY(c)) / 3;
-        const d = 484 - (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3;
-        const inWay = !grows ? inTrough(d, x, y) : d > 501 && d < 578 && y > 0.05 && y < 12.5 && x > -12.4 && x < -3.2;
-        (inWay ? cut : keep).push(a, b, c);
-      }
-      if (!cut.length) continue;
-      I.array.set(keep, 0);
-      I.array.set(cut, keep.length);
-      I.needsUpdate = true;
-      this.beds.push({ g, keep: keep.length, all: I.count });
-    }
-    this.setBeds(this.cleared);
-  }
-
-  private setBeds(clear: boolean): void {
-    this.cleared = clear;
-    for (const b of this.beds) b.g.setDrawRange(0, clear ? b.keep : b.all);
-  }
-
   reset(ctx: GameContext): void {
     for (const p of this.trail) p.d = -1e9;
-    this.setBeds(ctx.run.mode === 'expedition');
+    FloorCut.at.value.w = ctx.run.mode === 'expedition' ? 1 : 0;
   }
 
   frameUpdate(ctx: GameContext, t: FrameTime): void {

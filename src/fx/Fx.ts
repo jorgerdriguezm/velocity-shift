@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, MeshBasicMaterial, OctahedronGeometry } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, MeshBasicMaterial } from 'three';
 import { hash1 } from '../core/MathUtil';
 import type { FrameTime, GameContext, System } from '../core/Types';
 import { Batch } from '../render/Batch';
@@ -25,9 +25,34 @@ function glowDisc(): BufferGeometry {
 }
 
 function bit(): BufferGeometry {
-  const g = new OctahedronGeometry(1, 0);
-  const n = g.getAttribute('position').count;
-  g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  // Phase 7: a cupped petal, seen from both sides, darker toward where it grew. (Coral ones are petals, green ones leaves,
+  // gold and stone ones flakes: nothing in this garden breaks into squares.)
+  const W = [0, 0.5, 0.66, 0.5, 0.2];
+  const Z = [-1, -0.45, 0.15, 0.7, 0.98];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  for (const side of [1, -1]) {
+    const b = pos.length / 3;
+    for (let i = 0; i < W.length; i++)
+      for (const x of [-1, 0, 1]) {
+        pos.push(x * W[i], 0.34 * x * x * W[i] + 0.3 * Z[i] * Z[i] - 0.15, Z[i]);
+        const k = (0.62 + 0.38 * ((i + 1) / W.length)) * (x === 0 ? 0.86 : 1) * (side > 0 ? 1 : 0.84);
+        col.push(k, k, k);
+      }
+    for (let i = 0; i < W.length - 1; i++)
+      for (let j = 0; j < 2; j++) {
+        const a = b + i * 3 + j;
+        const q = [a, a + 3, a + 1, a + 1, a + 3, a + 4];
+        idx.push(...(side > 0 ? q : q.reverse()));
+      }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = pos.length / 3;
   g.setAttribute('glow', new BufferAttribute(new Float32Array(n), 1));
   return g;
 }

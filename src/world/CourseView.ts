@@ -148,6 +148,8 @@ export class CourseView implements System {
   private readonly decksFar: { pave: Batch; trim: Batch }[] = [];
   /** The terrace's own walk (kit pieces `TerraceDeck_A…C`), per variant and level; empty when the file is missing. */
   private readonly terrace: Batch[][][] = [];
+  /** Phase 7: the garden's and the glasshouse's walks (kit pieces `GardenDeck_A…C`, `HallDeck_A…C`), per variant, level and part. */
+  private readonly walks: { garden: Batch[][][]; hall: Batch[][][] } = { garden: [], hall: [] };
   /** The viaduct walk (Phase 4 kit pieces `BridgeDeck_A/B`): flags, lane guides, glazed channels, carved balustrade. */
   private readonly bridge: Batch[][][] = [];
   /** Water in the walk's channels, near and mid levels: laid only where it has reached (`DeckWater`). */
@@ -164,12 +166,15 @@ export class CourseView implements System {
   private readonly pods: Batch[][] = [];
   private readonly boughs: Batch[][] = [];
   private readonly caps: Batch[] = [];
+  /** Phase 7: the hanging briar she rolls under, and the mended wall she breaks, near and far. */
+  private readonly gates: Batch[][] = [];
+  private readonly walls: Batch[][] = [];
   private readonly lane: Batch;
   private readonly iron: Batch;
   private readonly girder: Batch;
-  private readonly galleryWalk: Batch;
-  private readonly causeway: Batch;
-  private readonly piers: Batch;
+  private readonly galleryWalk: Batch[];
+  private readonly causeway: Batch[];
+  private readonly piers: Batch[][];
   private readonly coins: Batch;
   private readonly relics: Batch;
   private readonly obs: Batch[] = [];
@@ -223,6 +228,22 @@ export class CourseView implements System {
           ),
         );
       }
+    for (const [key, name] of [['garden', 'GardenDeck'], ['hall', 'HallDeck']] as const) {
+      if (!kit?.has(`${name}_A_LOD0`)) continue;
+      for (const v of ['A', 'B', 'C']) {
+        const { lod } = kit.levels(`${name}_${v}`);
+        if (lod.length < 3) break;
+        this.walks[key].push(
+          lod.map((node, k) =>
+            node.parts.map((part) => {
+              const b = add(new Batch(part.geo, part.mat, k === 0 ? 16 : k === 1 ? 26 : 110));
+              b.mesh.name = `deck:${key}${k}`;
+              return b;
+            }),
+          ),
+        );
+      }
+    }
     if (kit?.has('BridgeDeck_A_LOD0'))
       for (const v of ['A', 'B']) {
         const { lod } = kit.levels(`BridgeDeck_${v}`);
@@ -262,14 +283,25 @@ export class CourseView implements System {
     this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
     this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
     this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
-    this.galleryWalk = add(new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
-    this.causeway = add(new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
-    this.piers = add(new Batch(viaductBay(5), Mats.masonry, 60));
-    this.piers.mesh.name = 'viaduct bays';
+    // (Phase 7: both are pieces of the garden kit; the old boards stand in where a kit has none.)
+    const made = (name: string, n: number, old: () => Batch): Batch[] => {
+      const parts = kit?.get(name)?.parts ?? [];
+      return parts.length ? parts.map((p) => add(new Batch(p.geo, p.mat, n, { cast: true }))) : [add(old())];
+    };
+    this.galleryWalk = made('WalkTile_LOD0', 30, () => new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
+    this.causeway = made('CausewayTile_LOD0', 40, () => new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
+    // (Phase 7: three finenesses of the garden's own bay; the old one stands in where a kit has none.)
+    this.piers = kit?.has('ViaBay7_LOD0') ? [0, 1, 2].map((k) => kit.get(`ViaBay7_LOD${k}`)!.parts.map((p) => add(new Batch(p.geo, p.mat, k === 0 ? 10 : 40)))) : [[add(new Batch(viaductBay(5), Mats.masonry, 60))]];
+    for (const level of this.piers) for (const b of level) b.mesh.name = 'viaduct bays';
     this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
     this.relics = add(new Batch(relic(), Mats.world, 12, { receive: false }));
     const casts = [true, true, true, true, false, true, false, true, false];
     for (let k = 0; k < OB_COUNT; k++) this.obs.push(add(new Batch(buildObstacleGeometry(k as ObKind), Mats.world, k === Ob.Hurdle || k === Ob.Bramble ? 48 : 28, { cast: casts[k] })));
+    if (kit?.has('ThornGate_LOD0'))
+      for (let k = 0; k < 2; k++) {
+        this.gates.push((kit.get(`ThornGate_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 12 : 40, { cast: true }))));
+        this.walls.push((kit.get(`MendedWall_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 6 : 16, { cast: true }))));
+      }
     for (const part of kit?.get('SunCoin_LOD0')?.parts ?? []) this.sunCoins.push(add(new Batch(part.geo, part.mat, 260, { receive: false })));
     for (const part of kit?.get('ThornTrough_LOD0')?.parts ?? []) this.troughs.push(add(new Batch(part.geo, part.mat, 16, { cast: true })));
     if (kit?.has('SeedPod_LOD0'))
@@ -358,7 +390,7 @@ export class CourseView implements System {
             for (let q = 0; q < tv.length; q++) tv[q].put(cx, y, D - d, 1, 1, sz);
             continue;
           }
-          if (reg === 'bridge' && this.bridge.length) {
+          if ((reg === 'bridge' || reg === 'wild') && this.bridge.length) {
             const k = ahead > DECK_MID ? 2 : ahead > DECK_NEAR ? 1 : 0;
             const bv = this.bridge[k === 2 ? 0 : Math.floor(hash1(Math.floor(d / TILE) * 1.71) * this.bridge.length)][k];
             for (let q = 0; q < bv.length; q++) bv[q].put(cx, y, D - d, 1, 1, sz);
@@ -373,6 +405,13 @@ export class CourseView implements System {
             }
             const cell = Math.floor(d / TILE);
             if (k < 2 && this.urns.length && cell % 3 === 0) this.putUrns(cx, y, D, d - URN_BACK * sz, cell, k);
+            continue;
+          }
+          const walk = reg === 'garden' ? this.walks.garden : reg === 'hall' ? this.walks.hall : null;
+          if (walk?.length) {
+            const lv = ahead > DECK_MID ? 2 : ahead > DECK_NEAR ? 1 : 0;
+            const tv = walk[lv === 2 ? 0 : Math.floor(hash1(Math.floor(d / TILE) * 1.71) * walk.length)][lv];
+            for (let q = 0; q < tv.length; q++) tv[q].put(cx, y, D - d, 1, 1, sz);
             continue;
           }
           if (ahead > DECK_MID) {
@@ -398,7 +437,8 @@ export class CourseView implements System {
           const d = k * PIER_STEP;
           const reg = regionAt(d);
           if (reg === 'garden' || reg === 'terrace' || reg === 'hall' || (reg === 'bridge' && d > ROUTE.lip - 7) || d < ROUTE.gardenEnd + 6) continue;
-          this.piers.put(cx, y, D - d, 1, 1, 1 + Math.abs(curvatureAt(d)) * BEND_FILL);
+          const bays = this.piers[Math.min(this.piers.length - 1, d - D > 110 ? 2 : d - D > 45 ? 1 : 0)];
+          for (const b of bays) b.put(cx, y, D - d, 1, 1, 1 + Math.abs(curvatureAt(d)) * BEND_FILL);
         }
         continue;
       }
@@ -407,7 +447,7 @@ export class CourseView implements System {
       if (hall && (s.kind === SPAN_IRON || s.kind === SPAN_STONE)) {
         const b = s.kind === SPAN_IRON ? this.galleryWalk : this.causeway;
         const wx = s.kind === SPAN_IRON ? w / 2.1 : w / 1.7;
-        for (let k = i0; k <= i1; k++) b.put(cx, y, D - (s.d0 + (k + 0.5) * seg), wx, 1, seg / TILE);
+        for (let k = i0; k <= i1; k++) for (const q of b) q.put(cx, y, D - (s.d0 + (k + 0.5) * seg), wx, 1, seg / TILE);
         continue;
       }
       const batch = s.kind === SPAN_IRON ? this.iron : s.kind === SPAN_GIRDER ? this.girder : this.lane;
@@ -446,7 +486,10 @@ export class CourseView implements System {
         case Ob.Arch:
           // Phase 4 refinement: once she is through, the lintel is not drawn. It sat between her and the camera for a
           // moment, filling the lower half of the picture with the inside of a stone block (collision is unchanged).
-          if (z < 1.2 && !o.own) b.put(o.x, o.y, z);
+          if (z < 1.2 && !o.own) {
+            if (this.gates.length) for (const q of this.gates[lv]) q.put(o.x, o.y, z);
+            else b.put(o.x, o.y, z);
+          }
           break;
         case Ob.Mushroom: {
           // A squash and spring-back when it has just thrown the runner.
@@ -478,7 +521,8 @@ export class CourseView implements System {
           // (Phase 6: whoever ran past the brick by the plunge pool turns in behind it at once. It goes with its doorway, or it stood
           // between her and the camera for the next six metres.)
           if (ctx.run.mode === 'expedition' && o.d === BRICK.d && z > 1.2) break;
-          b.put(o.x, o.y, z);
+          if (this.walls.length) for (const q of this.walls[lv]) q.put(o.x, o.y, z);
+          else b.put(o.x, o.y, z);
           const pulse = 0.8 + Math.sin(time * 6 + o.d) * 0.2;
           glow.put(o.x, o.y + 1.2, z + 0.4, 1.7 * pulse, 2.2 * pulse, 1);
           glow.tint(0.26, 0.18, 0.04);

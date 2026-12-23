@@ -21,13 +21,15 @@ const std = (roughness: number, metalness = 0, extra: ConstructorParameters<type
 export const Mats = {
   /** Gameplay props: obstacles, collectibles, the Guardian. */
   world: patch(std(0.78)),
-  stone: patch(std(0.92, 0, { envMapIntensity: 0.9 }), { detail: 0.2, detailScale: 2.2 }),
+  stone: patch(std(0.92, 0, { envMapIntensity: 0.9 }), { tri: 'honed', triHue: 0.4, detail: 0.08, detailScale: 2.2 }),
   /** Built stone: walls, piers, the viaduct, the gate — ashlar courses on every vertical face. */
-  masonry: patch(std(0.9, 0, { envMapIntensity: 0.9 }), { detail: 0.14, detailScale: 3, courses: 0.56 }),
+  masonry: patch(std(0.9, 0, { envMapIntensity: 0.9 }), { tri: 'ashlar', triHue: 0.5, detail: 0.06, detailScale: 3 }),
   /** Paving under the runner: finer variation so it reads its own speed. */
-  paving: patch(std(0.88, 0, { envMapIntensity: 0.85 }), { detail: 0.16, detailScale: 0.9 }),
-  rock: patch(std(0.95, 0, { envMapIntensity: 0.9 }), { detail: 0.24, detailScale: 3.5 }),
-  foliage: patch(std(0.88, 0, { envMapIntensity: 0.75 }), { detail: 0.18, detailScale: 1.6, foliage: true }),
+  paving: patch(std(0.88, 0, { envMapIntensity: 0.85 }), { tri: 'honed', triHue: 0.4, detail: 0.06, detailScale: 0.9 }),
+  rock: patch(std(0.95, 0, { envMapIntensity: 0.9 }), { tri: 'rock', triHue: 0.7, detail: 0.1, detailScale: 9 }),
+  /** Phase 7: the island's open ground: meadow where it lies level, rock where it falls away. */
+  ground: patch(std(0.95, 0, { envMapIntensity: 0.75 }), { tri: 'rock', triTop: 'meadow', triHue: 0.6 }),
+  foliage: patch(std(0.84, 0, { envMapIntensity: 0.65 }), { tri: 'leafmass', triHue: 0.5, thru: 0.5 }),
   bark: patch(std(0.95), { detail: 0.22, detailScale: 0.5 }),
   brass: patch(std(0.36, 0.85, { envMapIntensity: 1.25 })),
   /** Still water: pools, the river. */

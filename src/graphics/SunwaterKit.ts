@@ -1,4 +1,7 @@
 import {
+  CustomBlending,
+  OneFactor,
+  ZeroFactor,
   Color,
   DoubleSide,
   LinearMipmapLinearFilter,
@@ -19,6 +22,8 @@ import {
 } from 'three';
 import { patch } from '../render/CurvedWorld';
 import { growing } from '../world/TreeWave';
+import { water7 } from './Water7';
+import { dress, loadGardens, type SetName, type Surfaces } from './Gardens';
 
 /**
  * The Sunwater kit: the Blender-built models of the crossing, the garden and the glasshouse
@@ -48,7 +53,9 @@ export interface KitNode {
   tris: number;
 }
 
-const FILES = ['garden', 'nursery', 'crossing', 'bridge', 'fork', 'gear', 'landing', 'terrace', 'obstacles', 'spillway', 'glasshouse'] as const;
+/** Phase 7 models (`art/gardens/`, meshopt-compressed). A piece in one of these takes the place of an earlier piece of its name. */
+const FILES7 = ['walk7', 'flora7', 'props7', 'gallery7', 'valley7', 'cross7', 'garden7', 'terrace7', 'house7', 'rotunda7', 'tree7'] as const;
+const FILES = [...FILES7, 'garden', 'crossing', 'bridge', 'fork', 'gear', 'terrace', 'spillway', 'glasshouse'] as const;
 /** Nodes animated about their own origin and axes. */
 const HINGED = /^Petal_\d/;
 export type KitFile = (typeof FILES)[number];
@@ -57,7 +64,7 @@ export type KitFile = (typeof FILES)[number];
  * of it is closer than 300 m to the start, so it streams in while the player is on the home page or
  * in the garden; the world stands it up when it lands (`World.raiseHouse`).
  */
-const LATE: readonly KitFile[] = ['glasshouse', 'spillway'];
+const LATE: readonly KitFile[] = ['house7', 'rotunda7', 'tree7', 'glasshouse', 'spillway'];
 
 const TEXTURES = {
   limestone: 'limestone_n.png',
@@ -223,7 +230,136 @@ function detail(mat: MeshStandardMaterial, tex: Texture | null, size: number, st
 }
 
 /** Palette name → material. Names come from `art/scripts/sunwater/common.py: PALETTE`. */
-function buildMaterials(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>): Record<string, Material> {
+function buildMaterials(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>, s7: Surfaces): Record<string, Material> {
+  return { ...builtBefore(tex, pbr), ...gardens(s7) };
+}
+
+/**
+ * Phase 7: the island's one set of surfaces. Every palette name the earlier phases modelled with is cut from the new
+ * stone, tile, metal, timber and leaf; below them, the names only Phase 7's own models use.
+ */
+function gardens(s: Surfaces): Record<string, Material> {
+  const base = (extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0, ...extra });
+  const stone = (set: SetName, tint: number, o: { size?: number; normal?: number; rough?: number; env?: number } = {}): Material =>
+    patch(dress(base({ envMapIntensity: o.env ?? 0.85 }), s, set, { tint, ...o }), { detail: 0.05, detailScale: 3.4, tag: 'g7' });
+  const metal = (tint: number, rough: number, env: number, o: { size?: number; normal?: number } = {}): Material => patch(dress(base({ envMapIntensity: env }), s, 'gilt', { tint, rough, metal: 1, normal: 0.6, ...o }), { tag: 'g7m' });
+  const tile = (mul: number, env = 1.15): Material => {
+    const m = dress(base({ envMapIntensity: env }), s, 'tile', { tint: null, normal: 0.8 });
+    m.color.set(mul);
+    return patch(m, { tag: 'g7' });
+  };
+  const crown = (hex: number): Material => patch(base({ color: hex, roughness: 0.78, envMapIntensity: 0.6 }), { tri: 'leafmass', triHue: 0.55, thru: 0.55, tag: 'g7' });
+  const leaves = (tag = '', k = 1): Material => patch(base({ roughness: 0.52, envMapIntensity: 0.55, side: DoubleSide, alphaToCoverage: true, ...KEEP_ALPHA }), { leaf: k, tag });
+  const gloss = dress(base({ envMapIntensity: 1.2 }), s, 'enamel', { tint: null, normal: 0.9, metal: 1 });
+  // (The wave of the hanging tree needs materials of its own.)
+  const grown = (hex: number): Material => growing(patch(base({ color: hex, roughness: 0.78, envMapIntensity: 0.6 }), { tri: 'leafmass', triHue: 0.55, thru: 0.55, tag: 'g7grow' }));
+  const deck = (tint: number, env: number): Material => patch(dress(base({ envMapIntensity: env }), s, 'honed', { tint, normal: 0.7, rough: 1 }), { detail: 0.05, detailScale: 2.6, tag: 'g7' });
+  return {
+    Limestone: stone('ashlar', 0xefe5d3),
+    LimestoneDark: stone('ashlar', 0xcfc1a9),
+    LimestoneCarved: stone('honed', 0xf3eadb, { size: 0.8, rough: 1.25 }),
+    Rock: patch(base({ color: 0xb8a98c, roughness: 0.93, envMapIntensity: 0.7 }), { tri: 'rock', triHue: 0.85, tag: 'g7' }),
+    RockHaze: patch(base({ color: 0xb8a98c, roughness: 0.95, envMapIntensity: 0.7 }), { tri: 'rock', triHue: 0.85, haze: 0.2, tag: 'g7' }),
+    Paving: deck(0xe9dfcd, 0.8),
+    PavingCream: deck(0xeee5d5, 0.8),
+    Flagstone: deck(0xe8d3b0, 0.55),
+    FlagstoneCarved: deck(0xeedcbf, 0.55),
+    BrassInlay: metal(0xc79a4c, 1.15, 1.0),
+    TileTurquoise: tile(0xffffff),
+    TileDeep: tile(0x9fb4b8),
+    TileCream: patch(dress(base({ envMapIntensity: 1 }), s, 'tile', { colour: false, tint: 0xf1e6cd, normal: 0.7 }), { tag: 'g7c' }),
+    Copper: metal(0xc08452, 1.1, 1.15),
+    Brass: metal(0xd9a650, 1, 1.25),
+    BrassPulse: patch(dress(base({ envMapIntensity: 1.25 }), s, 'gilt', { tint: 0xd9a650, metal: 1, normal: 0.5 }), { pulse: true, tag: 'g7p' }),
+    Timber: patch(dress(base({ envMapIntensity: 0.8 }), s, 'oak', { tint: null }), { detail: 0.06, detailScale: 0.7, tag: 'g7' }),
+    Bark: patch(dress(base({ envMapIntensity: 0.7 }), s, 'bark', { tint: 0x9a7a61 }), { detail: 0.1, detailScale: 1.6, tag: 'g7' }),
+    FoliageJade: crown(0x47803c),
+    FoliageLight: crown(0x86ae48),
+    FoliageHaze: patch(base({ color: 0x47803c, roughness: 0.86, envMapIntensity: 0.6 }), { tri: 'leafmass', triHue: 0.5, haze: 0.2, tag: 'g7' }),
+    TreeJade: grown(0x47803c),
+    TreeLight: grown(0x86ae48),
+    Moss: frayed(patch(base({ color: 0x6f8f42, roughness: 0.95, envMapIntensity: 0.55 }), { tri: 'meadow', triHue: 0.7, tag: 'g7' })),
+    MossHaze: patch(base({ color: 0x7c9c46, roughness: 0.95, envMapIntensity: 0.55 }), { tri: 'meadow', triHue: 0.6, haze: 0.2, tag: 'g7' }),
+    // --- Phase 7's own ---
+    Honed: deck(0xdccfbc, 0.85),
+    /** The hall's floor, which opens for the water. */
+    HonedHall: patch(dress(base({ envMapIntensity: 0.85 }), s, 'honed', { tint: 0xdccfbc, normal: 0.7, rough: 1 }), { detail: 0.05, detailScale: 2.6, cut: true, tag: 'g7' }),
+    BrassHall: patch(dress(base({ envMapIntensity: 1 }), s, 'gilt', { tint: 0xc79a4c, rough: 1.15, metal: 1, normal: 0.6 }), { cut: true, tag: 'g7m' }),
+    Ashlar: stone('ashlar', 0xf2e9d9),
+    Trim: stone('honed', 0xeee4d4, { size: 0.7, rough: 1.2 }),
+    Tile7: tile(0xffffff),
+    Cloisonne: patch(gloss, { tag: 'g7m' }),
+    /** Plain fired enamel on iron: ribs, bowls, posts. */
+    Teal: patch(base({ color: 0x12605f, roughness: 0.24, metalness: 0.15, envMapIntensity: 1.1 }), { detail: 0.12, detailScale: 0.6 }),
+    /** Aged bronze-green iron: the vault's slim ribs, a middle tone against sky and leaf. */
+    Patina: patch(base({ color: 0x6f8f7e, roughness: 0.5, metalness: 0.4, envMapIntensity: 1.15 }), { detail: 0.2, detailScale: 0.5, tag: 'g7' }),
+    /** The coins: a warm rim and rays, a recessed amber face, and a glint that crosses each in turn as she comes. */
+    CoinRim: glint(patch(base({ color: 0xffcf5e, roughness: 0.34, metalness: 0.6, envMapIntensity: 1.5, emissive: 0xf0a522, emissiveIntensity: 0.34 }), { tag: 'coin' })),
+    CoinFace: glint(patch(base({ color: 0xd9811a, roughness: 0.42, metalness: 0.35, envMapIntensity: 1, emissive: 0xc8620a, emissiveIntensity: 0.22 }), { tag: 'coin' })),
+    Gilt: metal(0xdcab58, 1, 1.3),
+    GiltOld: metal(0xb98a48, 1.25, 1.1),
+    Oak: patch(dress(base({ envMapIntensity: 0.8 }), s, 'oak', { tint: null }), { detail: 0.06, detailScale: 0.7, tag: 'g7' }),
+    Bark7: patch(dress(base({ envMapIntensity: 0.7 }), s, 'bark', { tint: 0xa3846b }), { detail: 0.1, detailScale: 1.6, tag: 'g7' }),
+    Flora: leaves(),
+    /** The hanging tree's leaves and flowers (asleep it keeps only a few dry ones). */
+    FloraGrow: growing(leaves('grow'), 0.34),
+    Petal7: patch(base({ roughness: 0.6, envMapIntensity: 0.6, side: DoubleSide }), { thru: 0.8 }),
+    Banner: patch(base({ color: 0xb83a34, roughness: 0.8, envMapIntensity: 0.6, side: DoubleSide }), { thru: 0.9, detail: 0.06, detailScale: 0.4 }),
+    /** Woven cloth and wicker, any hue (in the models): awnings, bindings, baskets. */
+    Linen: patch(base({ roughness: 0.86, envMapIntensity: 0.6, side: DoubleSide }), { thru: 0.95, detail: 0.1, detailScale: 0.16, tag: 'g7' }),
+    /** Skins with a soft shine, any hue: figs, oranges, bare clay, lantern glass. */
+    Fruit: patch(base({ roughness: 0.42, envMapIntensity: 0.9 }), { detail: 0.08, detailScale: 0.4, tag: 'g7' }),
+    Earth: patch(base({ color: 0x4d3627, roughness: 0.98, envMapIntensity: 0.4 }), { detail: 0.25, detailScale: 0.3 }),
+    Briar: patch(base({ color: 0x6b4630, roughness: 0.72, envMapIntensity: 0.8 }), { detail: 0.22, detailScale: 0.14 }),
+    BriarThorn: patch(base({ color: 0x9a55d8, roughness: 0.42, envMapIntensity: 1, emissive: 0x6a30b4, emissiveIntensity: 0.5 })),
+    /** Cliffs: rock on their faces, turf on their ledges; the hues are in the models. */
+    Crag: patch(base({ roughness: 0.94, envMapIntensity: 0.75 }), { tri: 'rock', triTop: 'leafmass', triHue: 0.72, tag: 'g7' }),
+    CragHaze: patch(base({ roughness: 0.94, envMapIntensity: 0.75 }), { tri: 'rock', triTop: 'meadow', triHue: 0.6, haze: 0.2, tag: 'g7' }),
+    /** Massed leaf or blossom of any hue (in the models): crowns, bushes, hedges. */
+    Crown: patch(base({ roughness: 0.78, envMapIntensity: 0.6 }), { tri: 'leafmass', triHue: 0.18, thru: 0.55, tag: 'g7' }),
+    CrownHaze: patch(base({ roughness: 0.8, envMapIntensity: 0.6 }), { tri: 'leafmass', triHue: 0.18, thru: 0.4, haze: 0.2, tag: 'g7' }),
+    Meadow: patch(base({ color: 0x7da24a, roughness: 0.95, envMapIntensity: 0.55 }), { tri: 'meadow', triHue: 0.75, tag: 'g7' }),
+    Pane: patch(base({ color: 0xe2f4f2, roughness: 0.06, transparent: true, opacity: 0.05, depthWrite: false, envMapIntensity: 1.5, side: DoubleSide, forceSinglePass: true }), { glass: true, tag: 'pane' }),
+  };
+}
+
+/** A narrow light that crosses the piece slantwise every few seconds, later for each one farther along. */
+/**
+ * For alpha-to-coverage: the fragment's alpha picks how many samples are drawn, and must stop there. Written into the
+ * canvas as well, it lets the page behind the game shine through every leaf's edge as a pale rim.
+ */
+const KEEP_ALPHA = { blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
+/** Moss on bark: its models say on u (from 30) how deep in the moss a point lies; the edge breaks up along the texture. */
+function frayed(m: MeshStandardMaterial): MeshStandardMaterial {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `if ( vCwUv.x > 29.0 ) {
+        float mk = vCwUv.x - 30.0 + ( cwNoise( vCwT * 5.0 ) * 0.6 + cwNoise( vCwT * 13.0 + 7.0 ) * 0.4 - 0.5 ) * 0.9;
+        if ( mk < 0.5 ) discard;
+        diffuseColor.rgb *= mix( 0.55, 1.0, smoothstep( 0.5, 0.75, mk ) );
+      }
+      #include <color_fragment>`);
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + '-frayed';
+  return m;
+}
+function glint(m: MeshStandardMaterial): MeshStandardMaterial {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        float g = fract( uTime * 0.42 + floor( vCwT.z ) * 0.071 ) * 3.4 - 0.6;
+        float s = ( vCwUv.x + vCwUv.y ) * 1.1 + 0.5 - g;
+        totalEmissiveRadiance += vec3( 1.0, 0.86, 0.5 ) * 0.42 * exp( -s * s * 240.0 );
+      }`);
+  };
+  return m;
+}
+
+function builtBefore(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>): Record<string, Material> {
   const lime = (name: string, courses: number | undefined, rough = 0.9): Material =>
     patch(pbr.stone ? surface(std(name, rough, 0, { envMapIntensity: 0.9 }), pbr.stone, 2.0, { normal: 0.9 }) : detail(std(name, rough, 0, { envMapIntensity: 0.9 }), tex.limestone, 2.4, 0.55), {
       detail: 0.1,
@@ -276,11 +412,11 @@ function buildMaterials(tex: Record<TexName, Texture | null>, pbr: Record<PbrNam
     Enamel: std('Enamel', 0.22, 0.1),
     TreeJade: growing(leaf('FoliageJade', 'grow')),
     TreeLight: growing(leaf('FoliageLight', 'grow')),
-    TreeCard: growing(patch(leafCard.clone(), { foliage: true, tag: tex.leaves ? 'mgrow' : 'grow' })),
+    TreeCard: growing(patch(leafCard.clone(), { thru: 0.9, tag: tex.leaves ? 'mgrow' : 'grow' })),
     Moss: pbr.moss
       ? patch(surface(new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 }), pbr.moss, 0.8, { normal: 0.8 }), { detail: 0.12, detailScale: 0.7, foliage: true, tag: 'pbr' })
       : patch(std('Moss', 0.96, 0, { envMapIntensity: 0.6 }), { detail: 0.22, detailScale: 0.7, foliage: true }),
-    LeafCard: patch(leafCard, { foliage: true, tag: tex.leaves ? 'm' : '' }),
+    LeafCard: patch(leafCard, { thru: 0.9, tag: tex.leaves ? 'm' : '' }),
     Bark: patch(detail(std('Bark', 0.95), tex.bark, 1.5, 0.8), { detail: 0.2, detailScale: 0.5, tag: 'n' }),
     Blossom: patch(std('Blossom', 0.7, 0, { envMapIntensity: 0.8, side: DoubleSide })),
     CoralFabric: patch(std('CoralFabric', 0.84, 0, { envMapIntensity: 0.7, side: DoubleSide }), { detail: 0.06, detailScale: 0.5 }),
@@ -290,20 +426,21 @@ function buildMaterials(tex: Record<TexName, Texture | null>, pbr: Record<PbrNam
     Soil: patch(std('Soil', 0.98, 0, { envMapIntensity: 0.4 }), { detail: 0.22, detailScale: 0.4 }),
     Burlap: patch(std('Burlap', 0.95, 0, { envMapIntensity: 0.6 }), { detail: 0.16, detailScale: 0.3 }),
     Glass: patch(std('Glass', 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 2.1, side: DoubleSide }), { glass: true }),
-    Water: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: 1.1, ripple: 0.5 }),
+    // (Phase 7: all running and standing water is the one water of `Water7.ts`; only its pace, depth and whiteness differ.)
+    Water: water7({ speed: 0.9, foam: 0.5, glow: 0.12 }),
     /** The same running water seen from a module that had to be turned round: flows the other way along its UVs. */
     /** Phase 4 refinement: the cistern and rotunda pools, rippled in world metres (their UVs span the basin). */
-    WaterPool: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: 0.3, ripple: 0.42, iso: 0.9 }),
-    WaterBack: patch(std('Water', 0.07, 0, { envMapIntensity: 1.7 }), { flow: -1.1, ripple: 0.5 }),
+    WaterPool: water7({ speed: 0.16, foam: 0.2, iso: true, deep: 0x0d7f83, shallow: 0x49cfc1, slope: 0.62, env: 0.75, glow: 0.1 }),
+    WaterBack: water7({ speed: -0.9, foam: 0.5, glow: 0.12 }),
     /** Shallow water over a glazed bed (the terrace channels): the tiles show through, a web of light drifts on top. */
-    WaterGlaze: patch(new MeshStandardMaterial({ color: 0x1fb3a8, vertexColors: true, roughness: 0.1, metalness: 0, envMapIntensity: 0.3, transparent: true, opacity: 0.8, emissive: 0x11b0a6, emissiveIntensity: 0.4 }), { flow: 0.85, ripple: 0.45, caustic: 0.6 }),
+    WaterGlaze: water7({ speed: 0.85, foam: 0.5, opacity: 0.84, env: 0.4, glow: 0.2, body: 'wDepth = 0.5;', tag: 'z' }),
     /** The viaduct walk's channels (Phase 4): the same glazed water, quieter, so the rail does not flash past the runner. */
-    WaterRill: patch(new MeshStandardMaterial({ color: 0x23aaa2, vertexColors: true, roughness: 0.08, metalness: 0, envMapIntensity: 0.7, transparent: true, opacity: 0.8, emissive: 0x0d8a84, emissiveIntensity: 0.2 }), { flow: 1.0, ripple: 0.5, caustic: 0.5 }),
+    WaterRill: water7({ speed: 1.0, foam: 0.38, opacity: 0.84, env: 0.5, glow: 0.14, body: 'wDepth = 0.6;', tag: 'r' }),
     // Pools lie in the shade of the cliffs they sit under; open water there still shows the sky, so it carries
     // a little light of its own instead of going to black.
-    WaterStill: patch(std('Water', 0.05, 0, { envMapIntensity: 1.8, emissive: 0x2f9c94, emissiveIntensity: 0.38 }), { flow: 0, ripple: 0.22 }),
+    WaterStill: water7({ speed: 0.1, foam: 0.16, iso: true, deep: 0x17898a, shallow: 0x62d8c8, slope: 0.5, env: 0.8, glow: 0.22 }),
     /** Phase 4: the shelf pool under the jump, seen from above against the sky: deeper, less mirror, less glow. */
-    WaterDeep: patch(new MeshStandardMaterial({ color: 0x2f8f86, vertexColors: true, roughness: 0.06, metalness: 0, envMapIntensity: 0.9, emissive: 0x1f7f78, emissiveIntensity: 0.12 }), { flow: 0, ripple: 0.22 }),
+    WaterDeep: water7({ speed: 0.22, foam: 0.14, iso: true, deep: 0x118492, shallow: 0x57d3cf, slope: 0.5, env: 0.7, glow: 0.14 }),
     // Phase 4 refinement: both faces in one pass. three.js otherwise draws a two-sided see-through sheet twice (back,
     // then front), choosing its shader again each time: about 22 times a frame at the landing. A sheet that does
     // not write depth looks the same either way.
@@ -335,14 +472,19 @@ export class SunwaterKit {
   readonly problems = problems;
   private readonly fallback: Material;
   private readonly warned = new Set<string>();
+  /** The files behind the first screen are all in (or have failed). */
+  whole = false;
   /**
    * Settles when the files that stream in behind the first screen (see `LATE`) are in, or have failed
    * and been reported. Everything else is already loaded when the kit is handed out.
    */
   late: Promise<void> = Promise.resolve();
 
-  constructor(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>) {
-    this.mats = buildMaterials(tex, pbr);
+  /** Which file each piece came from: a Phase 7 piece takes the place of an earlier one of its name, whichever lands first. */
+  private readonly from = new Map<string, KitFile>();
+
+  constructor(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>, s7: Surfaces) {
+    this.mats = buildMaterials(tex, pbr, s7);
     selfLit(this.mats.Glow);
     // Anything the palette does not know is drawn in a colour nobody can miss.
     this.fallback = patch(new MeshBasicMaterial({ color: 0xff00ff }), { lit: false });
@@ -456,6 +598,11 @@ export class SunwaterKit {
         tris += (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
       });
       if (parts.length === 0) continue;
+      const newer = (f: KitFile | undefined): boolean => (FILES7 as readonly string[]).includes(f ?? '');
+      const held = this.from.get(top.name);
+      if (held && newer(held) && !newer(file)) continue;
+      if (held && newer(file) && !newer(held)) this.nodes.delete(top.name);
+      this.from.set(top.name, file);
       if (this.nodes.has(top.name)) problem(`node "${top.name}" appears twice (second copy in ${file}.glb ignored)`);
       else this.nodes.set(top.name, { name: top.name, parts, home: top.position.clone(), quat: top.quaternion.clone(), hinged, tris });
     }
@@ -473,10 +620,12 @@ export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
   const tex = Object.fromEntries(names.map((n, i) => [n, texList[i]])) as Record<TexName, Texture | null>;
   const pbrList = await Promise.all(PBR.map((n) => loadPbr(n, anisotropy)));
   const pbr = Object.fromEntries(PBR.map((n, i) => [n, pbrList[i]])) as Record<PbrName, PbrSet | null>;
-  const kit = new SunwaterKit(tex, pbr);
-  const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+  const s7 = await loadGardens(anisotropy, problem);
+  const kit = new SunwaterKit(tex, pbr, s7);
+  const [{ GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/loaders/DRACOLoader.js'),
+    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
   ]);
   // The models are Draco-compressed (about a third of the plain size). three's loader carries its own
   // decoder (Google Draco, Apache-2.0): the bundler emits the WebAssembly build next to the game's code
@@ -488,7 +637,7 @@ export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = await res.arrayBuffer();
       if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB');
-      const gltf = await new GLTFLoader().setDRACOLoader(draco).parseAsync(buf, '');
+      const gltf = await new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, '');
       await kit.ingest(file, gltf.scene, gentle);
       console.info(`[assets] ${file}.glb loaded (${(buf.byteLength / 1048576).toFixed(1)} MB)`);
     } catch (err) {
@@ -497,10 +646,14 @@ export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
   };
   // Both groups start downloading at once; only the first holds up the start.
   kit.late = Promise.all(LATE.map((file) => load(file, true))).then(() => {
-    draco.dispose();
+    kit.whole = true;
     showProblems();
   });
-  await Promise.all(FILES.filter((file) => !LATE.includes(file)).map((file) => load(file, false)));
+  const first = Promise.all(FILES.filter((file) => !LATE.includes(file)).map((file) => load(file, false)));
+  // The decoder is shared, and the files arrive in any order: it goes only when both groups are done with it. (Closed by the
+  // late group alone, it took a first file's unfinished work with it, and the start waited for that answer for ever.)
+  void Promise.all([first, kit.late]).then(() => draco.dispose());
+  await first;
   return kit;
 }
 
