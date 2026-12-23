@@ -1,0 +1,144 @@
+{
+  "name": "glider",
+  "file": "models/glider.glb",
+  "bytes": 105520,
+  "dimensions": {
+    "min": [
+      -1.4,
+      -0.27,
+      -0.5
+    ],
+    "max": [
+      1.4,
+      0.42,
+      0.68
+    ],
+    "size": [
+      2.79,
+      0.7,
+      1.18
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 7,
+  "materials": [
+    "GliderBamboo",
+    "GliderBrass",
+    "GliderWood",
+    "GliderLeather",
+    "GliderCord",
+    "GliderGem",
+    "GliderSail"
+  ],
+  "trianglesByLod": {
+    "LOD0": 18532
+  },
+  "nodes": {
+    "GliderBar": {
+      "triangles": 5392,
+      "primitives": 4,
+      "boundsMin": [
+        -0.496,
+        -0.274,
+        -0.181
+      ],
+      "boundsMax": [
+        0.496,
+        0.391,
+        -0.082
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    "GliderFrame": {
+      "triangles": 3700,
+      "primitives": 4,
+      "boundsMin": [
+        -1.396,
+        0.018,
+        -0.503
+      ],
+      "boundsMax": [
+        1.396,
+        0.415,
+        0.676
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    "GliderRibs": {
+      "triangles": 3488,
+      "primitives": 3,
+      "boundsMin": [
+        -1.103,
+        0.154,
+        -0.403
+      ],
+      "boundsMax": [
+        1.103,
+        0.422,
+        0.482
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    "GliderSail": {
+      "triangles": 5952,
+      "primitives": 1,
+      "boundsMin": [
+        -1.29,
+        0.049,
+        -0.496
+      ],
+      "boundsMax": [
+        1.29,
+        0.425,
+        0.54
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/glider.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "The Canopy Glide wing (Phase 5 glider round). Its sail's painted maps are public/textures/glider/sail_{c,n,m}.webp, loaded by the game."
+}

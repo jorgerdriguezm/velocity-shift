@@ -1,0 +1,174 @@
+{
+  "name": "obstacles",
+  "file": "models/obstacles.glb",
+  "bytes": 198708,
+  "dimensions": {
+    "min": [
+      -0.88,
+      0,
+      -0.7
+    ],
+    "max": [
+      0.88,
+      2.44,
+      0.7
+    ],
+    "size": [
+      1.77,
+      2.44,
+      1.4
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 8,
+  "materials": [
+    "CapCream",
+    "CapCoral",
+    "PodHusk",
+    "Bark",
+    "FoliageJade",
+    "Thorn",
+    "FoliageLight",
+    "LimestoneCarved"
+  ],
+  "trianglesByLod": {
+    "LOD0": 5543,
+    "LOD1": 764
+  },
+  "nodes": {
+    "BounceCap_LOD0": {
+      "triangles": 904,
+      "primitives": 2,
+      "boundsMin": [
+        -0.7,
+        0,
+        -0.7
+      ],
+      "boundsMax": [
+        0.7,
+        0.9,
+        0.7
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "SeedPod_LOD0": {
+      "triangles": 3242,
+      "primitives": 5,
+      "boundsMin": [
+        -0.883,
+        0,
+        -0.6
+      ],
+      "boundsMax": [
+        0.883,
+        2.445,
+        0.6
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "SeedPod_LOD1": {
+      "triangles": 558,
+      "primitives": 4,
+      "boundsMin": [
+        -0.88,
+        0,
+        -0.6
+      ],
+      "boundsMax": [
+        0.88,
+        2.445,
+        0.58
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ThornBough_LOD0": {
+      "triangles": 1397,
+      "primitives": 5,
+      "boundsMin": [
+        -0.843,
+        0,
+        -0.4
+      ],
+      "boundsMax": [
+        0.837,
+        0.84,
+        0.4
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ThornBough_LOD1": {
+      "triangles": 206,
+      "primitives": 3,
+      "boundsMin": [
+        -0.83,
+        0,
+        -0.4
+      ],
+      "boundsMax": [
+        0.839,
+        0.84,
+        0.4
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/obstacles.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Phase 4 obstacles: seedpod blocker, thorn-bough hurdle, coral bounce cap. Each fills its OB_BOXES hit-box."
+}

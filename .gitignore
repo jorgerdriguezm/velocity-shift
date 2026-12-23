@@ -10,3 +10,15 @@ __pycache__/
 
 # Gameplay recordings: made by tools/record.mjs, too large to track
 shots/sunwater/video/*.mp4
+dist-review/
+shots/velocity/*/video/*.mp4
+
+# scratch caches of the explorer build
+art/generated/_tmp/
+
+# tools/verify.sh: logs and pictures of the last verification
+verify/
+
+# Phase 02B raw per-lane and along-the-terrace frames: tools/terrace.mjs remakes them; the sheets in compare/ are tracked
+shots/velocity/02b/after/lane-*.png
+shots/velocity/02b/after/at*.png

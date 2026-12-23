@@ -1,0 +1,227 @@
+{
+  "name": "fork",
+  "file": "models/fork.glb",
+  "bytes": 318052,
+  "dimensions": {
+    "min": [
+      -1.81,
+      -14.2,
+      -22
+    ],
+    "max": [
+      6.62,
+      3.48,
+      0.73
+    ],
+    "size": [
+      8.43,
+      17.68,
+      22.73
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 11,
+  "materials": [
+    "LimestoneCarved",
+    "Limestone",
+    "TileTurquoise",
+    "Copper",
+    "Brass",
+    "Iron",
+    "FoliageLight",
+    "FoliageJade",
+    "Timber",
+    "WaterFall",
+    "Gold"
+  ],
+  "trianglesByLod": {
+    "LOD0": 12713,
+    "LOD1": 516
+  },
+  "nodes": {
+    "ForkGate_LOD0": {
+      "triangles": 2068,
+      "primitives": 6,
+      "boundsMin": [
+        3.96,
+        -0.11,
+        -0.73
+      ],
+      "boundsMax": [
+        5.909,
+        3.479,
+        0.73
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ForkGate_LOD1": {
+      "triangles": 516,
+      "primitives": 5,
+      "boundsMin": [
+        3.96,
+        -0.11,
+        -0.73
+      ],
+      "boundsMax": [
+        5.915,
+        3.12,
+        0.73
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ForkLeaf_LOD0": {
+      "triangles": 6202,
+      "primitives": 3,
+      "boundsMin": [
+        -1.808,
+        -0.062,
+        -22
+      ],
+      "boundsMax": [
+        1.807,
+        0.162,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ForkPaddle_LOD0": {
+      "triangles": 1760,
+      "primitives": 2,
+      "boundsMin": [
+        -0.98,
+        -0.98,
+        -0.32
+      ],
+      "boundsMax": [
+        0.98,
+        0.98,
+        0.32
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ForkPour_LOD0": {
+      "triangles": 399,
+      "primitives": 1,
+      "boundsMin": [
+        5.264,
+        -14.2,
+        -0.944
+      ],
+      "boundsMax": [
+        6.624,
+        2.58,
+        0.215
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "ForkRoot_LOD0": {
+      "triangles": 1132,
+      "primitives": 5,
+      "boundsMin": [
+        3.96,
+        -0.11,
+        -0.73
+      ],
+      "boundsMax": [
+        5.12,
+        1.973,
+        0.73
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "LeafStamp_LOD0": {
+      "triangles": 1152,
+      "primitives": 2,
+      "boundsMin": [
+        -0.75,
+        -0.75,
+        -0.12
+      ],
+      "boundsMax": [
+        0.75,
+        0.75,
+        0.12
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/fork.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Phase 5: the fork on the viaduct (brass spout and paddle, the leaf that opens over the gorge, the leaf stamp)."
+}

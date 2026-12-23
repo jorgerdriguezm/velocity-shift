@@ -141,7 +141,28 @@ export interface Emitter {
   /** 1 = falls like water, 0 = hangs like mist. */
   weight: number;
   opacity: number;
+  /** Only runs while the water front (`Flow.value`, metres from the lift wheel's outlet) is between these. Default: always. */
+  from?: number;
+  until?: number;
+  /**
+   * Phase 4 refinement: thrown by the lift wheel's buckets, `sync` per turn. Each droplet's cycle is locked to the
+   * wheel's angle (`Lift.value`) instead of the clock, so the spray comes in a burst as each bucket tips, and stops
+   * when the wheel stops.
+   */
+  sync?: number;
 }
+
+/** How far the water has run from the lift wheel's outlet (m). Huge when it has always been running, negative when dry. */
+export const Flow = { value: 1e9 };
+
+/**
+ * How far along the track (m) the water in the viaduct walk's glazed channels has come (Phase 4). Dry: very
+ * negative; always running: huge. After the repair it sweeps in from behind the runner and races ahead.
+ */
+export const DeckWater = { front: 1e9 };
+
+/** The lift wheel's angle (rad), for spray that is thrown by its buckets (`Emitter.sync`). */
+export const Lift = { value: 0 };
 
 /**
  * Spray and mist: droplets thrown where falling water lands or leaves a lip. Entirely in the vertex
@@ -153,6 +174,8 @@ export function spray(list: readonly Emitter[]): Points {
   const pos = new Float32Array(n * 3);
   const vel = new Float32Array(n * 3);
   const par = new Float32Array(n * 4);
+  const gate = new Float32Array(n * 2);
+  const sync = new Float32Array(n);
   const lcg = (() => {
     let s = 12345;
     return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -171,27 +194,32 @@ export function spray(list: readonly Emitter[]): Points {
       par[i * 4 + 2] = e.size * (0.6 + lcg() * 0.8);
       // Weight (0…1, in hundredths) and opacity (< 1) share one float.
       par[i * 4 + 3] = Math.round(e.weight * 100) + Math.min(0.99, e.opacity);
+      gate[i * 2] = e.from ?? -1e9;
+      gate[i * 2 + 1] = e.until ?? 1e12;
+      sync[i] = e.sync ?? 0;
     }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('aVel', new BufferAttribute(vel, 3));
   g.setAttribute('aPar', new BufferAttribute(par, 4));
+  g.setAttribute('aGate', new BufferAttribute(gate, 2));
+  g.setAttribute('aSync', new BufferAttribute(sync, 1));
   const half = { value: 360 };
   const size = new Vector2();
   const mat = new ShaderMaterial({
-    uniforms: { uTime: WorldUniforms.uTime, uHalf: half },
+    uniforms: { uTime: WorldUniforms.uTime, uHalf: half, uFlow: Flow, uLift: Lift },
     transparent: true,
     depthWrite: false,
     blending: NormalBlending,
     fog: false,
     vertexShader: /* glsl */ `
-      attribute vec3 aVel; attribute vec4 aPar;
-      uniform float uTime; uniform float uHalf;
+      attribute vec3 aVel; attribute vec4 aPar; attribute vec2 aGate; attribute float aSync;
+      uniform float uTime; uniform float uHalf; uniform float uFlow; uniform float uLift;
       varying float vA;
       void main() {
         float weight = floor( aPar.w ) * 0.01;
         float opacity = fract( aPar.w );
-        float t = fract( uTime / aPar.y + aPar.x );
+        float t = aSync > 0.0 ? fract( uLift * aSync / 6.2831853 - aPar.x * 0.3 ) : fract( uTime / aPar.y + aPar.x );
         float s = t * aPar.y;
         // Air drag: droplets lose their launch speed quickly, then fall (or hang, if they are mist).
         float k = 1.6;
@@ -200,7 +228,7 @@ export function spray(list: readonly Emitter[]): Points {
         gl_Position = projectionMatrix * mv;
         float grow = 1.0 + t * 2.2 * ( 1.0 - weight * 0.6 );
         gl_PointSize = min( 220.0, aPar.z * grow * projectionMatrix[1][1] * uHalf / max( 0.5, -mv.z ) );
-        vA = opacity * smoothstep( 0.0, 0.12, t ) * ( 1.0 - t ) * smoothstep( 1.0, 5.0, -mv.z );
+        vA = opacity * smoothstep( 0.0, 0.12, t ) * ( 1.0 - t ) * smoothstep( 1.0, 5.0, -mv.z ) * step( aGate.x, uFlow ) * step( uFlow, aGate.y );
       }`,
     fragmentShader: /* glsl */ `
       varying float vA;

@@ -17,6 +17,13 @@ export interface PropOptions {
   rule?: (D: number) => number;
   /** The piece is itself only a shadow caster (a bare `…_SHADOW` node with no visible partner). */
   shadowOnly?: boolean;
+  /**
+   * Phase 4 refinement: build only the parts in these palette materials (`keep`), or all but these (`drop`). A gated
+   * outlet is then two sets: its stone shared by every outlet, its water one set per gate, so each extra gate costs
+   * only its water's draws.
+   */
+  keep?: readonly string[];
+  drop?: readonly string[];
 }
 
 const _m = new Matrix4();
@@ -48,6 +55,10 @@ export class Prop {
   private readonly far2: number;
   private readonly shadow2: number;
   private lastKey = '';
+  /** Palette materials of this piece that are not drawn right now (a dry outlet: the stone stays, the water goes). */
+  private readonly muted = new Set<string>();
+  /** Palette materials of its shadow proxy that cast nothing right now (Phase 6: the leaves of a sleeping tree). */
+  private readonly unshaded = new Set<string>();
   /** Set when a copy moved this frame (wheels, petals). */
   dirty = true;
 
@@ -89,6 +100,23 @@ export class Prop {
     this.dirty = true;
   }
 
+  /** Hide or show every part of this piece that uses one of the named palette materials. */
+  mute(names: readonly string[], off: boolean): void {
+    let changed = false;
+    for (const n of names)
+      if (off !== this.muted.has(n)) {
+        if (off) this.muted.add(n);
+        else this.muted.delete(n);
+        changed = true;
+      }
+    if (changed) this.dirty = true;
+  }
+
+  /** Let these materials of the shadow proxy cast, or not. */
+  shade(names: readonly string[], on: boolean): void {
+    for (const n of names) if (on ? this.unshaded.delete(n) : !this.unshaded.has(n) && !!this.unshaded.add(n)) this.dirty = true;
+  }
+
   getMatrix(i: number, out: Matrix4): Matrix4 {
     return out.fromArray(this.mats, i * 16);
   }
@@ -119,6 +147,8 @@ export class Prop {
     const make = (node: KitNode, shadowOnly: boolean, cast: boolean): Level => {
       const meshes: InstancedMesh[] = [];
       for (const part of node.parts) {
+        if (this.o.keep && !this.o.keep.includes(part.matName)) continue;
+        if (this.o.drop?.includes(part.matName)) continue;
         const swapped = this.o.swap?.[part.matName];
         const mat: Material = shadowOnly ? SHADOW_ONLY : swapped ? this.kit.material(swapped, node.name) : part.mat;
         const see = part.matName === 'Glass' || part.matName === 'WaterFall';
@@ -133,6 +163,7 @@ export class Prop {
         im.count = 0;
         im.visible = false;
         im.name = `${node.name}:${part.matName}`;
+        im.userData.mat = part.matName;
         root.add(im);
         meshes.push(im);
       }
@@ -179,15 +210,15 @@ export class Prop {
         l.n++;
       }
     }
-    const flush = (l: Level): void => {
+    const flush = (l: Level, off = this.muted): void => {
       for (const im of l.meshes) {
         im.count = l.n;
-        im.visible = l.n > 0;
+        im.visible = l.n > 0 && !(off.size > 0 && off.has(im.userData.mat as string));
         if (l.n > 0) im.instanceMatrix.needsUpdate = true;
       }
     };
     for (const l of L) flush(l);
-    if (this.shadow) flush(this.shadow);
+    if (this.shadow) flush(this.shadow, this.unshaded.size > 0 ? new Set([...this.muted, ...this.unshaded]) : this.muted);
   }
 }
 

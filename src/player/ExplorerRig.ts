@@ -27,21 +27,30 @@ import {
   Vector2,
   Vector3,
   type AnimationAction,
+  type Camera,
   type Material,
   type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { reviewFace, reviewHeadLook } from '../config/Review';
 import { Tuning } from '../config/Tuning';
 import { clamp, damp, smoothstep, TAU } from '../core/MathUtil';
 import type { FrameTime, GameContext, System } from '../core/Types';
 import type { Fx } from '../fx/Fx';
 import type { ExplorerAsset } from '../graphics/AssetManager';
 import type { ExplorerMeta } from '../graphics/ExplorerLoader';
+import type { GliderAsset } from '../graphics/GliderLoader';
+import type { SunwaterKit } from '../graphics/SunwaterKit';
 import { CLOAKS, GLIDERS, styleById } from '../meta/Styles';
-import { patch } from '../render/CurvedWorld';
+import { patchHero } from '../render/CurvedWorld';
 import { Geo, type Part } from '../render/Geo';
 import { Mats } from '../render/Materials';
 import type { Renderer } from '../render/Renderer';
+import { ExplorerFace, type FaceCue } from './ExplorerFace';
+import { ExplorerGear } from './ExplorerGear';
+import { FollowThrough } from './FollowThrough';
+import { Glider } from './Glider';
+import { Stance } from './Stance';
 
 /** Height of the somersault pivot above the feet. */
 const PIV = 0.62;
@@ -294,7 +303,8 @@ function skeleton(): Bone[] {
 }
 
 /** The Canopy Glide wing: a curved fabric canopy on brass spars, tinted by the glider style. */
-function gliderGeometry(): BufferGeometry {
+/** `held`: the control bar reaches through both fists of the glide clip, and its lines end on the bar. */
+function gliderGeometry(held = false): BufferGeometry {
   const g = new Geo();
   const span = 2.5;
   const chord = 0.95;
@@ -325,9 +335,13 @@ function gliderGeometry(): BufferGeometry {
       out.multiplyScalar(k ? 1 : 0.86);
     },
   });
-  g.add(new CylinderGeometry(0.014, 0.014, span * 0.95, 6), 0xc99a45, { at: [0, 0.3, -chord * 0.42], rot: [0, 0, Math.PI / 2] });
-  for (const s of [-1, 1]) g.add(new CylinderGeometry(0.008, 0.008, 0.62, 4), 0x5b3a24, { at: [s * 0.32, 0.02, -0.05], rot: [0.2, 0, s * 0.62] });
-  g.add(new CylinderGeometry(0.012, 0.012, 0.44, 6), 0xc99a45, { at: [0, -0.24, -0.08], rot: [0, 0, Math.PI / 2] });
+  // (Twelve lengths, not one: Phase 5's sail clasp folds the tips in, spar and all.)
+  g.add(new CylinderGeometry(0.014, 0.014, span * 0.95, 6, 12), 0xc99a45, { at: [0, 0.3, -chord * 0.42], rot: [0, 0, Math.PI / 2] });
+  for (const s of [-1, 1]) {
+    if (held) g.add(new CylinderGeometry(0.008, 0.008, 0.6, 4), 0x5b3a24, { at: [s * 0.262, 0.03, -0.065], rot: [0.05, 0, s * 0.434] });
+    else g.add(new CylinderGeometry(0.008, 0.008, 0.62, 4), 0x5b3a24, { at: [s * 0.32, 0.02, -0.05], rot: [0.2, 0, s * 0.62] });
+  }
+  g.add(new CylinderGeometry(0.012, 0.012, held ? 0.8 : 0.44, 6), 0xc99a45, { at: [0, -0.24, -0.08], rot: [0, 0, Math.PI / 2] });
   return g.build();
 }
 
@@ -366,6 +380,16 @@ const CLIP_FALLBACK: Record<ClipKey, readonly ClipKey[]> = {
   roll: ['run'],
   glide: ['fall', 'jump', 'run'],
 };
+/**
+ * Shapes a model may bring beyond the six states (found by their exact names; without them nothing changes).
+ * cut_l, cut_r, dash and land are the run in another attitude, played at the run's own phase: weight moves
+ * between them, the planted foot does not. slam and bounce stand in for the fall and the jump.
+ */
+type ExtraKey = 'cut_l' | 'cut_r' | 'dash' | 'land' | 'slam' | 'bounce';
+const EXTRA_KEYS: readonly ExtraKey[] = ['cut_l', 'cut_r', 'dash', 'land', 'slam', 'bounce'];
+const STRIDE_KEYS: readonly ExtraKey[] = ['cut_l', 'cut_r', 'dash', 'land'];
+/** Phase of the run at which both feet are off the ground and furthest apart (a dash in the air holds it). */
+const SPLIT = 0.4;
 /** The leather the mantle is deepened toward (same constant as the generator). */
 const CLOAK_DEEP = 0x4a3122;
 
@@ -400,6 +424,15 @@ interface Model {
   actions: Partial<Record<ClipKey, AnimationAction>>;
   route: Record<ClipKey, ClipKey | null>;
   w: Record<ClipKey, number>;
+  extra: Partial<Record<ExtraKey, AnimationAction>>;
+  xw: Record<ExtraKey, number>;
+  /** Steering as her body shows it: -1 left .. +1 right, on a spring that swings a little past on arrival. */
+  steer: number;
+  steerV: number;
+  slamT: number;
+  jumpT: number;
+  bounced: boolean;
+  follow: FollowThrough;
   lods: Object3D[];
   lod: number;
   meshes: SkinnedMesh[];
@@ -424,10 +457,16 @@ interface Model {
   runPhase: number;
   angle: number;
   lean: number;
+  /** How far a crash has thrown her back from what she hit (m); drawing only. */
+  recoil: number;
   grounded: boolean;
   fresh: boolean;
+  face: ExplorerFace | null;
+  /** How she stands on the water of the spillway (Phase 6). */
+  surf: Stance;
 }
 
+const none = (): Record<ExtraKey, number> => ({ cut_l: 0, cut_r: 0, dash: 0, land: 0, slam: 0, bounce: 0 });
 const zero = (): Record<ClipKey, number> => ({ idle: 0, run: 0, jump: 0, fall: 0, roll: 0, glide: 0 });
 
 /** Game materials for the model's surfaces that `Mats` has no entry for (leather, skin, straw). */
@@ -435,7 +474,144 @@ const EXTRA = new Map<string, MeshStandardMaterial>();
 function surface(key: string, roughness: number, metalness: number, envMapIntensity: number): MeshStandardMaterial {
   let m = EXTRA.get(key);
   if (!m) {
-    m = patch(new MeshStandardMaterial({ vertexColors: true, roughness, metalness, envMapIntensity }));
+    m = patchHero(new MeshStandardMaterial({ vertexColors: true, roughness, metalness, envMapIntensity }));
+    m.name = `explorer-${key}`;
+    EXTRA.set(key, m);
+  }
+  return m;
+}
+
+/** The texture slots a painted surface of the model can bring with it. */
+const MAP_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const;
+const authoredMaps = (src: Material): string[] => MAP_SLOTS.filter((k) => !!(src as Partial<MeshStandardMaterial>)[k]);
+
+/**
+ * A painted surface (the jeans, her face and hair, the outfit): the model's own texture maps on an
+ * explorer-only game material.
+ *
+ * The vertex-colour surfaces below are swapped for shared game materials, which have no maps; doing
+ * that to a painted surface would throw its texture set away. So a material that arrives with maps
+ * gets a material of its own, one per authored name: the same `patchHero()` as every other surface
+ * (world curve, canyon mist, fog, glow), skinning and shadows as usual, and the maps and factors the
+ * artist exported: base colour (sRGB), tangent-space normal, and the packed occlusion / roughness /
+ * metallic map. Its vertex colour is the model's computed occlusion only (near white), so the colour
+ * comes from the texture and is never tinted by the wardrobe.
+ *
+ * The cloth of the mantle and scarf is the one exception: the wardrobe owns its colour. Its colour
+ * map is only the weave (a multiplier), the cloak colour still arrives in the vertex colour, and the
+ * embroidery is mixed in from the two colours of the cloak being worn (`CLOTH_THREAD`).
+ */
+const SHEEN: [RegExp, number][] = [
+  [/skin/, 0.7], // her face answers the sky as her hands do
+  [/leather|glaze/, 1.0],
+  [/brass/, 1.25],
+  [/hat/, 0.7],
+];
+
+/** The two thread colours of the cloak being worn (linear), shared by the painted cloth's shader. */
+const CLOTH_THREAD = { main: { value: new Color(0xffffff) }, trim: { value: new Color(0xffffff) } };
+const THREAD_VERT_PARS = /* glsl */ `attribute vec3 _style;\nvarying float vClothShade;\n`;
+const THREAD_FRAG_PARS = /* glsl */ `uniform vec3 uClothMain;\nuniform vec3 uClothTrim;\nvarying float vClothShade;\n`;
+/**
+ * The packed map's blue channel on the cloth is not metal (the material's metalness is 0): it marks
+ * embroidery. 0 plain cloth, 0.5 thread in the cloak's trim colour, 1 thread in its main colour.
+ * Far away the marks average out and the hem falls back to its plain trim band.
+ */
+const THREAD = /* glsl */ `
+#if defined( USE_MAP ) && defined( USE_METALNESSMAP )
+{
+  float clothMark = texture2D( metalnessMap, vMetalnessMapUv ).b;
+  vec3 clothWeave = sampledDiffuseColor.rgb * vClothShade;
+  diffuseColor.rgb = mix( diffuseColor.rgb, uClothTrim * clothWeave, smoothstep( 0.2, 0.4, clothMark ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, uClothMain * clothWeave, smoothstep( 0.65, 0.85, clothMark ) );
+}
+#endif
+`;
+
+/**
+ * H2E candidate head (review builds with `?explorer=h2e` only; the existing character has no such
+ * material). Its colours are in its own maps, so only how it answers the light is set here:
+ *   env     how much of the sky it takes as fill (the game's skin is 0.7)
+ *   normal  strength of its baked relief
+ *   ao      strength of its baked occlusion (creases of the hair, under the brows, the lip line)
+ *   rough   multiplier on its roughness map
+ * `?head=env:1.1,ao:0.8` tries other values without a rebuild.
+ */
+const HEAD_LOOK = { env: 0.8, normal: 1, ao: 1, rough: 1 };
+
+/**
+ * What lies under the cape. When an arm swings high, its shoulder or sleeve can come through the cloth by a
+ * centimetre or two. That part is drawn as if it were a little further away, so where the two cross, the cape
+ * wins. Only the depth moves, only where `_under` says so (markUnder).
+ */
+const UNDER = 0.05;
+/** A crash throws her (a character with a face) this far back (m), and she lies this much higher, so the pack rests on the floor. */
+const RECOIL = 0.65;
+const RECOIL_LIFT = 0.13;
+function layUnder(m: MeshStandardMaterial): MeshStandardMaterial {
+  const inner = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    inner.call(m, shader, renderer);
+    shader.vertexShader =
+      'attribute float _under;\n' +
+      shader.vertexShader.replace(
+        '#include <logdepthbuf_vertex>',
+        `vec4 underP = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - ${UNDER.toFixed(3)} * _under, 1.0 );\ngl_Position.z = underP.z / underP.w * gl_Position.w;\n#include <logdepthbuf_vertex>`,
+      );
+  };
+  return m;
+}
+function underCape(): MeshStandardMaterial {
+  let m = EXTRA.get('skin-under');
+  if (!m) {
+    m = layUnder(patchHero(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 }), { tag: 'skin-under' }));
+    m.name = 'explorer-skin-under';
+    EXTRA.set('skin-under', m);
+  }
+  return m;
+}
+
+function paintedMaterial(src: MeshStandardMaterial, layered = false): MeshStandardMaterial {
+  const name = src.name.toLowerCase().replace(/^explorer_/, '');
+  const look = name === 'headh2e' || name === 'headp3' ? { ...HEAD_LOOK, ...reviewHeadLook() } : null;
+  const key = `painted-${name}${layered ? '-under' : ''}`;
+  let m = EXTRA.get(key);
+  if (!m) {
+    for (const k of MAP_SLOTS) {
+      const t = src[k];
+      if (t) t.anisotropy = 8; // weaves and grain are seen at glancing angles
+    }
+    const thread = name === 'cloth';
+    m = patchHero(
+      new MeshStandardMaterial({
+        vertexColors: true,
+        color: src.color.clone(),
+        map: src.map,
+        normalMap: src.normalMap,
+        normalScale: src.normalScale.clone().multiplyScalar(look?.normal ?? 1),
+        roughnessMap: src.roughnessMap,
+        metalnessMap: src.metalnessMap,
+        aoMap: src.aoMap,
+        aoMapIntensity: src.aoMapIntensity * (look?.ao ?? 1),
+        roughness: src.roughness * (look?.rough ?? 1),
+        metalness: thread ? 0 : src.metalness,
+        envMapIntensity: look?.env ?? SHEEN.find(([re]) => re.test(name))?.[1] ?? 0.8,
+      }),
+      thread ? { tag: layered ? 'cloth-thread-under' : 'cloth-thread' } : layered ? { tag: 'under' } : name === 'headp3' ? { tag: 'face-p3' } : {},
+    );
+    if (thread) {
+      const world = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        world.call(m, shader, renderer);
+        shader.uniforms.uClothMain = CLOTH_THREAD.main;
+        shader.uniforms.uClothTrim = CLOTH_THREAD.trim;
+        shader.vertexShader =
+          THREAD_VERT_PARS + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvClothShade = _style.x;');
+        shader.fragmentShader =
+          THREAD_FRAG_PARS + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${THREAD}`);
+      };
+    }
+    if (layered) layUnder(m);
     m.name = `explorer-${key}`;
     EXTRA.set(key, m);
   }
@@ -445,11 +621,57 @@ function surface(key: string, roughness: number, metalness: number, envMapIntens
 /**
  * The game material for one of the model's authored materials, by name. Cloth stays matte, leather
  * gets a tighter sheen, brass is the world's metallic brass; all of them take the world's curve,
- * fog and haze through `patch()`, and all read albedo (with the model's baked occlusion) from
- * vertex colour.
+ * fog and haze through `patchHero()`, and all read albedo (with the model's baked occlusion) from
+ * vertex colour. A material that brings texture maps keeps them (`paintedMaterial`).
  */
+/**
+ * The catchlight: one small bright point on each iris, placed by the light instead of painted on.
+ *
+ * The eye's UV is its distance from the centre of the iris (0.5 at the centre, EYE_UV metres a unit,
+ * the same way round on both eyes). The point sits part of the way from the pupil to the rim, on the
+ * side the sun is on as you look at her, and a little high: the screen-space change of that UV says
+ * which way "toward the light" is on the eye itself. So it moves as she or the light turns, it lands
+ * in the same place on both eyes, and there is no second, painted one to disagree with it. The brim's
+ * shadow does not put it out. The lash line shares the material and has its UV far from any iris.
+ */
+const EYE_UV = 0.08;
+const CATCHLIGHT_PARS = /* glsl */ `varying vec2 vEyeUv;\n`;
+const CATCHLIGHT = /* glsl */ `
+#if NUM_DIR_LIGHTS > 0
+{
+  vec2 eyeP = ( vEyeUv - 0.5 ) * ${EYE_UV.toFixed(3)};
+  vec2 eyeL = directionalLights[ 0 ].direction.xy * 0.8 + vec2( 0.0, 0.45 );
+  vec2 eyeTo = dFdx( eyeP ) * eyeL.x + dFdy( eyeP ) * eyeL.y;
+  vec2 eyeC = eyeTo / max( length( eyeTo ), 1e-9 ) * ( 0.0030 + 0.0034 * min( length( eyeL ), 1.0 ) );
+  float eyeS = 1.0 - smoothstep( 0.0015, 0.0023, length( eyeP - eyeC ) );
+  float eyeSun = min( 1.0, max( directionalLights[ 0 ].color.r, directionalLights[ 0 ].color.g ) );
+  totalEmissiveRadiance += vec3( 1.0, 0.97, 0.92 ) * ( eyeS * 1.5 * ( 0.35 + 0.65 * eyeSun ) );
+}
+#endif
+`;
+
+/** The eyes: vertex colour (iris, pupil and white are modelled rings), a soft surface, and the catchlight. */
+function eyeMaterial(): MeshStandardMaterial {
+  let m = EXTRA.get('eye');
+  if (!m) {
+    m = patchHero(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, envMapIntensity: 0.6 }), { tag: 'eye' });
+    const world = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, renderer) => {
+      world.call(m, shader, renderer);
+      shader.vertexShader = CATCHLIGHT_PARS + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeUv = uv;');
+      shader.fragmentShader =
+        CATCHLIGHT_PARS + shader.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${CATCHLIGHT}`);
+    };
+    m.name = 'explorer-eye';
+    EXTRA.set('eye', m);
+  }
+  return m;
+}
+
 function gameMaterial(src: Material): Material {
+  if (authoredMaps(src).length) return paintedMaterial(src as MeshStandardMaterial);
   const n = src.name.toLowerCase();
+  if (n.includes('eye')) return eyeMaterial();
   if (n.includes('brass') || n.includes('metal')) return Mats.brass;
   if (n.includes('leather')) return surface('leather', 0.46, 0, 1.0);
   if (n.includes('skin')) return surface('skin', 0.62, 0, 0.7);
@@ -459,7 +681,32 @@ function gameMaterial(src: Material): Material {
   return surface(`other-${n}`, typeof std.roughness === 'number' ? std.roughness : 0.8, typeof std.metalness === 'number' ? std.metalness : 0, 0.8);
 }
 
+/**
+ * How far under the cape each vertex is: 1 over the shoulder, 0 from half way down the upper arm, the same for
+ * skin, shirt and sleeve so that their own order stays. The cape hangs from bones of its own and is not marked.
+ */
+function markUnder(mesh: SkinnedMesh): void {
+  const pos = mesh.geometry.getAttribute('position');
+  const si = mesh.geometry.getAttribute('skinIndex');
+  const sw = mesh.geometry.getAttribute('skinWeight');
+  const out = new Float32Array(pos.count);
+  const v = new Vector3();
+  const { bones, boneInverses } = mesh.skeleton;
+  const joint = { L: bones.findIndex((b) => b.name === 'UpperArm_L'), R: bones.findIndex((b) => b.name === 'UpperArm_R') };
+  for (let k = 0; k < pos.count; k++) {
+    let arm = 0;
+    for (let j = 0; j < 4; j++) if (/^(Clavicle|UpperArm)_/.test(bones[si.getComponent(k, j)]?.name ?? '')) arm += sw.getComponent(k, j);
+    const i = pos.getX(k) < 0 ? joint.L : joint.R;
+    if (arm < 0.2 || i < 0) continue;
+    out[k] = smoothstep(0.2, 0.6, arm) * (1 - smoothstep(0.13, 0.21, v.fromBufferAttribute(pos, k).applyMatrix4(boneInverses[i]).y));
+  }
+  mesh.geometry.setAttribute('_under', new BufferAttribute(out, 1));
+}
+
 const X_AXIS = new Vector3(1, 0, 0);
+const Y_AXIS = new Vector3(0, 1, 0);
+/** The seed clasp, from the chest bone (rest pose, model units), with a hand's breadth of air in front of it. */
+const CLASP = new Vector3(-0.069, 0.1, -0.24);
 /** Clearance of the ball-of-foot and ankle joints above the sole (model units): the floor clamp's feelers. */
 const BALL_CLEAR = 0.026;
 const ANKLE_CLEAR = 0.06;
@@ -495,7 +742,8 @@ export class ExplorerRig implements System {
   private readonly bones: Bone[];
   private readonly slots: Uint8Array;
   private readonly shade: Float32Array;
-  private readonly glider: Mesh;
+  /** The Canopy Glide wing. */
+  readonly glider: Glider;
   private readonly scarf: Mesh;
   private readonly blob: Mesh;
   private readonly scarfPos: Float32Array;
@@ -532,9 +780,23 @@ export class ExplorerRig implements System {
   private time = 0;
   private readonly scarfTint = new Color();
   private model: Model | null = null;
+  /** The wearables (Phase 5). */
+  readonly gear: ExplorerGear;
+  /** Style: 0 facing the camera, 1 turned to show what she carries on her back. */
+  private turn = 0;
+  turnTo = 0;
+  /** Style: the wing opened over her for a moment, back to the camera, to see what is sewn on it (s left). */
+  private wingShow = 0;
+  private lift = 0;
+  private eyes: MeshStandardMaterial | null = null;
+  private readonly cue: FaceCue = { blink: 0, squint: 0, smile: 0, furrow: 0, raise: 0, focus: new Vector3(), headShare: 0 };
+  /** Seconds on the home page: the idle's glance at the seed clasp keeps its own slow time. */
+  private idleT = 0;
+  private hit = false;
   /** Length of the roll in progress (a slam landing rolls for less than a full dive roll). */
   private rollT0 = 0;
   private cloakId = CLOAKS[0].id;
+  private readonly camera: Camera;
 
   constructor(
     rc: Renderer,
@@ -551,14 +813,12 @@ export class ExplorerRig implements System {
     this.body.frustumCulled = false;
     this.body.position.y = -PIV;
 
-    this.glider = new Mesh(gliderGeometry(), this.tinted(Mats.clothDouble));
-    this.glider.castShadow = true;
-    this.glider.position.set(0, 1.62, 0.05);
-    this.glider.visible = false;
+    this.glider = new Glider(gliderGeometry());
+    this.camera = rc.camera;
 
     this.spin.position.y = PIV;
     this.spin.add(this.body);
-    this.pose.add(this.spin, this.glider);
+    this.pose.add(this.spin, this.glider.root);
     this.root.add(this.pose);
 
     // Wind-Scarf ribbon.
@@ -581,15 +841,9 @@ export class ExplorerRig implements System {
     this.blob.frustumCulled = false;
     this.blob.renderOrder = 2;
 
-    rc.scene.add(this.root, this.scarf, this.blob);
+    rc.scene.add(this.root, this.scarf, this.blob, this.glider.ribbons, this.glider.trails);
+    this.gear = new ExplorerGear(fx, this.root, this.glider);
     this.setStyle(CLOAKS[0].id, GLIDERS[0].id);
-  }
-
-  private tinted<T extends typeof Mats.clothDouble>(base: T): T {
-    const m = base.clone() as T;
-    m.onBeforeCompile = base.onBeforeCompile;
-    m.customProgramCacheKey = base.customProgramCacheKey;
-    return m;
   }
 
   setStyle(cloakId: string, gliderId: string): void {
@@ -616,7 +870,8 @@ export class ExplorerRig implements System {
     this.scarfTint.copy(main);
     this.cloakId = cloakId;
     if (this.model) this.paintModel(this.model);
-    (this.glider.material as typeof Mats.clothDouble).color.set(styleById(GLIDERS, gliderId).color);
+    const wing = styleById(GLIDERS, gliderId);
+    this.glider.setStyle(wing.color, wing.trim);
   }
 
   /**
@@ -634,6 +889,8 @@ export class ExplorerRig implements System {
 
     const meshes: SkinnedMesh[] = [];
     const cloth: Model['cloth'] = [];
+    const face = this.faceOf(wrap, meta);
+    let worn = false;
     wrap.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -655,7 +912,24 @@ export class ExplorerRig implements System {
       g.setAttribute('color', color);
       if (!g.getAttribute('glow')) g.setAttribute('glow', new BufferAttribute(new Float32Array(n), 1));
       mesh.userData.authoredMaterial = src.name;
-      mesh.material = gameMaterial(src);
+      mesh.userData.authoredMaps = authoredMaps(src);
+      const kind = src.name.toLowerCase();
+      if (face && kind.includes('eyep3')) mesh.material = this.eyes ??= face.eyeMaterial(src as MeshStandardMaterial);
+      else {
+        const skinned = !!face && (mesh as SkinnedMesh).isSkinnedMesh;
+        const arms = skinned && kind.includes('skin') && !authoredMaps(src).length;
+        const sleeves = skinned && /cloth|fabric/.test(kind) && authoredMaps(src).length > 0;
+        mesh.material = arms ? underCape() : sleeves ? paintedMaterial(src as MeshStandardMaterial, true) : gameMaterial(src);
+        if (arms || sleeves) markUnder(mesh as SkinnedMesh);
+        if (face && kind.includes('headp3')) {
+          if (!worn) face.wearHead(mesh.material as MeshStandardMaterial);
+          worn = true;
+        } else {
+          // Only the head reads these; elsewhere they are zeros on their way to the graphics card.
+          g.deleteAttribute('_face');
+          g.deleteAttribute('_smile');
+        }
+      }
       const style = g.getAttribute('_style') as BufferAttribute | undefined;
       if (style && src.name.toLowerCase().includes('cloth')) cloth.push({ color, style });
       if ((mesh as SkinnedMesh).isSkinnedMesh) meshes.push(mesh as SkinnedMesh);
@@ -666,8 +940,18 @@ export class ExplorerRig implements System {
 
     const mixer = new AnimationMixer(wrap);
     const actions: Model['actions'] = {};
+    const extra: Model['extra'] = {};
     for (const clip of asset.clips) {
       const n = clip.name.toLowerCase();
+      const x = EXTRA_KEYS.find((k) => k === n);
+      if (x) {
+        const a = mixer.clipAction(clip);
+        a.setEffectiveWeight(0);
+        a.timeScale = 0;
+        a.play();
+        extra[x] = a;
+        continue;
+      }
       for (const key of CLIP_KEYS) {
         if (!n.includes(key) || actions[key]) continue;
         const a = mixer.clipAction(clip);
@@ -691,6 +975,14 @@ export class ExplorerRig implements System {
       actions,
       route,
       w: zero(),
+      extra,
+      xw: none(),
+      steer: 0,
+      steerV: 0,
+      slamT: 0,
+      jumpT: 9,
+      bounced: false,
+      follow: new FollowThrough((n) => (face ? bone(n) : null)),
       lods,
       lod: 0,
       meshes,
@@ -723,10 +1015,14 @@ export class ExplorerRig implements System {
       runPhase: 0,
       angle: 0,
       lean: 0,
+      recoil: 0,
       grounded: true,
       fresh: true,
+      face,
+      surf: new Stance(bone, wrap, scale),
     };
     this.model = m;
+    if (face) this.glider.setFallback(gliderGeometry(true));
 
     // One body: the procedural explorer goes, and with it the procedural ribbon if the model has a scarf.
     this.body.visible = false;
@@ -735,6 +1031,45 @@ export class ExplorerRig implements System {
     this.spin.position.set(0, m.pivotY, m.pivotZ);
     this.spin.add(wrap);
     this.paintModel(m);
+  }
+
+  get winged(): boolean {
+    return this.wingShow > 0.3;
+  }
+
+  /** Open the wing for a look at it (Style). */
+  showWing(): void {
+    this.wingShow = 3.4;
+  }
+
+  /** The wearables' models, hung on her bones (after `useModel`). */
+  /** The authored wing (`public/models/glider.glb`) in place of the procedural one. */
+  useGlider(asset: GliderAsset): void {
+    this.glider.use(asset);
+  }
+
+  /** A breath of wind through the open wing (a gate of wind, the take-off). */
+  puff(k = 1): void {
+    this.glider.puff(k);
+  }
+
+  wearGear(kit: SunwaterKit | null): void {
+    this.gear.fit(kit, this.model?.meshes[0]);
+  }
+
+  /** The moving face, if the model has one: its data, and the head bone it is measured from. */
+  private faceOf(wrap: Object3D, meta: ExplorerMeta | null): ExplorerFace | null {
+    const head = wrap.getObjectByName('Head');
+    let inverse: Matrix4 | null = null;
+    wrap.traverse((o) => {
+      const sk = (o as SkinnedMesh).skeleton;
+      const i = sk ? sk.bones.findIndex((b) => b === head) : -1;
+      if (i >= 0) inverse ??= sk.boneInverses[i];
+    });
+    if (!meta?.face || !head || !inverse) return null;
+    const face = new ExplorerFace(meta.face, head, inverse);
+    face.force = reviewFace();
+    return face;
   }
 
   /** Read the scarf bone chain and its rest frame out of the model (null: the model has no scarf). */
@@ -761,7 +1096,8 @@ export class ExplorerRig implements System {
       add('Chest', 0, 1.08, 0.16, 0.19);
       add('Chest', 0.13, 1.17, 0, 0.13);
       add('Chest', -0.13, 1.17, 0, 0.13);
-      add('Head', 0, 1.43, 0, 0.13);
+      // A model with a face of its own also has hair to its shoulders.
+      add('Head', 0, 1.43, 0, meta?.face ? 0.175 : 0.13);
     }
     return {
       bones,
@@ -785,6 +1121,8 @@ export class ExplorerRig implements System {
     const trim = new Color(cloak.trim);
     const deep = new Color(CLOAK_DEEP);
     const k = m.meta?.mantleDeepen ?? 0.3;
+    CLOTH_THREAD.main.value.copy(main);
+    CLOTH_THREAD.trim.value.copy(trim);
     for (const { color, style } of m.cloth) {
       for (let i = 0; i < color.count; i++) {
         const shade = style.getX(i);
@@ -818,12 +1156,20 @@ export class ExplorerRig implements System {
     if (m) {
       m.runPhase = 0;
       m.angle = 0;
-      m.lean = 0;
+      m.lean = m.recoil = 0;
       m.grounded = true;
       m.fresh = true;
+      m.xw = none();
+      m.steer = m.steerV = m.slamT = 0;
+      m.jumpT = 9;
+      m.bounced = false;
+      m.follow.reset();
       if (m.scarf) m.scarf.live = false;
+      m.face?.reset();
     }
     this.setStyle(ctx.save.data.cloak, ctx.save.data.glider);
+    this.gear.reset();
+    this.glider.reset();
   }
 
   frameUpdate(ctx: GameContext, t: FrameTime): void {
@@ -869,7 +1215,8 @@ export class ExplorerRig implements System {
     let rollU = 0;
     let rate = 0.045;
 
-    if (run.phase === 'ready') {
+    if (run.phase === 'ready' || (run.phase === 'over' && p.alive)) {
+      // (A practice crossing ends with her on her feet.)
       // Idle: weight on one leg, a hand on the belt, looking out over the garden.
       clip = 'idle';
       const br = Math.sin(time * 1.6);
@@ -889,6 +1236,15 @@ export class ExplorerRig implements System {
       g.headYaw = Math.sin(time * 0.29) * 0.4;
       g.head = -0.08;
       rate = 0.12;
+      if (this.wingShow > 0 && run.phase === 'ready') {
+        // (Taken off her feet by it, a hand's breadth, and set down again.)
+        this.wingShow = Math.max(0, this.wingShow - t.realDt);
+        clip = 'glide';
+        g.wing = this.wingShow > 0.45 ? 1 : 0;
+        g.headYaw = 0;
+        g.yaw = Math.sin(time * 0.9) * 0.18;
+        g.bank = Math.sin(time * 1.7) * 0.2;
+      }
     } else if (!p.alive) {
       clip = 'fall';
       const cause = run.deathCause;
@@ -945,6 +1301,8 @@ export class ExplorerRig implements System {
         g.head = -0.5;
         g.wing = 1;
         g.bank = g.bank * 1.6 + Math.sin(time * 2.1) * 0.06;
+        // On the wind route she lies into the turn she holds: an ordinary one, or the brooch's deep one.
+        if (p.flight.active) g.bank = clamp(-p.flight.bank * 0.33 - p.flight.vx * 0.012, -0.98, 0.98) + Math.sin(time * 2.1) * 0.05;
       } else if (p.slamming) {
         g.pitch = 0.1;
         g.shL = g.shR = -2.9;
@@ -1061,20 +1419,38 @@ export class ExplorerRig implements System {
     if (grounded) drop = Math.max(0, Math.min(ankle(c.thL, c.knL), ankle(c.thR, c.knR)) - ANKLE);
     bn[B.hips].position.y = HIP_Y - drop * 0.92 - c.crouch * 0.4;
 
-    this.root.position.set(p.x, p.y, 0);
+    this.lift = damp(this.lift, this.wingShow > 0.45 && run.phase === 'ready' ? 0.34 : 0, 0.12, Math.min(t.realDt, 0.05));
+    this.root.position.set(p.x, p.y + (this.lift > 0.002 ? this.lift : 0), 0);
     this.pose.scale.setScalar(c.size);
-    this.pose.rotation.set(0, c.yaw, c.bank);
+    this.turn = damp(this.turn, run.phase === 'ready' ? (this.wingShow > 0.3 ? 1 : this.turnTo) : 0, 0.14, Math.min(t.realDt, 0.05));
+    // On the water she stands square to it and leans into her turn; the bank and yaw of running give way to that.
+    const surf = this.model?.surf;
+    const roll = surf ? surf.read(ctx, dt) : -p.ride.tilt;
+    const dry = 1 - (surf?.k ?? 0);
+    // (Style: swung up on the wing, so that its upper side is what the camera sees.)
+    this.pose.rotation.set(this.lift > 0.002 ? -1.75 * this.lift : 0, c.yaw * dry + this.turn * 2.75, c.bank * dry + roll);
     this.spin.rotation.x = c.pitch * (p.gliding ? 1 : 0.35) + somersault;
     if (!p.gliding) bn[B.spine].rotation.x += c.pitch * 0.65;
     const model = this.model;
     if (model) this.driveModel(model, ctx, clip, rollU, dt, run.phase === 'ready' ? Math.min(t.realDt, 1 / 30) : dt, speed);
 
-    this.glider.visible = c.wing > 0.03;
-    if (this.glider.visible) {
-      const w = c.wing;
-      this.glider.scale.set(w, w, w);
-      this.glider.rotation.set(0.15, 0, Math.sin(time * 2.6) * 0.05);
-    }
+    this.gear.update(ctx, run.phase === 'ready' ? Math.min(t.realDt, 1 / 30) : dt, time);
+    const f = p.flight;
+    this.glider.fold = this.gear.foldK;
+    this.glider.update(
+      {
+        open: g.wing > 0.5,
+        bank: f.active ? f.bank : clamp(latV / 7, -1, 1),
+        steer: f.active ? f.steer : clamp(latV / 7, -1, 1),
+        speed: clamp((speed - Tuning.speed.start) / (Tuning.speed.max - Tuning.speed.start), 0, 1),
+        vy: f.active ? f.vy : p.vy,
+        gust: 0,
+        run: running ? run.speed : 0,
+        trails: running && p.gliding,
+      },
+      dt,
+      this.camera,
+    );
 
     // ---- Wind-Scarf (procedural ribbon; off when the model brings its own) ---------------------
     if (this.scarf.visible) {
@@ -1134,6 +1510,16 @@ export class ExplorerRig implements System {
       const k = clamp(1 - h / 7, 0.3, 1);
       this.blob.position.set(p.x, floor + 0.02, -0.04);
       this.blob.scale.set(k * 0.95, 1, k * 1.1);
+      this.blob.rotation.z = 0;
+    }
+    if (p.ride.active) {
+      // On the water it lies on the water: under her feet, turned with the wall, drawing in as she hops off it.
+      const a = p.ride.tilt;
+      const k = clamp(1 - p.hopY / 3, 0.35, 1);
+      this.blob.visible = true;
+      this.blob.position.set(p.x + Math.sin(a) * 0.1, p.y - p.hopY + Math.cos(a) * 0.1, 0);
+      this.blob.scale.set(k * 0.85, 1, k * 1.5);
+      this.blob.rotation.z = -a;
     }
     void this.fx;
   }
@@ -1175,7 +1561,11 @@ export class ExplorerRig implements System {
       m.w[k] = m.fresh ? want[k] : damp(m.w[k], want[k], half, animDt);
       sum += m.w[k];
     }
-    for (const k of CLIP_KEYS) m.actions[k]?.setEffectiveWeight(sum > 1e-5 ? m.w[k] / sum : 0);
+    const part = this.shapes(m, ctx, grounded, dt);
+    for (const k of CLIP_KEYS) m.actions[k]?.setEffectiveWeight(sum > 1e-5 ? (m.w[k] / sum) * (k === 'run' ? 1 - part.run : k === 'jump' || k === 'fall' ? 1 - part.air : 1) : 0);
+    const air = sum > 1e-5 ? (m.w.jump + m.w.fall) / sum : 0;
+    const onFoot = sum > 1e-5 ? m.w.run / sum : 0;
+    for (const k of EXTRA_KEYS) m.extra[k]?.setEffectiveWeight(m.xw[k] * (k === 'slam' || k === 'bounce' ? air : k === 'dash' ? onFoot + air : onFoot));
     m.fresh = false;
 
     // Run: advance the stride. A landing starts on the nearer foot strike.
@@ -1184,8 +1574,18 @@ export class ExplorerRig implements System {
     if (grounded) m.runPhase = this.stride(m, m.runPhase, speed, dt);
     const runA = m.actions.run;
     if (runA) runA.time = (m.runPhase % 1) * runA.getClip().duration;
+    for (const k of STRIDE_KEYS) {
+      const a = m.extra[k];
+      if (a) a.time = (k === 'dash' && !p.grounded ? SPLIT : m.runPhase % 1) * a.getClip().duration;
+    }
     const jumpA = m.actions.jump;
     if (jumpA) jumpA.time = clamp(p.jumpT, 0, jumpA.getClip().duration - 1e-3);
+    const bounceA = m.extra.bounce;
+    if (bounceA) bounceA.time = clamp(p.jumpT, 0, bounceA.getClip().duration - 1e-3);
+    // A slam from a plain jump is over in a tenth of a second: the gather is a flash, the dart what is seen.
+    const slamA = m.extra.slam;
+    if (slamA) slamA.time = clamp(0.34 + m.slamT / 0.1, 0, 0.996) * slamA.getClip().duration;
+    m.follow.clear();
     m.mixer.update(animDt);
 
     // Somersault: only while rolling; an interrupted roll unwinds the short way instead of snapping.
@@ -1204,16 +1604,20 @@ export class ExplorerRig implements System {
       const i = Math.floor(f) % n;
       reach = m.support[i] + (m.support[(i + 1) % n] - m.support[i]) * (f - Math.floor(f));
     }
-    this.spin.position.set(0, m.pivotY + (reach - m.pivotY) * rollW, m.pivotZ);
+    // Going down on her back where she stood would put her legs inside the obstacle.
+    const crashed = !!m.face && !p.alive && run.deathCause !== 'fall' && run.deathCause !== 'caught';
+    m.recoil = crashed ? damp(m.recoil, RECOIL, 0.05, dt) : 0;
+    this.spin.position.set(0, m.pivotY + (reach - m.pivotY) * rollW + (m.recoil / RECOIL) * RECOIL_LIFT, m.pivotZ + m.recoil);
+    if (crashed) this.blob.position.z += m.recoil;
     this.spin.rotation.x = m.angle + (p.alive ? 0 : c.pitch);
 
     // Reactions the clips do not carry: dash, stumble and landing lean through the spine.
     let lean = 0;
     if (p.alive && run.phase === 'running') {
       if (grounded) lean -= 0.05 * run.speedNorm;
-      if (p.dashT > 0) lean -= 0.3;
+      if (p.dashT > 0) lean -= m.extra.dash ? 0.06 : 0.3;
       if (p.stumbleT > 0) lean += 0.25 * (p.stumbleT / 0.55);
-      if (p.landT < 0.22 && p.grounded) lean -= 0.24 * (1 - p.landT / 0.22) * clamp(p.landImpact, 0.3, 1);
+      if (p.landT < 0.22 && p.grounded) lean -= (m.extra.land ? 0.06 : 0.24) * (1 - p.landT / 0.22) * clamp(p.landImpact, 0.3, 1);
     }
     m.lean = damp(m.lean, lean, 0.04, dt);
     if (Math.abs(m.lean) > 1e-3 && m.spine && m.chest) {
@@ -1223,10 +1627,17 @@ export class ExplorerRig implements System {
       if (m.head) m.head.quaternion.multiply(_q.setFromAxisAngle(X_AXIS, -m.lean * 0.55));
     }
 
+    m.surf.apply(ctx, this.pose, this.time);
+
+    if (m.face) {
+      this.root.updateMatrixWorld(true);
+      m.face.update(this.faceCue(m, ctx, clip, speed, animDt), animDt);
+    }
+
     // Feet stay on the floor through the blends (standing up out of the tuck, touching down): if a
     // foot joint would sink, the whole body rises by that much. Authored stances never trigger it.
     this.root.updateMatrixWorld(true);
-    if (p.grounded && p.alive) {
+    if (p.grounded && p.alive && m.surf.k < 0.5) {
       const k = m.scale * this.pose.scale.x;
       let low = Infinity;
       for (const toe of [m.toeL, m.toeR]) {
@@ -1244,7 +1655,136 @@ export class ExplorerRig implements System {
       }
     }
 
+    if (m.follow.pieces) {
+      m.follow.apply(speed, 1 - 0.6 * rollW, animDt);
+      this.root.updateMatrixWorld(true);
+    }
+
     if (m.scarf) this.driveScarf(m.scarf, p.grounded ? 0 : p.vy, speed, dt, p.grounded ? this.root.position.y + 0.04 : -Infinity);
+  }
+
+  /**
+   * The model's extra shapes for this frame: how much of the run and of the airborne clips they take over.
+   * Everything starts on the frame the simulation changes and follows its state, so nothing is waited for
+   * and a reversal in mid-move just turns the spring round.
+   */
+  private shapes(m: Model, ctx: GameContext, grounded: boolean, dt: number): { run: number; air: number } {
+    const p = ctx.player;
+    const live = p.alive && ctx.run.phase === 'running';
+    // A lane change is over in an eighth of a second; the weight goes with it at once and comes back over the
+    // planted feet, a touch too far, in the quarter second after.
+    const want = live ? Math.sign(p.lane - p.prevLane) * (1 - smoothstep(0.1, 0.24, p.laneT)) : 0;
+    const n = Math.max(1, Math.ceil(dt * 240));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const om = 34;
+      m.steerV += (om * om * (want - m.steer) - 2 * 0.5 * om * m.steerV) * h;
+      m.steer += m.steerV * h;
+    }
+    if (p.jumpT < m.jumpT) m.bounced = p.vy > Tuning.player.jumpV + 1.5;
+    m.jumpT = p.jumpT;
+    m.slamT = p.slamming ? m.slamT + dt : 0;
+    const to = none();
+    to.cut_l = clamp(-m.steer, 0, 1);
+    to.cut_r = clamp(m.steer, 0, 1);
+    to.dash = live && p.dashT > 0 && p.rollT <= 0 && !p.gliding && !p.slamming ? 1 : 0;
+    to.land = live && grounded && p.landT < 0.3 ? clamp(p.landImpact * 1.25, 0.25, 1) * (1 - smoothstep(0.03, 0.26, p.landT)) : 0;
+    to.slam = live && p.slamming ? 1 : 0;
+    to.bounce = live && !p.grounded && m.bounced && !p.slamming && p.jumpT < 0.6 ? 1 : 0;
+    const x = m.xw;
+    x.cut_l = to.cut_l;
+    x.cut_r = to.cut_r;
+    x.dash = damp(x.dash, to.dash, to.dash ? 0.02 : 0.055, dt);
+    x.land = damp(x.land, to.land, to.land > x.land ? 0.014 : 0.03, dt);
+    x.slam = damp(x.slam, to.slam, 0.012, dt);
+    x.bounce = damp(x.bounce, to.bounce, to.bounce ? 0.018 : 0.07, dt);
+    for (const k of EXTRA_KEYS) if (!m.extra[k]) x[k] = 0;
+    // Together they can take all of a state, never more than all of it.
+    const fit = (keys: readonly ExtraKey[]): number => {
+      const s = keys.reduce((a, k) => a + x[k], 0);
+      if (s > 1) for (const k of keys) x[k] /= s;
+      return Math.min(s, 1);
+    };
+    const run = fit(STRIDE_KEYS);
+    const air = fit(['slam', 'bounce', 'dash']);
+    return { run, air };
+  }
+
+  /** What her face is doing: where she looks, and how hard the moment is. Reads the simulation, changes nothing. */
+  private faceCue(m: Model, ctx: GameContext, clip: ClipKey, speed: number, dt: number): FaceCue {
+    const p = ctx.player;
+    const run = ctx.run;
+    const q = this.cue;
+    q.blink = q.squint = q.smile = q.furrow = q.raise = 0;
+    q.headShare = 0;
+    const at = this.root.position;
+    if (run.phase === 'ready') {
+      this.idleT += dt;
+      const style = ctx.cam.showing > 0.5;
+      // Every eleven seconds she looks down at the seed clasp for a moment, and it pleases her.
+      const g = this.idleT % 11;
+      const glance = smoothstep(4.2, 4.5, g) * (1 - smoothstep(6.2, 6.5, g));
+      const pleased = smoothstep(4.7, 5.4, g) * (1 - smoothstep(7.6, 8.8, g));
+      if (style) q.focus.copy(ctx.rc.camera.position);
+      else q.focus.set(at.x + 2.2 * Math.sin(this.idleT * 0.31), at.y + 1.7, -9).applyAxisAngle(Y_AXIS, this.pose.rotation.y);
+      q.headShare = style ? 0.55 : 0.4;
+      if (glance > 0.5 && m.chest) {
+        // Looked at from a little in front of the clasp: straight down her own chest is out of reach of any eye.
+        m.chest.localToWorld(q.focus.copy(CLASP));
+        q.headShare = 0.42;
+      }
+      q.smile = (style ? 0.3 : 0.15) + 0.55 * pleased;
+      q.squint = 0.25 * pleased;
+      q.raise = 0.25 * glance;
+      return q;
+    }
+    this.idleT = 0;
+    // Running she reads the route ahead, on the side she is heading for; falling, the ground she will meet.
+    const ahead = 7 + speed * 0.25;
+    q.focus.set(at.x + clamp(p.xs.velocity * 0.22, -2.4, 2.4), at.y + 1.25, -ahead);
+    q.headShare = 0.35;
+    if (!p.alive) {
+      q.raise = 0.9;
+      q.squint = 0;
+      return q;
+    }
+    q.squint = 0.28 + 0.1 * run.speedNorm;
+    q.furrow = 0.4 + 0.2 * run.speedNorm;
+    if (clip === 'glide') {
+      q.squint = 0.2;
+      q.furrow = 0;
+      q.smile = 0.8;
+      q.raise = 0.3;
+    } else if (p.slamming) {
+      q.focus.set(at.x, at.y - 2, -3);
+      q.furrow = 1;
+      q.squint = 0.5;
+    } else if (clip === 'jump') {
+      const falling = smoothstep(2, -8, p.vy);
+      q.focus.y -= 1.8 * falling;
+      q.raise = 0.55;
+      q.furrow = 0.1;
+      q.squint = 0.05;
+      q.smile = 0.25 * (1 - falling);
+    } else if (clip === 'roll') {
+      q.blink = 0.6;
+      q.furrow = 0.7;
+      q.headShare = 0;
+    }
+    if (p.dashT > 0) {
+      q.furrow = 0.8;
+      q.squint = 0.55;
+    }
+    const hit = p.bumpT > 0 || p.stumbleT > 0 || (p.grounded && p.landT < 0.1 && p.landImpact > 0.7);
+    if (hit) {
+      if (!this.hit) m.face?.flinch();
+      if (p.stumbleT > 0 || p.bumpT > 0) {
+        q.raise = 0.7;
+        q.furrow = 0.3;
+      }
+    }
+    this.hit = hit;
+    return q;
   }
 
   /**
@@ -1383,20 +1923,34 @@ export class ExplorerRig implements System {
         influences = Math.max(influences, a.filter((x) => x > 1e-4).length);
       }
     }
-    const surfaces: Record<string, { roughness: number; metalness: number; game: string }> = {};
+    const surfaces: Record<string, { roughness: number; metalness: number; game: string; authoredMaps: string[]; maps: string[] }> = {};
     for (const mesh of m.meshes) {
       const mat = mesh.material as MeshStandardMaterial;
-      surfaces[String(mesh.userData.authoredMaterial)] = { roughness: mat.roughness, metalness: mat.metalness, game: mat.name || 'Mats' };
+      surfaces[String(mesh.userData.authoredMaterial)] = {
+        roughness: mat.roughness,
+        metalness: mat.metalness,
+        game: mat.name || 'Mats',
+        authoredMaps: (mesh.userData.authoredMaps as string[] | undefined) ?? [],
+        maps: authoredMaps(mat).map((k) => `${k} ${(mat[k as (typeof MAP_SLOTS)[number]]?.image as { width?: number } | undefined)?.width ?? '?'}`),
+      };
     }
     return {
       source: 'glb',
       height: m.meta?.height ?? null,
+      bodyHeight: m.meta?.bodyHeight ?? null,
+      joints: Object.fromEntries(
+        (m.meshes[0]?.skeleton.bones ?? []).flatMap((b, i) =>
+          ['Hips', 'Chest', 'Neck', 'Head', 'Hand_L', 'LowerLeg_L', 'Foot_L'].includes(b.name) ? [[b.name, m.meshes[0].skeleton.boneInverses[i].clone().invert().elements[13] * m.scale]] : [],
+        ),
+      ),
       minY: m.meta?.minY ?? null,
       facing: m.meta?.facing ?? 'unknown',
       scale: m.scale,
       bones: m.meshes[0]?.skeleton.bones.length ?? 0,
       boneNames: m.meshes[0]?.skeleton.bones.map((b) => b.name) ?? [],
       clips: CLIP_KEYS.map((k) => ({ state: k, clip: m.actions[k]?.getClip().name ?? null, duration: m.actions[k]?.getClip().duration ?? null, playedBy: m.route[k] })),
+      extraClips: EXTRA_KEYS.filter((k) => m.extra[k]),
+      followThrough: m.follow.pieces,
       missingClips: m.meta?.missingClips ?? [],
       triangles: Object.fromEntries(m.lods.map((l, i) => [l.name || `LOD${i}`, tris(l)])),
       lod: m.lod,
@@ -1445,6 +1999,9 @@ export class ExplorerRig implements System {
       ballL: at(m.toeL),
       ballR: at(m.toeR),
       weights: Object.fromEntries(CLIP_KEYS.map((k) => [k, total > 0 ? m.w[k] / total : 0])),
+      extra: { ...m.xw },
+      steer: m.steer,
+      follow: m.follow.inspect(),
       runPhase: m.runPhase,
       somersault: m.angle,
       bank: this.pose.rotation.z,

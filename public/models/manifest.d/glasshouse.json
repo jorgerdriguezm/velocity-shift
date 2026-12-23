@@ -1,7 +1,7 @@
 {
   "name": "glasshouse",
   "file": "models/glasshouse.glb",
-  "bytes": 11466376,
+  "bytes": 11484896,
   "dimensions": {
     "min": [
       -87.3,
@@ -22,6 +22,7 @@
   },
   "materialCount": 22,
   "materials": [
+    "WaterFall",
     "Brass",
     "TileTurquoise",
     "Moss",
@@ -29,7 +30,6 @@
     "FoliageJade",
     "FoliageLight",
     "LeafCard",
-    "WaterFall",
     "Copper",
     "CopperPatina",
     "TileDeep",
@@ -46,17 +46,42 @@
     "Blossom"
   ],
   "trianglesByLod": {
-    "LOD0": 336256,
-    "LOD1": 82025,
+    "LOD0": 336616,
+    "LOD1": 82145,
     "SHADOW": 6418
   },
   "nodes": {
+    "CradleDrips_LOD0": {
+      "triangles": 40,
+      "primitives": 1,
+      "boundsMin": [
+        -5.523,
+        -0.45,
+        -2.45
+      ],
+      "boundsMax": [
+        5.459,
+        9.061,
+        2.234
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
     "CradleTree_LOD0": {
-      "triangles": 20954,
-      "primitives": 8,
+      "triangles": 21274,
+      "primitives": 7,
       "boundsMin": [
         -17.566,
-        -0.45,
+        8.602,
         -15.221
       ],
       "boundsMax": [
@@ -77,11 +102,11 @@
       ]
     },
     "CradleTree_LOD1": {
-      "triangles": 6566,
-      "primitives": 8,
+      "triangles": 6686,
+      "primitives": 7,
       "boundsMin": [
         -17.965,
-        -0.45,
+        8.604,
         -14.871
       ],
       "boundsMax": [

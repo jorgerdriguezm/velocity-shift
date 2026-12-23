@@ -1,5 +1,6 @@
 import type { Object3D } from 'three';
 import { loadExplorer, type ExplorerAsset } from './ExplorerLoader';
+import { loadGlider, type GliderAsset } from './GliderLoader';
 import { loadSunwaterKit, type SunwaterKit } from './SunwaterKit';
 
 export type { ExplorerAsset } from './ExplorerLoader';
@@ -8,11 +9,13 @@ export type { ExplorerAsset } from './ExplorerLoader';
 export class AssetManager {
   explorer: ExplorerAsset | null = null;
   kit: SunwaterKit | null = null;
+  /** The Canopy Glide wing (Phase 5 glider round). */
+  glider: GliderAsset | null = null;
   /** Development only: the aqueduct study supplied with the brief, for comparison (`?sunwater=study`). */
   study: Object3D | null = null;
 
   async loadAll(): Promise<void> {
-    [this.explorer, this.kit, this.study] = await Promise.all([loadExplorer(), loadSunwaterKit(), loadStudy()]);
+    [this.explorer, this.kit, this.study, this.glider] = await Promise.all([loadExplorer(), loadSunwaterKit(), loadStudy(), loadGlider()]);
   }
 }
 

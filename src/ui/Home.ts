@@ -1,18 +1,42 @@
+import type { From } from '../core/Game';
+import type { Mode } from '../meta/Expedition';
 import { MAX_RANK, type GoalReport } from '../meta/Goals';
 import type { SaveSystem } from '../meta/SaveSystem';
 import { CLOAKS, GLIDERS, type Style } from '../meta/Styles';
+import type { WearId, Wearables } from '../meta/Wearables';
+import type { Cover } from '../render/CameraRig';
+import type { RunReport } from '../gameplay/Crossing';
+import type { CanopyData, Favourite } from '../meta/Canopy';
+import { branchItem, favourites, leafMarks, links, relayScore } from './Isle';
+import { wearPanel } from './Wear';
 
 export interface HomeHost {
   save: SaveSystem;
   goals(): GoalReport[];
-  launch(): void;
+  /** The Expedition as it stands: is the waterwheel running, and is there a checkpoint to continue from. */
+  expedition(): { repaired: boolean; checkpoint: string | null };
+  /** Phase 6: the gate, the roots, the relay and the favourites as they stand, and the one next thing to do. */
+  isle(): { data: CanopyData; next: { id: string; text: string; why: string }; restored: boolean; canRide: boolean };
+  outfit(): Favourite;
+  keepFavourite(slot: 0 | 1, on: boolean): boolean;
+  wearFavourite(slot: 0 | 1, owned: (cloak: string) => boolean): boolean;
+  wearBranch(on: boolean): boolean;
+  launch(mode?: Mode, from?: From): void;
+  wear: Wearables;
+  /** The last finished run, fixed as it ended (refinement pass): shown above the pieces while she is dressed. */
+  lastRun(): RunReport | null;
+  /** Put a wearable on or take it off; false if it cannot be. */
+  toggleWear(id: WearId): boolean;
+  canPractice(): boolean;
   toggleMute(): void;
   openSettings(): void;
   /** Equip a style (already owned). */
   setStyle(cloak: string, glider: string): void;
   ui(kind: 'tap' | 'open' | 'deny' | 'buy'): void;
   /** Swing the camera round to the explorer while the style drawer is open. */
-  showcase(on: boolean): void;
+  showcase(on: boolean, cover?: Cover): void;
+  /** Turn her round to show what she wears on her back. */
+  turn(on: boolean): void;
   orbit(dx: number, held: boolean): void;
 }
 
@@ -21,6 +45,17 @@ type Drawer = 'goals' | 'style' | null;
 const fmt = (n: number): string => Math.floor(n).toLocaleString('en-US');
 const fmtK = (n: number): string => (n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : fmt(n));
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+
+/**
+ * The goal, as a small engraving: the lift wheel, the glasshouse, and the line between them. The line
+ * is broken while the wheel is dry and runs blue once it turns.
+ */
+const ENGRAVING =
+  '<svg class="hm-engr" viewBox="0 0 180 46" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+  '<g class="whl"><circle cx="24" cy="23" r="16.5"/><circle cx="24" cy="23" r="3.2"/><path d="M24 6.5v33M7.5 23h33M12.3 11.3l23.4 23.4M35.7 11.3 12.3 34.7"/><path d="M21 4.2h6M21 41.8h6M4.2 20v6M43.8 20v6" stroke-width="3"/></g>' +
+  '<path d="M3 43h42"/><path class="link" d="M47 23h74"/>' +
+  '<path d="M128 43V29a20 20 0 0 1 40 0v14M122 43h52M148 9V4M128 29h40M138 43V29M158 43V29M148 29V9.5"/>' +
+  '</g></svg>';
 
 const ICON = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.9.1-1.5-.1-1.5 2-1.5-2-3.4-2.4.9a8 8 0 0 0-2.5-1.5L14.9 2h-3.8l-.4 2.5a8 8 0 0 0-2.5 1.5l-2.4-.9-2 3.4 2 1.5-.1 1.5.1 1.5-2 1.5 2 3.4 2.4-.9a8 8 0 0 0 2.5 1.5l.4 2.5h3.8l.4-2.5a8 8 0 0 0 2.5-1.5l2.4.9 2-3.4-2-1.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -40,6 +75,8 @@ const ICON = {
  */
 export class Home {
   openDrawer: Drawer = null;
+  /** Which half of Style is showing: what she wears, or its colours. */
+  private side: 'wear' | 'colors' = 'wear';
   private readonly tl: HTMLElement;
   private readonly tr: HTMLElement;
   private readonly bottom: HTMLElement;
@@ -92,6 +129,7 @@ export class Home {
     root.addEventListener('pointercancel', end);
     // Keyboard activation arrives as a click with no pointer behind it.
     root.addEventListener('click', (e) => e.detail === 0 && press(e));
+    window.addEventListener('resize', () => this.openDrawer === 'style' && host.showcase(true, this.covered()));
   }
 
   private act(el: HTMLElement): void {
@@ -100,6 +138,40 @@ export class Home {
     switch (d.hm) {
       case 'run':
         return host.launch();
+      case 'endless':
+        return host.launch('endless');
+      case 'over':
+        return host.launch('expedition', 'start');
+      case 'practice':
+        return host.launch('expedition', 'practice');
+      case 'ride':
+        return host.launch('expedition', 'spillway');
+      case 'relay':
+        return host.launch('expedition', 'relay');
+      case 'fav': {
+        const ok = host.wearFavourite(Number(d.id) as 0 | 1, (id) => {
+          const s = CLOAKS.find((c) => c.id === id);
+          return !!s && this.unlocked(s);
+        });
+        host.ui(ok ? 'tap' : 'deny');
+        return this.render();
+      }
+      case 'keep':
+      case 'unkeep':
+        host.ui(host.keepFavourite(Number(d.id) as 0 | 1, d.hm === 'keep') ? 'tap' : 'deny');
+        return this.render();
+      case 'branch':
+        host.ui(host.wearBranch(!host.isle().data.branchOn) ? 'tap' : 'deny');
+        return this.render();
+      case 'side':
+        this.side = d.side === 'colors' ? 'colors' : 'wear';
+        host.ui('tap');
+        this.render();
+        host.turn(this.side === 'wear');
+        return host.showcase(true, this.covered());
+      case 'wear':
+        host.ui(host.toggleWear(d.id as WearId) ? 'tap' : 'deny');
+        return this.render();
       case 'gear':
         host.ui('open');
         return host.openSettings();
@@ -141,15 +213,30 @@ export class Home {
     if (this.openDrawer === id) return;
     this.openDrawer = id;
     this.host.ui(id ? 'open' : 'tap');
-    this.host.showcase(id === 'style');
     if (id === 'goals') this.host.save.data.seen.goals = true;
     this.render();
+    if (id === 'style') {
+      this.host.showcase(true, this.covered());
+      this.host.wear.seen();
+    } else this.host.showcase(false);
+    this.host.turn(id === 'style' && this.side === 'wear');
+  }
+
+  /** What the open drawer and the row of pills above it cover (measured where they come to rest, not where they slide). */
+  private covered(): Cover {
+    const W = this.root.clientWidth || 1;
+    const H = this.root.clientHeight || 1;
+    const d = this.drawer;
+    if (d.offsetWidth < W * 0.7) return { top: 0, bottom: 0, right: 1 - d.offsetLeft / W };
+    const pills = Math.max(this.tl.offsetTop + this.tl.offsetHeight, this.tr.offsetTop + this.tr.offsetHeight);
+    return { top: (pills + 4) / H, bottom: 1 - d.offsetTop / H, right: 0 };
   }
 
   /** RUN was pressed: the controls slide away while the camera swoops in. */
   launchOut(): void {
     this.openDrawer = null;
     this.host.showcase(false);
+    this.host.turn(false);
     this.root.classList.add('launching');
     this.root.classList.remove('drawer-open');
   }
@@ -171,6 +258,7 @@ export class Home {
     const stage = d.onboardingStage;
     this.root.dataset.stage = String(stage);
     this.root.classList.toggle('drawer-open', this.openDrawer !== null);
+    this.root.classList.toggle('drawer-style', this.openDrawer === 'style');
 
     this.tl.innerHTML =
       stage === 0
@@ -185,14 +273,30 @@ export class Home {
 
     const goals = stage === 0 ? [] : this.host.goals();
     const open = goals.filter((g) => !g.done).length;
+    const xp = this.host.expedition();
+    const isle = this.host.isle();
+    const best = isle.data.relay.best;
+    const later = xp.repaired || isle.data.gate || isle.data.roots;
+    // One goal, one prominent way to set out after it; Endless is the original run, a step to the side.
     this.bottom.innerHTML = `
-      <button class="hm-run" data-hm="run"><b>${stage === 0 ? 'EXPLORE' : 'RUN'}</b><kbd>Space</kbd><i class="sheen"></i></button>
+      <div class="hm-goal${xp.repaired ? ' done' : ''}${isle.restored ? ' all' : ''}">${ENGRAVING}
+        <div><i>${isle.restored ? 'GARDEN RELAY' : 'EXPEDITION'}</i><b>${isle.restored ? `${best ? 'Beat your best.' : 'Three leaves, one run.'}` : later && xp.repaired ? `${isle.next.text}.` : xp.repaired ? 'Waterwheel restored.' : 'Restart the waterwheel.'}</b>
+        <span>${isle.restored ? (best ? `${leafMarks(best.leaves)}${relayScore(best)}` : 'The crossing, the gate, the crown.') : later && xp.repaired ? isle.next.why : xp.repaired ? 'Its water is running to the glasshouse.' : 'The glasshouse is dry without it.'}</span>
+        ${later && !isle.restored ? links(xp.repaired, isle.data.gate, isle.data.roots) : ''}</div>
+        ${isle.restored ? '<button class="hm-relay" data-hm="relay">RUN IT</button>' : ''}
+      </div>
+      <button class="hm-run" data-hm="run"><b>PLAY</b><kbd>Space</kbd><i class="sheen"></i></button>
+      <div class="hm-alt">
+        ${xp.checkpoint ? `<span class="hm-from">continues from the ${xp.checkpoint}</span><button data-hm="over">START OVER</button>` : ''}
+        ${isle.canRide ? '<span class="hm-prac"><i>PRACTICE</i><button data-hm="practice">CROSSING</button><button data-hm="ride">SPILLWAY</button></span>' : this.host.canPractice() ? '<button data-hm="practice">PRACTICE<span> CROSSING</span></button>' : ''}
+        <button data-hm="endless">ENDLESS</button>
+      </div>
       ${
         stage === 0
           ? '<p class="hm-hint">tap or press Space to set out</p>'
           : `<nav class="hm-dock">
                <button class="hm-tab${this.openDrawer === 'goals' ? ' on' : ''}${!d.seen.goals ? ' new' : ''}" data-hm="tab" data-tab="goals">${ICON.goals}<span>GOALS</span><em>${open}</em></button>
-               <button class="hm-tab${this.openDrawer === 'style' ? ' on' : ''}" data-hm="tab" data-tab="style">${ICON.style}<span>STYLE</span></button>
+               <button class="hm-tab${this.openDrawer === 'style' ? ' on' : ''}${this.host.wear.data.news.length ? ' new' : ''}" data-hm="tab" data-tab="style">${ICON.style}<span>STYLE</span></button>
              </nav>`
       }`;
 
@@ -216,11 +320,14 @@ export class Home {
               <em>${ok ? (s.id === current ? 'equipped' : 'owned') : `rank ×${s.rank} · or ${s.shards} shards`}</em></button>`;
           })
           .join('');
+      const seg = (id: 'wear' | 'colors', label: string): string => `<button class="${this.side === id ? 'on' : ''}" data-hm="side" data-side="${id}" aria-pressed="${this.side === id}">${label}</button>`;
+      const at = this.drawer.scrollTop;
       this.drawer.innerHTML = `
-        <header><h2>STYLE</h2><button class="hm-x" data-hm="close" aria-label="Close">${ICON.close}</button></header>
-        <p class="hm-note">Unlock with Rank, or early with Relic Shards — you have <b>${d.shards}</b>.</p>
+        <header><h2>STYLE</h2><div class="st-seg">${seg('wear', 'Wearables')}${seg('colors', 'Colors')}</div><button class="hm-x" data-hm="close" aria-label="Close">${ICON.close}</button></header>
+        ${this.side === 'wear' ? wearPanel(this.host.wear, this.host.lastRun(), favourites(isle.data.favs, this.host.outfit(), (id) => this.host.wear.has(id))) : `<p class="hm-note">Unlock with Rank, or early with Relic Shards — you have <b>${d.shards}</b>.</p>
         <h3>CLOAK</h3><div class="hm-styles">${grid('cloak', CLOAKS, d.cloak)}</div>
-        <h3>GLIDER</h3><div class="hm-styles">${grid('glider', GLIDERS, d.glider)}</div>`;
+        <h3>GLIDER</h3><div class="hm-styles">${grid('glider', GLIDERS, d.glider)}</div>${isle.restored || isle.data.branch ? branchItem(isle.data) : ''}`}`;
+      this.drawer.scrollTop = at;
     } else this.drawer.innerHTML = '';
   }
 }

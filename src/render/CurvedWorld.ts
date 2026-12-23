@@ -1,6 +1,7 @@
 import { Vector3, Vector4, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 import { TAU } from '../core/MathUtil';
 import { PLAN } from '../world/Plan';
+import { HERO_ENV_INTENSITY, HeroLight, WorldLight } from './HeroLight';
 
 /**
  * The winding-island projection, shared by every world material.
@@ -40,7 +41,32 @@ export const WorldUniforms = {
   /** Direction to the sun (world) and its colour, for foliage translucency. */
   uSunDir: { value: new Vector3(0, 1, 0) },
   uSunCol: { value: new Vector3(1, 0.9, 0.7) },
+  /**
+   * World colour grade, display space, applied before the mist and haze (Phase 4): (saturation, contrast,
+   * shadow warmth, strength). The explorer's materials opt out (`grade: false`), so her approved look is
+   * only touched by the light itself.
+   */
+  uGrade: { value: new Vector4(1, 1, 0, 0) },
+  /** Colour the grade lifts the shadows toward (display space). */
+  uGradeTint: { value: new Vector3(0.09, 0.05, 0.0) },
+  /**
+   * Tone curve of world materials: 0 = the renderer's (ACES, as the explorer), 1 = Khronos PBR Neutral, which
+   * keeps a sunlit base colour close to its authored sRGB value instead of bleaching warm stone toward grey.
+   */
+  uTone: { value: 1 },
+  /**
+   * Phase 4 refinement: a stretch of clearer air, world (x, z, half-width x, half-length z), and the share of the
+   * fog density that remains inside it. The glasshouse stands in it, so from the crossing its dome and gilt ribs
+   * read against the hills instead of dissolving into the gorge's haze.
+   */
+  uClear: { value: new Vector4(0, 0, 1, 1) },
+  uClearK: { value: 1 },
+  /** What the far end of the fog turns toward (a multiplier on the fog colour): cooler air on the distant hills. */
+  uFarTint: { value: new Vector3(1, 1, 1) },
 };
+
+/** Per-material haze tint for materials that never set one. */
+const NO_TINT = { value: new Vector3(1, 1, 1) };
 
 /**
  * How strongly the path winds, by distance. The authored route (garden, viaduct, terrace,
@@ -157,14 +183,46 @@ float cwNoise( vec3 x ) {
 uniform vec3 uMist;
 uniform vec3 uMistRange;
 uniform vec3 uHazeColor;
+uniform vec3 uHazeTint;
 uniform float uHaze;
+uniform vec4 uClear;
+uniform float uClearK;
+uniform vec3 uFarTint;
 uniform float uTime;
+uniform vec4 uGrade;
+uniform vec3 uGradeTint;
+uniform float uTone;
 `;
 
 const FRAG_ATMOS = /* glsl */ `
+#ifndef CW_NOGRADE
+{
+  vec3 cwG = clamp( gl_FragColor.rgb, 0.0, 1.0 );
+  float cwL = dot( cwG, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 cwS = mix( vec3( cwL ), cwG, uGrade.x );
+  // A soft S-curve about the middle tones, never clipping: shadows deepen a little, highlights stay open.
+  vec3 cwC = cwS + ( cwS - cwS * cwS ) * ( cwS - 0.5 ) * 2.0 * ( uGrade.y - 1.0 );
+  cwC += uGradeTint * ( 1.0 - smoothstep( 0.0, 0.75, cwL ) ) * uGrade.z;
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, clamp( cwC, 0.0, 1.0 ), uGrade.w );
+}
+#endif
 gl_FragColor.rgb = mix( gl_FragColor.rgb, uMist, ( 1.0 - smoothstep( uMistRange.y, uMistRange.x, vCwY ) ) * uMistRange.z );
-gl_FragColor.rgb = mix( gl_FragColor.rgb, uHazeColor, uHaze );
-#include <fog_fragment>
+gl_FragColor.rgb = mix( gl_FragColor.rgb, uHazeColor * uHazeTint, uHaze );
+#ifdef USE_FOG
+{
+  // three's fog, with two local changes (Phase 4 refinement): the glasshouse's clearer air, and far air that
+  // turns cooler, so warm stone near and middle distance stands off blue-grey hills.
+  vec2 cwCq = ( vCwT.xz - uClear.xy ) / uClear.zw;
+  float cwFd = vFogDepth * mix( uClearK, 1.0, smoothstep( 0.7, 1.0, length( cwCq ) ) );
+  #ifdef FOG_EXP2
+    float cwFog = 1.0 - exp( - fogDensity * fogDensity * cwFd * cwFd );
+  #else
+    float cwFog = smoothstep( fogNear, fogFar, cwFd );
+  #endif
+  vec3 cwFc = fogColor * mix( vec3( 1.0 ), uFarTint, smoothstep( 0.5, 0.95, cwFog ) );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, cwFc, cwFog );
+}
+#endif
 `;
 
 export interface PatchOptions {
@@ -180,6 +238,8 @@ export interface PatchOptions {
   courses?: number;
   /** Constant blend toward the horizon colour (far scenery that sits beyond the fog range). */
   haze?: number;
+  /** Multiplier on the horizon colour for this material's `haze` (Phase 4 refinement: cooler far ranges). */
+  hazeTint?: [number, number, number];
   /** Lit materials add `colour × glow` as emission; unlit ones are already self-lit. */
   lit?: boolean;
   /** Sky-anchored scenery (the Conservatory, clouds) does not sway with the path. */
@@ -193,18 +253,48 @@ export interface PatchOptions {
   flow?: number;
   /** Ripple height for `flow`. */
   ripple?: number;
+  /**
+   * With `flow` (Phase 4 refinement): ripples laid out in world metres (this many pattern units per metre) instead
+   * of along the mesh's UVs. Wide pools whose UV.u runs 0–1 across tens of metres otherwise stretch the pattern
+   * into long horizontal bands.
+   */
+  iso?: number;
+  /** With `flow`: a bright web of light on the surface, drifting with the water (0 = none). Makes shallow water over a tiled bed read as water. */
+  caustic?: number;
   /** Free-falling sheet (unlit, alpha): strands slide down UV.v (m) and tear apart as they fall. */
   fall?: boolean;
   /** Self-lit inlay that carries the relic's pulse: brightens as the pulse front passes its place on the route. */
   pulse?: boolean;
   /** Extra tag for the program cache when a caller adds its own chunk. */
   tag?: string;
+  /** Take the world colour grade (default true). The explorer opts out. */
+  grade?: boolean;
+}
+
+type EnvMat = Material & { isMeshStandardMaterial?: boolean; envMap: unknown; envMapIntensity: number; envMapRotation: unknown };
+/** World materials made before the sky was built; bound when it is (`bindWorldLight`). */
+const waiting: EnvMat[] = [];
+function bindWorld(m: EnvMat): void {
+  if (m.envMap) return;
+  m.envMap = WorldLight.env;
+  m.envMapRotation = WorldLight.rotation;
+  m.envMapIntensity *= WorldLight.k;
+}
+/** Called once the world's sky fill exists: binds it to every patched world material made so far. */
+export function bindWorldLight(): void {
+  for (const m of waiting.splice(0)) bindWorld(m);
 }
 
 /** Patch a built-in material (Lambert / Toon / Basic) with the curve, height fog, haze and glow. */
 export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
+  const em = mat as unknown as EnvMat;
+  if (em.isMeshStandardMaterial && o.grade !== false) {
+    if (WorldLight.env) bindWorld(em);
+    else waiting.push(em);
+  }
   const lit = o.lit !== false;
   const haze = { value: o.haze ?? 0 };
+  const hazeTint = o.hazeTint ? { value: new Vector3(...o.hazeTint) } : NO_TINT;
   const detail = { value: o.detail ?? 0 };
   const detailScale = { value: 1 / (o.detailScale ?? 2.5) };
   mat.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
@@ -215,6 +305,10 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
     u.uMistRange = WorldUniforms.uMistRange;
     u.uHazeColor = WorldUniforms.uHazeColor;
     u.uHaze = haze;
+    u.uHazeTint = hazeTint;
+    u.uClear = WorldUniforms.uClear;
+    u.uClearK = WorldUniforms.uClearK;
+    u.uFarTint = WorldUniforms.uFarTint;
     u.uTime = WorldUniforms.uTime;
     u.uFrame = WorldUniforms.uFrame;
     u.uPulse = WorldUniforms.uPulse;
@@ -223,12 +317,23 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
     u.uDetailScale = detailScale;
     u.uSunDir = WorldUniforms.uSunDir;
     u.uSunCol = WorldUniforms.uSunCol;
-    const defs = (o.foliage || o.courses) && lit ? '#define CW_NORMAL\n' : '';
+    u.uGrade = WorldUniforms.uGrade;
+    u.uGradeTint = WorldUniforms.uGradeTint;
+    u.uTone = WorldUniforms.uTone;
+    const defs = ((o.foliage || o.courses) && lit ? '#define CW_NORMAL\n' : '') + (o.grade === false ? '#define CW_NOGRADE\n' : '');
     if (o.flow !== undefined || o.fall) u.uFlow.value.z = 1;
     u.uCourse = { value: o.courses ?? 0.6 };
     shader.vertexShader = defs + VERT_PARS + shader.vertexShader.replace('#include <project_vertex>', vertProject(!o.still));
-    let f = FRAG_PARS + shader.fragmentShader.replace('#include <fog_fragment>', FRAG_ATMOS);
+    let f = (o.grade === false ? '#define CW_NOGRADE\n' : '') + FRAG_PARS + shader.fragmentShader.replace('#include <fog_fragment>', FRAG_ATMOS);
     if (lit) f = f.replace('#include <color_fragment>', '#include <color_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow;');
+    if (o.grade !== false)
+      f = f.replace(
+        '#include <tonemapping_fragment>',
+        `#if defined( TONE_MAPPING )
+          if ( uTone > 0.5 ) gl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );
+          else gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+        #endif`,
+      );
     if (o.detail)
       f = f.replace(
         '#include <color_fragment>',
@@ -281,7 +386,9 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
         '#include <fog_fragment>',
         `{
           float cwF = 1.0 - abs( dot( normalize( vViewPosition ), normal ) );
-          gl_FragColor.a = clamp( mix( opacity, 0.92, pow( cwF, 3.0 ) ), 0.0, 1.0 );
+          // Far off, a glazed roof is mostly reflected sky (Phase 4 refinement): it keeps a silhouette.
+          float cwO = mix( opacity, 0.66, smoothstep( 60.0, 300.0, -vViewPosition.z ) );
+          gl_FragColor.a = clamp( mix( cwO, 0.92, pow( cwF, 3.0 ) ), 0.0, 1.0 );
         }
         #include <fog_fragment>`,
       );
@@ -290,20 +397,36 @@ export function patch<M extends Material>(mat: M, o: PatchOptions = {}): M {
       f = f.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec3 cwW = vec3( vCwUv.x * 1.1, vCwUv.y * 0.55 - uTime * uFlow.x * 0.55, uTime * 0.21 );
-        float cwBed = cwNoise( vec3( vCwUv.x * 0.45, vCwUv.y * 0.3 - uTime * uFlow.x * 0.12, 3.7 ) );
+        vec2 cwUvw = ${o.iso ? `vCwT.xz * vec2( ${(o.iso * 0.5).toFixed(3)}, ${o.iso.toFixed(3)} )` : 'vCwUv'};
+        vec3 cwW = vec3( cwUvw.x * 1.1, cwUvw.y * 0.55 - uTime * uFlow.x * 0.55, uTime * 0.21 );
+        float cwBed = cwNoise( vec3( cwUvw.x * 0.45, cwUvw.y * 0.3 - uTime * uFlow.x * 0.12, 3.7 ) );
+        // Phase 4 refinement: ripples and foam lines calm with distance, so far water does not shimmer into bands.
+        float cwNear = 1.0 - 0.8 * smoothstep( 22.0, 140.0, -vViewPosition.z );
         float cwR0 = cwNoise( cwW * 1.9 ) + 0.5 * cwNoise( cwW * 4.3 + 7.1 );
         float cwRx = cwNoise( ( cwW + vec3( 0.09, 0.0, 0.0 ) ) * 1.9 ) + 0.5 * cwNoise( ( cwW + vec3( 0.09, 0.0, 0.0 ) ) * 4.3 + 7.1 );
         float cwRy = cwNoise( ( cwW + vec3( 0.0, 0.09, 0.0 ) ) * 1.9 ) + 0.5 * cwNoise( ( cwW + vec3( 0.0, 0.09, 0.0 ) ) * 4.3 + 7.1 );
         diffuseColor.rgb *= 0.74 + cwBed * 0.52;
-        float cwFoam = smoothstep( 0.05, 0.0, abs( cwR0 - 0.86 ) ) * ( 0.25 + 0.75 * step( 0.01, uFlow.x ) );
+        float cwFoam = smoothstep( 0.05, 0.0, abs( cwR0 - 0.86 ) ) * ( 0.25 + 0.75 * step( 0.01, uFlow.x ) ) * cwNear;
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 1.0, 0.97 ), cwFoam * 0.5 );`,
       );
       f = f.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        normal = normalize( normal + ( viewMatrix * vec4( cwRx - cwR0, 0.0, cwRy - cwR0, 0.0 ) ).xyz * ( uFlow.y * 6.0 ) );`,
+        normal = normalize( normal + ( viewMatrix * vec4( cwRx - cwR0, 0.0, cwRy - cwR0, 0.0 ) ).xyz * ( uFlow.y * 6.0 * cwNear ) );`,
       );
+      if (o.caustic)
+        f = f.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+        {
+          vec3 cwQ = vec3( vCwUv.x * 1.35, vCwUv.y * 1.35 - uTime * uFlow.x * 0.5, uTime * 0.27 );
+          float cwC0 = cwNoise( cwQ ) * 0.65 + cwNoise( cwQ * 2.3 + 4.1 ) * 0.35;
+          float cwC1 = cwNoise( cwQ * 1.7 + vec3( 9.2, 3.1, uTime * 0.19 ) );
+          float cwWeb = pow( 1.0 - abs( cwC0 * 2.0 - 1.0 ), 7.0 ) + 0.6 * pow( 1.0 - abs( cwC1 * 2.0 - 1.0 ), 9.0 );
+          totalEmissiveRadiance += vec3( 0.7, 1.0, 0.93 ) * cwWeb * ${o.caustic.toFixed(3)};
+          diffuseColor.a = min( 1.0, diffuseColor.a + cwWeb * 0.3 );
+        }`,
+        );
     }
     if (o.fall)
       f = f.replace(
@@ -342,6 +465,19 @@ diffuseColor.rgb *= cwPulse;`);
     shader.fragmentShader = f;
   };
   mat.customProgramCacheKey = () =>
-    `canopy-${lit ? 'lit' : 'unlit'}-${o.still ? 'still' : 'bend'}-${o.water ? 'water' : 'dry'}-${o.detail ? 'd' : ''}${o.foliage ? 'f' : ''}${o.glass ? 'g' : ''}${o.courses ? 'c' : ''}${o.flow !== undefined ? 'w' : ''}${o.fall ? 'F' : ''}${o.pulse ? 'p' : ''}${o.tag ?? ''}`;
+    `canopy-${lit ? 'lit' : 'unlit'}-${o.still ? 'still' : 'bend'}-${o.water ? 'water' : 'dry'}-${o.detail ? 'd' : ''}${o.foliage ? 'f' : ''}${o.glass ? 'g' : ''}${o.courses ? 'c' : ''}${o.caustic ? 'k' + o.caustic : ''}${o.flow !== undefined ? 'w' : ''}${o.iso ? 'i' + o.iso : ''}${o.fall ? 'F' : ''}${o.pulse ? 'p' : ''}${o.grade === false ? 'G' : ''}${o.tag ?? ''}`;
   return mat;
+}
+
+/** `patch()` for the explorer's own surfaces: the same curve, mist and fog, but not the world's colour grade. */
+export function patchHero<M extends Material>(mat: M, o: PatchOptions = {}): M {
+  const m = mat as unknown as EnvMat;
+  if (HeroLight.env && m.isMeshStandardMaterial && !m.envMap) {
+    m.envMap = HeroLight.env;
+    // Shares the world's turning: the Euler is the same object the renderer updates.
+    m.envMapRotation = HeroLight.rotation;
+    // Exactly the fill she had: three.js applied the scene's single intensity to her before.
+    m.envMapIntensity = HERO_ENV_INTENSITY;
+  }
+  return patch(mat, { ...o, grade: false });
 }

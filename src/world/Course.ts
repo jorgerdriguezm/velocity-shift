@@ -8,6 +8,17 @@ export const SPAN_GIRDER = 2;
 /** Crumbling stone: drops away shortly after it is stepped on. */
 export const SPAN_CRUMBLE = 3;
 
+/**
+ * Who a floor, an obstacle or a pickup belongs to (Phase 5). Where the wind route leaves the bridge the two run side by
+ * side over the same metres, so everything there says whose it is: she stands on, runs into and collects only what is
+ * shared or her own route's. She is on the bridge unless the wind is carrying her. Everywhere else is shared.
+ */
+export const SHARED = 0;
+export const BRIDGE = 1;
+export const WIND = 2;
+/** The spillway and the air over its crest (Phase 6): hers while the water or that air has her. */
+export const SPILLWAY = 3;
+
 /** A rectangle of runnable floor: track distance d0..d1, lateral x0..x1, top surface at y. */
 export interface Span {
   d0: number;
@@ -22,6 +33,10 @@ export interface Span {
   fall: number;
   fallV: number;
   id: number;
+  route: number;
+  /** It carries straight on from the span before / into the span after (one walk, two owners): no end bay in the picture. */
+  from: boolean;
+  into: boolean;
 }
 
 export interface Obstacle {
@@ -43,6 +58,13 @@ export interface Obstacle {
   y0: number;
   /** Smallest clearance (m) to the runner while they were alongside — a small one is a near miss. */
   gap: number;
+  route: number;
+  /** Phase 6: hinged. It swings when it is run into: a stumble, never the end of the run. */
+  soft: boolean;
+  /** She was under it in a roll, untouched (1), and is out the other side (2). */
+  roll: number;
+  /** Phase 6: drawn by the gallery's own view (its own model fills the same box). */
+  own: boolean;
 }
 
 /** A fork in the path: which side the runner is on when they pass `d` decides the route taken. */
@@ -54,6 +76,16 @@ export interface Fork {
 
 export interface Pickup {
   relic: boolean;
+  /** A valve handle (Expedition): taken by running through its lane at any height. */
+  handle: boolean;
+  /** Phase 6: that handle is the water gate's, not the wheel's. */
+  gate: boolean;
+  /** The brass leaf stamp of the wind route: a mark to bring home, never money. */
+  stamp: boolean;
+  route: number;
+  /** Caught by a vine-cuff sweep: it keeps coming until it arrives. `far` if it hung out of her own reach. */
+  pull: boolean;
+  far: boolean;
   d: number;
   x: number;
   y: number;
@@ -91,10 +123,10 @@ export const GIRDER_HALF = 0.62;
  * picture and the collision.
  */
 export class Course {
-  readonly spans = new Pool<Span>(260, () => ({ d0: 0, d1: 0, x0: 0, x1: 0, y: 0, kind: 0, touchT: -1, fall: 0, fallV: 0, id: 0 }));
-  readonly obs = new Pool<Obstacle>(160, () => ({ kind: Ob.Hurdle, d: 0, x: 0, y: 0, vz: 0, t: 0, hit: false, passed: false, chain: false, y0: 0, gap: 9 }));
+  readonly spans = new Pool<Span>(260, () => ({ d0: 0, d1: 0, x0: 0, x1: 0, y: 0, kind: 0, touchT: -1, fall: 0, fallV: 0, id: 0, route: SHARED, from: false, into: false }));
+  readonly obs = new Pool<Obstacle>(160, () => ({ kind: Ob.Hurdle, d: 0, x: 0, y: 0, vz: 0, t: 0, hit: false, passed: false, chain: false, y0: 0, gap: 9, route: SHARED, soft: false, roll: 0, own: false }));
   readonly forks = new Pool<Fork>(8, () => ({ d: 0, wildX: 0, done: false }));
-  readonly picks = new Pool<Pickup>(640, () => ({ relic: false, d: 0, x: 0, y: 0 }));
+  readonly picks = new Pool<Pickup>(640, () => ({ relic: false, handle: false, gate: false, stamp: false, route: SHARED, pull: false, far: false, d: 0, x: 0, y: 0 }));
   private nextId = 1;
   /** Pool exhaustion while generating (should stay 0; shown in the debug overlay). */
   dropped = 0;
@@ -105,7 +137,7 @@ export class Course {
     this.dropped = 0;
   }
 
-  addSpan(d0: number, d1: number, x0: number, x1: number, y: number, kind: number): Span | null {
+  addSpan(d0: number, d1: number, x0: number, x1: number, y: number, kind: number, route = SHARED): Span | null {
     const s = this.spans.add();
     if (!s) {
       this.dropped++;
@@ -121,10 +153,12 @@ export class Course {
     s.fall = 0;
     s.fallV = 0;
     s.id = this.nextId++;
+    s.route = route;
+    s.from = s.into = false;
     return s;
   }
 
-  addOb(kind: ObKind, d: number, lane: number, y = 0): Obstacle | null {
+  addOb(kind: ObKind, d: number, lane: number, y = 0, route = SHARED): Obstacle | null {
     const o = this.obs.add();
     if (!o) {
       this.dropped++;
@@ -138,33 +172,42 @@ export class Course {
     o.t = (d * 0.37) % 6.28;
     o.hit = o.passed = o.chain = false;
     o.gap = 9;
+    o.route = route;
+    o.soft = false;
+    o.own = false;
+    o.roll = 0;
     return o;
   }
 
-  addPick(d: number, x: number, y: number, relic = false): void {
+  addPick(d: number, x: number, y: number, relic = false, handle = false, route = SHARED): Pickup | null {
     const p = this.picks.add();
     if (!p) {
       this.dropped++;
-      return;
+      return null;
     }
     p.d = d;
     p.x = x;
     p.y = y;
     p.relic = relic;
+    p.handle = handle;
+    p.gate = p.stamp = p.pull = p.far = false;
+    p.route = route;
+    return p;
   }
 
   /**
    * Height of the floor under (x, d) that feet at `yRef` can stand on: the highest live span whose
    * top is at most a small step above `yRef`. −Infinity over open air. Platforms are one-way from
-   * below, so a bounce carries the runner up through a High Canopy walkway and onto it.
+   * below, so a bounce carries the runner up through a High Canopy walkway and onto it. Only floors of `route` (and
+   * shared ones) hold her; `route` −1 asks for any floor at all (her shadow falls on the bridge she flies past).
    */
-  floorAt(x: number, d: number, yRef: number): number {
+  floorAt(x: number, d: number, yRef: number, route = BRIDGE): number {
     const S = this.spans.items;
     let best = -Infinity;
     for (let i = 0, n = this.spans.n; i < n; i++) {
       const s = S[i];
       if (d < s.d0 || d > s.d1 || x < s.x0 || x > s.x1) continue;
-      if (s.fall > 0.35) continue;
+      if (s.fall > 0.35 || (s.route !== SHARED && s.route !== route && route >= 0)) continue;
       const y = s.y - s.fall;
       if (y > yRef + 0.36 || y <= best) continue;
       best = y;
@@ -220,6 +263,16 @@ export class Course {
     for (let i = this.obs.n - 1; i >= 0; i--) if (this.obs.items[i].d < back) this.obs.remove(i);
     for (let i = this.picks.n - 1; i >= 0; i--) if (this.picks.items[i].d < back) this.picks.remove(i);
     for (let i = this.forks.n - 1; i >= 0; i--) if (this.forks.items[i].d < back) this.forks.remove(i);
+  }
+
+  /**
+   * A run that starts part-way along: everything before `d` is dropped unplayed (nothing behind the
+   * start is ever collected, passed or counted), and pickups within reach of the first step go too.
+   */
+  startAt(d: number): void {
+    for (let i = this.obs.n - 1; i >= 0; i--) if (this.obs.items[i].d < d + 4) this.obs.remove(i);
+    for (let i = this.picks.n - 1; i >= 0; i--) if (this.picks.items[i].d < d + 1.5) this.picks.remove(i);
+    for (let i = this.forks.n - 1; i >= 0; i--) if (this.forks.items[i].d < d) this.forks.remove(i);
   }
 
   addFork(d: number, wildX: number): void {

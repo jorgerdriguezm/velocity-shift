@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Tab icon: the builders' three leaves (as on the explorer's pack) on a sun disc. -->
+  <circle cx="32" cy="32" r="30" fill="#f2b23a"/>
+  <circle cx="32" cy="32" r="25" fill="#1f8f8a"/>
+  <g fill="#f6e7b8">
+    <path d="M32 10c7 7 7 17 0 24c-7-7-7-17 0-24z"/>
+    <path d="M32 34c-3-9-11-14-20-12c3 9 11 13 20 12z"/>
+    <path d="M32 34c3-9 11-14 20-12c-3 9-11 13-20 12z"/>
+  </g>
+  <rect x="30.6" y="33" width="2.8" height="19" rx="1.4" fill="#f6e7b8"/>
+</svg>

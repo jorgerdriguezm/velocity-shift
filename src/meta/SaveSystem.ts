@@ -137,6 +137,8 @@ function sanitise(raw: unknown): SaveData {
 
 /** localStorage persistence. Every read is sanitised; every failure (private mode, quota) is survivable. */
 export class SaveSystem {
+  /** True while the newest change has not reached storage. */
+  unsaved = false;
   readonly data: SaveData;
 
   constructor() {
@@ -153,17 +155,22 @@ export class SaveSystem {
   commit(): void {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
+      this.unsaved = false;
     } catch {
-      /* storage unavailable: the session still works */
+      /* storage unavailable: the session still works, and says so where it matters */
+      this.unsaved = true;
     }
   }
 
-  /** Bank a finished run. Returns whether it set a new best score. */
-  recordRun(score: number, distance: number, coins: number, relics: number): boolean {
+  /**
+   * Bank a finished run. Returns whether it set a new best score. Only a `ranked` run (Endless, from
+   * the garden) can touch the best score and distance; an Expedition banks what it picked up and no more.
+   */
+  recordRun(score: number, distance: number, coins: number, relics: number, ranked = true): boolean {
     const d = this.data;
-    const newBest = score > d.best;
+    const newBest = ranked && score > d.best;
     if (newBest) d.best = score;
-    if (distance > d.bestDistance) d.bestDistance = distance;
+    if (ranked && distance > d.bestDistance) d.bestDistance = distance;
     d.coins += coins;
     d.relics += relics;
     d.shards += relics * 3;

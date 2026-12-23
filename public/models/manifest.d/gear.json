@@ -1,0 +1,373 @@
+{
+  "name": "gear",
+  "file": "models/gear.glb",
+  "bytes": 208820,
+  "dimensions": {
+    "min": [
+      -0.37,
+      -0.27,
+      -0.17
+    ],
+    "max": [
+      0.36,
+      1.48,
+      0.28
+    ],
+    "size": [
+      0.73,
+      1.74,
+      0.45
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 8,
+  "materials": [
+    "Enamel",
+    "TileTurquoise",
+    "Gold",
+    "Brass",
+    "FoliageLight",
+    "FoliageJade",
+    "Wicker",
+    "CoralFabric"
+  ],
+  "trianglesByLod": {
+    "LOD0": 9588
+  },
+  "nodes": {
+    "GearBarb": {
+      "triangles": 378,
+      "primitives": 4,
+      "boundsMin": [
+        -0.05,
+        -0.02,
+        -0.003
+      ],
+      "boundsMax": [
+        0.05,
+        0.25,
+        0.022
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearBrooch": {
+      "triangles": 240,
+      "primitives": 2,
+      "boundsMin": [
+        -0.038,
+        1.109,
+        0.234
+      ],
+      "boundsMax": [
+        0.038,
+        1.18,
+        0.274
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearClasp": {
+      "triangles": 640,
+      "primitives": 3,
+      "boundsMin": [
+        -0.115,
+        0.814,
+        0.194
+      ],
+      "boundsMax": [
+        0.115,
+        0.956,
+        0.28
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearCuffL": {
+      "triangles": 2120,
+      "primitives": 3,
+      "boundsMin": [
+        -0.371,
+        0.737,
+        -0.091
+      ],
+      "boundsMax": [
+        -0.18,
+        0.908,
+        0.074
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearCuffR": {
+      "triangles": 2120,
+      "primitives": 3,
+      "boundsMin": [
+        0.18,
+        0.72,
+        -0.096
+      ],
+      "boundsMax": [
+        0.364,
+        0.908,
+        0.095
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearHeelL": {
+      "triangles": 226,
+      "primitives": 2,
+      "boundsMin": [
+        -0.174,
+        0.018,
+        -0.034
+      ],
+      "boundsMax": [
+        -0.012,
+        0.166,
+        0.129
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearHeelR": {
+      "triangles": 226,
+      "primitives": 2,
+      "boundsMin": [
+        0.012,
+        0.018,
+        -0.034
+      ],
+      "boundsMax": [
+        0.174,
+        0.166,
+        0.129
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearHinge": {
+      "triangles": 488,
+      "primitives": 3,
+      "boundsMin": [
+        -0.078,
+        -0.078,
+        -0.165
+      ],
+      "boundsMax": [
+        0.078,
+        0.066,
+        0.165
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearPetal": {
+      "triangles": 202,
+      "primitives": 2,
+      "boundsMin": [
+        -0.04,
+        -0.01,
+        -0.002
+      ],
+      "boundsMax": [
+        0.04,
+        0.185,
+        0.026
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearPin": {
+      "triangles": 138,
+      "primitives": 2,
+      "boundsMin": [
+        0.091,
+        1.413,
+        0.011
+      ],
+      "boundsMax": [
+        0.129,
+        1.477,
+        0.072
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearSash": {
+      "triangles": 1782,
+      "primitives": 3,
+      "boundsMin": [
+        -0.21,
+        0.861,
+        -0.103
+      ],
+      "boundsMax": [
+        0.214,
+        0.948,
+        0.214
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearTailA": {
+      "triangles": 438,
+      "primitives": 3,
+      "boundsMin": [
+        -0.018,
+        -0.18,
+        -0.034
+      ],
+      "boundsMax": [
+        0.018,
+        0.01,
+        0.034
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "GearTailB": {
+      "triangles": 590,
+      "primitives": 5,
+      "boundsMin": [
+        -0.03,
+        -0.265,
+        -0.034
+      ],
+      "boundsMax": [
+        0.03,
+        0.008,
+        0.034
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/gear.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Phase 5 and 6: the six wearables, fitted to the explorer's bind pose."
+}

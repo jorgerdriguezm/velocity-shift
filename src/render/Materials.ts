@@ -34,14 +34,16 @@ export const Mats = {
   pool: patch(std(0.12, 0, { envMapIntensity: 1.4 })),
   glass: patch(std(0.06, 0.1, { transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.8 }), { glass: true }),
   /** Far landforms: fog is replaced by a constant blend toward the horizon colour. */
-  far: patch(std(0.95, 0, { fog: false, color: 0x86b6c0 }), { haze: 0.5, detail: 0.12, detailScale: 14 }),
+  far: patch(std(0.95, 0, { fog: false, color: 0x86b6c0 }), { haze: 0.5, hazeTint: [0.9, 0.97, 1.06], detail: 0.12, detailScale: 14 }),
   landmark: patch(std(0.9, 0, { fog: false }), { haze: 0.34, still: true }),
   cloud: patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, depthWrite: false }), { lit: false, still: true, haze: 0.08 }),
+  /** Phase 4: the far mountain range on the horizon, sky-anchored like the clouds. */
+  range: patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), { lit: false, still: true, haze: 0.26, hazeTint: [0.86, 0.95, 1.1] }),
   /** Waterfalls: unlit, with streaks sliding down. */
   water: patch(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), { lit: false, water: true }),
   /** The explorer: matte cloth and skin. */
-  cloth: patch(std(0.82, 0, { envMapIntensity: 0.8 })),
-  clothDouble: patch(std(0.82, 0, { side: DoubleSide, envMapIntensity: 0.8 })),
+  cloth: patch(std(0.82, 0, { envMapIntensity: 0.8 }), { grade: false }),
+  clothDouble: patch(std(0.82, 0, { side: DoubleSide, envMapIntensity: 0.8 }), { grade: false }),
   /** Kept for systems that ask for the old names. */
   toon: patch(std(0.8)),
   toonDouble: patch(std(0.8, 0, { side: DoubleSide })),

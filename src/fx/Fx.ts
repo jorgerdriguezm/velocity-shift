@@ -68,6 +68,12 @@ export class Fx implements System {
   private readonly cr = new Float32Array(MAX);
   private readonly cg = new Float32Array(MAX);
   private readonly cb = new Float32Array(MAX);
+  /** 1 for a spark that travels with the runner instead of being left behind in the world. */
+  private readonly carry = new Float32Array(MAX);
+  /** 1 for a drop of water: a soft round of light instead of a tumbling bit (Phase 6). */
+  private readonly drop = new Float32Array(MAX);
+  /** How much of the loose water and petals of Phase 6 is thrown: all of it, or less where less is asked for or needed. */
+  spare = 1;
   private n = 0;
   private seed = 1;
   private time = 0;
@@ -80,15 +86,17 @@ export class Fx implements System {
     const bitMat = patch(new MeshBasicMaterial({ vertexColors: true }), { lit: false });
     this.bits = rc.batches.add(new Batch(bit(), bitMat, MAX, { tint: true, receive: false }));
     const glowMat = patch(new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false }), { lit: false });
-    this.glow = rc.batches.add(new Batch(glowDisc(), glowMat, 220, { tint: true, receive: false }));
+    this.glow = rc.batches.add(new Batch(glowDisc(), glowMat, 340, { tint: true, receive: false }));
     this.glow.mesh.renderOrder = 5;
     rc.scene.add(this.bits.mesh, this.glow.mesh);
 
     const bus = ctx.bus;
     bus.on('coin', (e) => this.burst(e.x, e.y, 0, 3, GOLD, 2.6, 0.07, 0.3, 4));
+    // Phase 4: the relic's sparks go with her and fountain up and ahead (they used to burst round her chest and be
+    // left behind, so for a few frames they sat on her back between her and the camera like a flat gold patch).
     bus.on('relic', (e) => {
-      this.burst(e.x, e.y, 0, 22, GOLD, 6, 0.11, 0.7, 6);
-      this.burst(e.x, e.y, 0, 10, PALE, 3.5, 0.08, 0.9, 2);
+      this.burst(e.x, e.y + 0.5, -0.4, 22, GOLD, 6, 0.11, 0.7, 6, true);
+      this.burst(e.x, e.y + 0.5, -0.4, 10, PALE, 3.5, 0.08, 0.9, 2, true);
     });
     bus.on('bounce', (e) => this.burst(e.x, e.y, 0, 12, CORAL, 4.5, 0.09, 0.55, 9));
     bus.on('ring', (e) => this.burst(e.x, e.y, 0, 14, CORAL, 5, 0.08, 0.5, 0));
@@ -111,7 +119,8 @@ export class Fx implements System {
     return hash1(this.seed++);
   }
 
-  burst(x: number, y: number, z: number, count: number, col: readonly [number, number, number], speed: number, size: number, life: number, gravity: number): void {
+  burst(x: number, y: number, z: number, count: number, col: readonly [number, number, number], speed: number, size: number, life: number, gravity: number, ahead = false, drop = false): void {
+    if (drop) count = Math.max(1, Math.round(count * this.spare));
     for (let i = 0; i < count && this.n < MAX; i++) {
       const k = this.n++;
       const a = this.rnd() * 6.283;
@@ -123,7 +132,9 @@ export class Fx implements System {
       this.pz[k] = z;
       this.vx[k] = Math.cos(a) * r * s;
       this.vy[k] = Math.abs(u) * s + 1;
-      this.vz[k] = Math.sin(a) * r * s * 0.6;
+      this.vz[k] = ahead ? -Math.abs(Math.sin(a) * r * s * 0.6) - 1.5 : Math.sin(a) * r * s * 0.6;
+      this.carry[k] = ahead ? 1 : 0;
+      this.drop[k] = drop ? 1 : 0;
       this.life[k] = this.span[k] = life * (0.6 + this.rnd() * 0.4);
       this.size[k] = size * (0.6 + this.rnd() * 0.8);
       this.grav[k] = gravity;
@@ -143,6 +154,9 @@ export class Fx implements System {
     const run = ctx.run;
     const p = ctx.player;
     this.time += t.realDt;
+    // The same rule as the leaves on the wind: fewer on Performance, with less shake asked for, or on a picture already shedding resolution.
+    const s = ctx.save.data.settings;
+    this.spare = s.quality === 'performance' || s.shake < 0.75 || ctx.rc.lean ? 0.4 : 1;
     this.x = p.x;
     this.y = p.y;
     const scroll = run.phase === 'running' || run.phase === 'dead' ? run.speed * dt : 0;
@@ -172,15 +186,25 @@ export class Fx implements System {
         this.cr[i] = this.cr[k];
         this.cg[i] = this.cg[k];
         this.cb[i] = this.cb[k];
+        this.carry[i] = this.carry[k];
+        this.drop[i] = this.drop[k];
         continue;
       }
       this.life[i] = life;
       this.vy[i] -= this.grav[i] * dt;
       this.px[i] += this.vx[i] * dt;
       this.py[i] += this.vy[i] * dt;
-      this.pz[i] += this.vz[i] * dt + scroll;
+      this.pz[i] += this.vz[i] * dt + scroll * (1 - this.carry[i]);
       const u = life / this.span[i];
-      const s = this.size[i] * Math.min(1, u * 2.2);
+      // Phase 4: a spark left behind as the runner goes on scrolls back toward the camera; it shrinks away as it
+      // passes behind her, so a burst (a relic, a shattered blocker) never covers her from the camera's view.
+      const behind = Math.min(1, Math.max(0, (this.pz[i] - 0.2) / 1.2));
+      const s = this.size[i] * Math.min(1, u * 2.2) * (1 - behind);
+      if (this.drop[i]) {
+        this.glow.put(this.px[i], this.py[i], this.pz[i], s, s, s);
+        this.glow.tint(this.cr[i], this.cg[i], this.cb[i]);
+        continue;
+      }
       const spin = (i * 1.7 + this.time * 6) % 6.283;
       bits.putR(this.px[i], this.py[i], this.pz[i], s, s * 0.45, s, spin, spin * 0.7, 0);
       bits.tint(this.cr[i], this.cg[i], this.cb[i]);

@@ -1,11 +1,14 @@
 import {
+  type Material,
   type Object3D,
+  type Texture,
   ACESFilmicToneMapping,
   BackSide,
   DirectionalLight,
   FogExp2,
   HemisphereLight,
   Mesh,
+  MeshDepthMaterial,
   PMREMGenerator,
   ShaderMaterial,
   SphereGeometry,
@@ -15,10 +18,14 @@ import {
   Scene,
   Vector3,
   WebGLRenderer,
+  type InstancedMesh,
 } from 'three';
 import type { QualityMode } from '../meta/SaveSystem';
 import { Frame, laneToFrame } from '../world/Path';
 import { BatchSet } from './Batch';
+import { bindWorldLight } from './CurvedWorld';
+import { HeroLight, WorldLight } from './HeroLight';
+export { HeroLight } from './HeroLight';
 
 /** Direction TO the sun: mid-morning, ahead and to the left, so forms are side-lit and shadows fall toward the camera. */
 export const SUN_DIR = new Vector3(-0.52, 0.62, -0.58).normalize();
@@ -152,6 +159,8 @@ export class Renderer {
     this.sun.target.updateMatrixWorld();
     // The image-based light is the same sky: it turns with the world.
     this.scene.environmentRotation.y = Frame.th;
+    HeroLight.rotation.y = Frame.th;
+    WorldLight.rotation.y = Frame.th;
   }
 
   setQuality(mode: QualityMode): void {
@@ -193,6 +202,11 @@ export class Renderer {
     }
   }
 
+  /** The picture has had to shed resolution to keep pace: whatever is only there for richness can thin out too. */
+  get lean(): boolean {
+    return this.quality === 'auto' && this.ratio < this.maxRatio - 0.35;
+  }
+
   get pixelRatio(): number {
     return this.ratio;
   }
@@ -206,7 +220,17 @@ export class Renderer {
    * prefiltered once. It gives every standard material a cool, sky-coloured fill in shadow and a
    * soft reflection for brass and glass — the only "ambient" besides a weak hemisphere light.
    */
-  buildEnvironment(top: Vector3, horizon: Vector3, ground: Vector3, sun: Vector3): void {
+  buildEnvironment(top: Vector3, horizon: Vector3, ground: Vector3, sun: Vector3): Texture {
+    const tex = this.envFrom(top, horizon, ground, sun);
+    this.scene.environment = tex;
+    this.scene.environmentIntensity = 0.6;
+    WorldLight.env = tex;
+    bindWorldLight();
+    return tex;
+  }
+
+  /** A prefiltered sky for one set of colours (also used for the explorer's own, unchanged fill; see `HeroLight`). */
+  envFrom(top: Vector3, horizon: Vector3, ground: Vector3, sun: Vector3): Texture {
     const mat = new ShaderMaterial({
       side: BackSide,
       uniforms: { uTop: { value: top }, uHorizon: { value: horizon }, uGround: { value: ground }, uSun: { value: sun }, uSunDir: { value: SUN_DIR } },
@@ -222,14 +246,35 @@ export class Renderer {
     scene.add(sky);
     const pm = new PMREMGenerator(this.renderer);
     const rt = pm.fromScene(scene, 0, 0.1, 100);
-    this.scene.environment = rt.texture;
-    this.scene.environmentIntensity = 0.6;
     pm.dispose();
     sky.geometry.dispose();
     mat.dispose();
+    return rt.texture;
   }
 
   private readonly warmed = new WeakSet<Object3D>();
+  /** Phase 4: a shadow-depth material of its own for each textured, uncut caster material (see `pinDepth`). */
+  private readonly depthFor = new Map<string, MeshDepthMaterial>();
+
+  /**
+   * three draws every caster without a cut-out into the sun's depth map with one shared depth material,
+   * copying the caster's texture slot onto it each draw, and picks a new program only when something
+   * like instancing or skinning changes between draws, from whichever caster is drawing then. Which
+   * programs exist therefore depends on draw order, and the warm-up frame could not promise them: the
+   * instanced, textured variant was first needed at 705 m, a 90–115 ms compile mid-run. Giving each
+   * such material its own depth material makes the program depend on the caster alone, so the hidden
+   * warm-up frame compiles exactly what play will use. The shadow drawn is unchanged.
+   */
+  private pinDepth(o: Object3D): void {
+    const m = o as Mesh & { isSkinnedMesh?: boolean; isInstancedMesh?: boolean };
+    if (!m.isMesh || !m.castShadow || m.customDepthMaterial || m.isSkinnedMesh || Array.isArray(m.material)) return;
+    const mat = m.material as Material & { map?: Texture | null };
+    if (!mat.map || mat.alphaTest > 0) return;
+    const key = `${mat.uuid}:${m.isInstancedMesh ? 'i' : 'p'}`;
+    let depth = this.depthFor.get(key);
+    if (!depth) this.depthFor.set(key, (depth = new MeshDepthMaterial()));
+    m.customDepthMaterial = depth;
+  }
 
   /**
    * Compile every program (shadow-depth variants included) and upload every buffer before the first
@@ -237,18 +282,34 @@ export class Renderer {
    * compiles a program the first time its object scrolls into view, a half-second stall mid-run.
    */
   prewarm(): void {
-    const saved: [Object3D, boolean, boolean][] = [];
+    const all: Object3D[] = [];
     this.scene.traverse((o) => {
       this.warmed.add(o);
-      saved.push([o, o.visible, o.frustumCulled]);
+      this.pinDepth(o);
+      all.push(o);
+    });
+    this.shown(all, () => {
+      this.renderer.compile(this.scene, this.camera);
+      this.renderer.render(this.scene, this.camera);
+    });
+  }
+
+  /** `fn` with every one of `list` in the picture: visible, not culled, and at least one copy of whatever is instanced. */
+  private shown(list: Object3D[], fn: () => void): void {
+    const saved = list.map((o) => [o.visible, o.frustumCulled, (o as InstancedMesh).isInstancedMesh ? (o as InstancedMesh).count : -1] as const);
+    for (const o of list) {
       o.visible = true;
       o.frustumCulled = false;
-    });
-    this.renderer.compile(this.scene, this.camera);
-    this.renderer.render(this.scene, this.camera);
-    for (const [o, v, f] of saved) {
-      o.visible = v;
-      o.frustumCulled = f;
+      if ((o as InstancedMesh).isInstancedMesh && (o as InstancedMesh).count === 0) (o as InstancedMesh).count = 1;
+    }
+    try {
+      fn();
+    } finally {
+      list.forEach((o, i) => {
+        o.visible = saved[i][0];
+        o.frustumCulled = saved[i][1];
+        if (saved[i][2] >= 0) (o as InstancedMesh).count = saved[i][2];
+      });
     }
   }
 
@@ -265,22 +326,16 @@ export class Renderer {
       if (!this.warmed.has(o)) fresh.push(o);
     });
     if (!fresh.length) return;
-    for (const o of fresh) this.warmed.add(o);
-    const shown = (fn: () => void): void => {
-      const saved = fresh.map((o) => [o.visible, o.frustumCulled] as const);
-      for (const o of fresh) {
-        o.visible = true;
-        o.frustumCulled = false;
-      }
-      try {
-        fn();
-      } finally {
-        fresh.forEach((o, i) => {
-          o.visible = saved[i][0];
-          o.frustumCulled = saved[i][1];
-        });
-      }
-    };
+    for (const o of fresh) {
+      this.warmed.add(o);
+      this.pinDepth(o);
+    }
+    // What they hang on may be hidden just now (the gallery is, from the garden), and a hidden parent hides them all: the
+    // hidden frame would warm nothing, and every piece would cost its 80–120 ms the first time it comes into view.
+    const lit = new Set(fresh);
+    for (const o of fresh) for (let up = o.parent; up && up !== this.scene && !lit.has(up); up = up.parent) lit.add(up);
+    const list = [...lit];
+    const shown = (fn: () => void): void => this.shown(list, fn);
     let compiled: Promise<unknown> = Promise.resolve();
     shown(() => {
       compiled = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);

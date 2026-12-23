@@ -1,6 +1,8 @@
 import './style.css';
 import { AdventureAudio } from './audio/AdventureAudio';
+import { CAMERA_LABEL, CAMERA_REVIEW, EXPLORER_LABEL, EXPLORER_REVIEW, EXPLORER_VARIANTS, reviewExplorer, reviewTune } from './config/Review';
 import { Game } from './core/Game';
+import { REPAIR_WHEEL } from './meta/Expedition';
 import { AssetManager } from './graphics/AssetManager';
 import { reportProblems } from './graphics/SunwaterKit';
 import { Home } from './ui/Home';
@@ -32,7 +34,8 @@ async function boot(): Promise<void> {
   await assets.loadAll();
   // Development only: a model or texture that silently fell back is shown across the top of the screen.
   reportProblems(import.meta.env.DEV || dbg !== null);
-  const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets);
+  // `?mode=endless` makes the original run the default one (the regression tools use it).
+  const game = new Game(canvas, { boxes: dbg === 'boxes', overlay: dbg !== null }, assets, params.get('mode') === 'endless' ? 'endless' : 'expedition');
   const bus = game.bus;
 
   // --- Audio and HUD are frame systems like any other.
@@ -61,12 +64,23 @@ async function boot(): Promise<void> {
   const home = new Home(document.getElementById('home') as HTMLDivElement, {
     save: game.save,
     goals: () => game.goals.report(),
-    launch: () => game.launch(),
+    expedition: () => ({ repaired: game.expedition.has(REPAIR_WHEEL), checkpoint: game.starts()[0].d > 0 ? game.starts()[0].label : null }),
+    isle: () => ({ data: game.canopy.data, next: game.next(), restored: game.canRelay, canRide: game.canRide }),
+    outfit: () => game.outfit(),
+    keepFavourite: (slot, on) => game.keepFavourite(slot, on),
+    wearFavourite: (slot, owned) => game.wearFavourite(slot, owned),
+    wearBranch: (on) => game.wearBranch(on),
+    launch: (mode, from) => game.launch(mode, from),
+    wear: game.wear,
+    lastRun: () => game.lastReport,
+    toggleWear: (id) => game.toggleWear(id),
+    canPractice: () => game.canPractice,
+    turn: (on) => (game.rig.turnTo = on ? 1 : 0),
     toggleMute: () => game.toggleMute(),
     openSettings: () => settings.open(),
     setStyle: (cloak, glider) => game.setStyle(cloak, glider),
     ui: (kind) => audio.ui(kind),
-    showcase: (on) => game.cam.setShowcase(on ? 'style' : 'none'),
+    showcase: (on, cover) => game.cam.setShowcase(on ? 'style' : 'none', cover),
     orbit: (dx, held) => game.cam.drag(dx, held),
   });
 
@@ -87,10 +101,24 @@ async function boot(): Promise<void> {
     return game.phase === 'over' || game.phase === 'dead';
   };
 
+  // The scene was re-staged in one frame (another mode, another start): a short veil covers the pop.
+  const veil = document.createElement('div');
+  veil.id = 'veil';
+  canvas.after(veil);
+  bus.on('cut', () => {
+    veil.classList.remove('cut');
+    void veil.offsetWidth;
+    veil.classList.add('cut');
+  });
+  // The home page shows the goal as it stands: redraw it when a repair lands.
+  bus.on('repair', () => home.render());
+  bus.on('gate', () => home.render());
+  bus.on('roots', () => home.render());
   bus.on('launch', () => home.launchOut());
   bus.on('home', () => home.show());
   game.onPhaseChange = (phase) => {
-    pauseEl.classList.toggle('hidden', phase !== 'paused');
+    // (The end of the chapter holds the run too, under a card of its own.)
+    pauseEl.classList.toggle('hidden', phase !== 'paused' || game.chapterOpen);
     if (phase === 'running') home.hide();
     if (phase !== 'paused' && phase !== 'ready') settings.close();
   };
@@ -102,7 +130,7 @@ async function boot(): Promise<void> {
 
   // --- Pause card: any tap or key resumes (keys are Game's), the buttons are explicit.
   game.input.onAnyPress = () => {
-    if (game.phase === 'paused' && !settings.isOpen) game.resume();
+    if (game.phase === 'paused' && !settings.isOpen && !game.chapterOpen) game.resume();
   };
   const pauseAct = (e: Event): void => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-pz]');
@@ -131,6 +159,28 @@ async function boot(): Promise<void> {
   window.setTimeout(() => bootEl.classList.add('done'), 400);
 
   if (import.meta.env.DEV || dbg !== null) (window as unknown as { __vs: Game }).__vs = game;
+  // Comparison builds only: name the camera on screen so footage and playtests cannot be mixed up.
+  if (CAMERA_REVIEW) {
+    const tag = document.createElement('div');
+    tag.id = 'cam-tag';
+    const tuned = Object.entries(reviewTune()).map(([k, v]) => `${k} ${v}`).join(' · ');
+    tag.textContent = CAMERA_LABEL[game.cam.mode] + (tuned && game.cam.mode === 'steady' ? ` · ${tuned}` : '');
+    document.body.appendChild(tag);
+  }
+  // Character comparison: name the character on screen; a click loads the next one.
+  if (EXPLORER_REVIEW && (import.meta.env.VITE_EXPLORER || params.has('explorer'))) {
+    const which = reviewExplorer();
+    const tag = document.createElement('button');
+    tag.id = 'explorer-tag';
+    tag.type = 'button';
+    tag.textContent = `${EXPLORER_LABEL[which]} · SWITCH`;
+    tag.addEventListener('click', () => {
+      const q = new URLSearchParams(location.search);
+      q.set('explorer', EXPLORER_VARIANTS[(EXPLORER_VARIANTS.indexOf(which) + 1) % EXPLORER_VARIANTS.length]);
+      location.search = q.toString();
+    });
+    document.body.appendChild(tag);
+  }
 }
 
 void boot();

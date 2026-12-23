@@ -45,7 +45,7 @@ export class Generator {
   private free = 0;
   private readonly grid = new Uint8Array(ROWS * 3);
 
-  reset(course: Course, seed: number): void {
+  reset(course: Course, seed: number, handles = false, expedition = false, gate = false): void {
     this.rng = new Rng(seed);
     course.reset();
     this.chunks = this.repaired = 0;
@@ -54,7 +54,7 @@ export class Generator {
     this.nextFork = 300;
     this.lastKind = 'start';
     // The authored opening (garden, viaduct, terrace); the procedural course picks up after it.
-    this.cursor = layRoute(course);
+    this.cursor = layRoute(course, handles, expedition, gate);
     this.nextFork = this.cursor + 160;
   }
 

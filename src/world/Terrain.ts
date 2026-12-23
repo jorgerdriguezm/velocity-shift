@@ -41,7 +41,9 @@ const southRim = (x: number): number => -93 - 7 * Math.sin(x * 0.027 + 0.5) - 3.
 /** Foot of the gorge's east wall. */
 export const eastWall = (z: number): number => 124 + 11 * Math.sin(z * 0.021) + 6 * Math.sin(z * 0.057 + 2);
 /** Headland: its south face and its west flank, which opens out toward the glasshouse. */
-const northRim = (x: number): number => zOf(PLAN.landing) - 1.5 + 4 * Math.sin(x * 0.06 + 1) + 2.5 * Math.sin(x * 0.19);
+// Phase 4 refinement: 2 m further back, so the landing's built face (kit LandingFace, wall 0.7 m behind the
+// landing's front) stands proud of the drop everywhere instead of the ground breaking through it.
+const northRim = (x: number): number => zOf(PLAN.landing) - 3.5 + 4 * Math.sin(x * 0.06 + 1) + 2.5 * Math.sin(x * 0.19);
 const westFlank = (z: number): number => AXIS_X - 38 - 0.3 * Math.min(250, Math.max(0, zOf(PLAN.landing) - z)) + 6 * Math.sin(z * 0.03 + 1.7);
 /** The headland stops in a cliff behind the cistern court. */
 const HEAD_END = zOf(PLAN.courtEnd + 12);
@@ -69,6 +71,14 @@ function houseFloor(x: number, z: number): number {
   const inWing = ly > 142 && ly < 170 && ax < 88;
   const inCourt = ly >= 186 && ly < 264 && ax < 40;
   return inNave || inRot || inWing || inCourt ? -0.7 : 0;
+}
+
+/** The terrace's channels are built stone, lower than the walk: the ground stays under them (see World.buildTerrace). */
+export const CHANNEL = { from: 344, to: 448, x0: 4.8, x1: 9.4, wall: 10.1, bed: 13.4, y: -0.24 };
+function terraceCut(x: number, z: number): number {
+  const d = AXIS_SLIP - z;
+  if (d < CHANNEL.from - 5 || d > CHANNEL.to + 5) return 0;
+  return -1.75 * sm(11.9, 10.3, Math.abs(x - AXIS_X)) * sm(CHANNEL.from - 4, CHANNEL.from - 0.5, d) * sm(CHANNEL.to + 4, CHANNEL.to + 0.5, d);
 }
 
 /** Ground height at a world point. */
@@ -115,7 +125,7 @@ export function groundAt(x: number, z: number): number {
     // The ground rises a little toward the east wall, and in low swells west of the grounds.
     const rise = sm(40, 90, lx) * (6 + n2 * 6) * (1 - sm(-470, -500, z) * sm(150, 100, lx));
     h += (Math.max(lawn + rise, wall > 0.5 ? h : -1e9) - h) * head;
-    h += houseFloor(x, z) * head;
+    h += (houseFloor(x, z) + terraceCut(x, z)) * head;
   }
   return h;
 }

@@ -21,6 +21,8 @@ const LEAF = {
   pine: [new Color(0x1c3a28), new Color(0x35603a), new Color(0x7a9a4a)],
   cypress: [new Color(0x14301f), new Color(0x264e30), new Color(0x557a3e)],
   shrub: [new Color(0x22442a), new Color(0x447234), new Color(0x93ae52)],
+  /** Phase 4: flowering trees of the gorge, as in the concept: green in the crown's shade, pink in the sun. */
+  blossom: [new Color(0x2c5530), new Color(0xd36f86), new Color(0xf6bfc8)],
 } as const;
 const CORAL = new Color(0xe9775f);
 const CREAM = new Color(0xf1e2c2);
@@ -82,7 +84,7 @@ function finish(bark: Geo | null, leaves: Geo, crown: Vector3, squash: number, s
  * Broad garden oak: a flared trunk that splits into three or four spreading limbs, each forking,
  * every tip carrying a cluster; filler clusters close the crown. ~10 m tall, ~10 m across.
  */
-export function oak(seed: number, detail = 2): PlantAsset {
+export function oak(seed: number, detail = 2, pal: readonly Color[] = LEAF.oak): PlantAsset {
   const r = rand(seed);
   const bark = new Geo();
   const leaves = new Geo();
@@ -124,7 +126,7 @@ export function oak(seed: number, detail = 2): PlantAsset {
     y0 = Math.min(y0, t.p.y - t.s);
     y1 = Math.max(y1, t.p.y + t.s);
   }
-  const lp = leafPaint(LEAF.oak, y0, y1, seed);
+  const lp = leafPaint(pal, y0, y1, seed);
   let k = 0;
   for (const t of tips) leaves.add(blob(t.s, detail, seed + k++ * 0.37, 0.26, 1.6), 0xffffff, { at: [t.p.x, t.p.y, t.p.z], scale: [1, 0.78, 1], paint: lp });
   const crown = new Vector3(trunk.end.x, (y0 + y1) / 2 - 0.5, trunk.end.z);
@@ -132,6 +134,9 @@ export function oak(seed: number, detail = 2): PlantAsset {
   lg.computeBoundingSphere();
   return { bark: bg, leaves: lg, height: y1, radius: lg.boundingSphere!.radius * 0.8 };
 }
+
+/** Phase 4: a flowering tree (an oak's frame, a crown of pink blossom over green). */
+export const blossomTree = (seed: number, detail = 1): PlantAsset => oak(seed, detail, LEAF.blossom);
 
 /**
  * Umbrella (stone) pine: a tall, leaning, slightly S-curved bare trunk with the whole crown spread

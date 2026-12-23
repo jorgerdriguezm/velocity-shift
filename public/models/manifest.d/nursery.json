@@ -1,0 +1,309 @@
+{
+  "name": "nursery",
+  "file": "models/nursery.glb",
+  "bytes": 680780,
+  "dimensions": {
+    "min": [
+      -3.58,
+      -0.01,
+      -2.36
+    ],
+    "max": [
+      3.58,
+      3.47,
+      2.36
+    ],
+    "size": [
+      7.17,
+      3.48,
+      4.72
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 18,
+  "materials": [
+    "LimestoneCarved",
+    "Timber",
+    "Wicker",
+    "CoralFabric",
+    "CapCream",
+    "Iron",
+    "FoliageLight",
+    "FoliageJade",
+    "Blossom",
+    "Terracotta",
+    "Soil",
+    "Petal",
+    "Copper",
+    "Brass",
+    "Burlap",
+    "Bark",
+    "TileTurquoise",
+    "LimestoneDark"
+  ],
+  "trianglesByLod": {
+    "LOD0": 21306,
+    "LOD1": 5300
+  },
+  "nodes": {
+    "Awning_LOD0": {
+      "triangles": 8296,
+      "primitives": 9,
+      "boundsMin": [
+        -3.585,
+        0,
+        -2.359
+      ],
+      "boundsMax": [
+        3.585,
+        3.468,
+        2.356
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "Awning_LOD1": {
+      "triangles": 1308,
+      "primitives": 4,
+      "boundsMin": [
+        -3.45,
+        0,
+        -2.36
+      ],
+      "boundsMax": [
+        3.45,
+        3.469,
+        2.356
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PottingBench_LOD0": {
+      "triangles": 4520,
+      "primitives": 11,
+      "boundsMin": [
+        -1.131,
+        0,
+        -0.315
+      ],
+      "boundsMax": [
+        1.362,
+        1.68,
+        0.315
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "PottingBench_LOD1": {
+      "triangles": 1256,
+      "primitives": 9,
+      "boundsMin": [
+        -1.137,
+        0,
+        -0.315
+      ],
+      "boundsMax": [
+        1.362,
+        1.68,
+        0.315
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "RootedTree_A_LOD0": {
+      "triangles": 1524,
+      "primitives": 7,
+      "boundsMin": [
+        -1.327,
+        -0.008,
+        -1.16
+      ],
+      "boundsMax": [
+        1.31,
+        3.341,
+        1.338
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "RootedTree_A_LOD1": {
+      "triangles": 598,
+      "primitives": 7,
+      "boundsMin": [
+        -1.118,
+        0,
+        -0.95
+      ],
+      "boundsMax": [
+        1.24,
+        3.255,
+        1.357
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "RootedTree_B_LOD0": {
+      "triangles": 1804,
+      "primitives": 7,
+      "boundsMin": [
+        -1.411,
+        0,
+        -1.312
+      ],
+      "boundsMax": [
+        1.391,
+        3.457,
+        1.373
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "RootedTree_B_LOD1": {
+      "triangles": 794,
+      "primitives": 6,
+      "boundsMin": [
+        -0.921,
+        0,
+        -1.163
+      ],
+      "boundsMax": [
+        1.203,
+        3.205,
+        1.369
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "StepBeds_LOD0": {
+      "triangles": 5162,
+      "primitives": 11,
+      "boundsMin": [
+        -1.84,
+        0,
+        -1.22
+      ],
+      "boundsMax": [
+        1.84,
+        2.482,
+        1.22
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "StepBeds_LOD1": {
+      "triangles": 1344,
+      "primitives": 10,
+      "boundsMin": [
+        -1.82,
+        0,
+        -1.2
+      ],
+      "boundsMax": [
+        1.82,
+        2.482,
+        1.22
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 0,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/nursery.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Phase 4 opening nursery: woven awning, potting bench, stepped beds, root-balled and potted young trees."
+}

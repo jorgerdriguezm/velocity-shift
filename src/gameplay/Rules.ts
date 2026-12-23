@@ -1,16 +1,18 @@
 import { Tuning, speedAt } from '../config/Tuning';
 import type { DeathCause, FrameTime, GameContext, System } from '../core/Types';
 import type { Goals } from '../meta/Goals';
-import type { Obstacle } from '../world/Course';
+import { SHARED, type Obstacle } from '../world/Course';
 import type { Generator } from '../world/Generator';
 import { OB_BOXES, OB_BREAKS, OB_SOLID, Ob } from '../world/Obstacles';
 
 const T = Tuning.player;
 const S = Tuning.stumble;
+const G = Tuning.gear;
 
 // Reused event payloads.
 const COIN = { x: 0, y: 0, total: 0 };
 const RELIC = { x: 0, y: 0, total: 0 };
+const HANDLE = { x: 0, y: 0, d: 0, gate: false };
 const BOUNCE = { x: 0, y: 0, chain: 0 };
 const SHATTER = { kind: 0, x: 0, y: 0, d: 0 };
 const RING = { x: 0, y: 0 };
@@ -18,6 +20,8 @@ const NEAR = { dir: 0 };
 const FLOW = { flow: 1, chain: 0, up: false, action: '' };
 const STUMBLE: { kind: 'clip' | 'graze' } = { kind: 'clip' };
 const DEATH: { cause: DeathCause } = { cause: 'crash' };
+const ROLLED = { x: 0, d: 0, sweep: false };
+const STAMP = { x: 0, y: 0, d: 0 };
 const SPLIT: { route: 'safe' | 'wilds' } = { route: 'safe' };
 
 /**
@@ -95,6 +99,12 @@ export class Rules implements System {
       this.feed(ctx, 1, 'glide');
     }
 
+    // Phase 5: down over the rail instead of over the deck.
+    if (p.rough) {
+      p.rough = false;
+      run.deathOb = -1;
+      this.stumble(ctx, 'clip');
+    }
     this.collide(ctx);
     if (run.phase === 'running') this.collect(ctx);
 
@@ -110,7 +120,7 @@ export class Rules implements System {
 
     if (run.phase === 'running' && p.y < -6) this.die(ctx, 'fall');
     run.score = Math.floor(this.scoreF);
-    this.goals.update(run, dt, p.gliding);
+    if (!run.practice) this.goals.update(run, dt, p.gliding);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -127,6 +137,8 @@ export class Rules implements System {
 
     for (let i = c.obs.n - 1; i >= 0; i--) {
       const o = O[i];
+      // The other route's stones: not hit, not narrowly missed, not there.
+      if (o.route !== SHARED && o.route !== p.route) continue;
       const rel = o.d - D;
       if (rel > 5) continue;
       if (rel < -2.4) {
@@ -148,6 +160,7 @@ export class Rules implements System {
         const gy = Math.max(by0 - py1, py0 - by1);
         const sep = Math.max(gx, gy);
         if (sep < o.gap) o.gap = sep;
+        if (o.kind === Ob.Arch && gx < 0 && p.grounded && p.rollT > 0 && o.roll === 0) o.roll = 1;
         if (sep < 0 && !hit) {
           hit = true;
           front = T.halfL - (rel + b[2] - b[5]);
@@ -155,7 +168,10 @@ export class Rules implements System {
           side = -gx;
         }
       }
-      if (!hit) continue;
+      if (!hit) {
+        if (o.roll === 1 && rel < -(T.halfL + 0.5)) this.rolled(ctx, o);
+        continue;
+      }
 
       if (o.kind === Ob.Mushroom) {
         if (o.hit && o.t < 0.3) continue;
@@ -218,20 +234,38 @@ export class Rules implements System {
       if (front > 0.62 && p.laneT < 0.32 && p.lane !== p.prevLane) {
         o.hit = true;
         p.lane = p.prevLane;
+        run.deathOb = o.kind;
         this.stumble(ctx, 'clip');
         if (run.phase !== 'running') return;
         continue;
       }
-      // Barely touched it: a stumble, not a crash.
-      if (side < 0.17 || top < 0.16) {
+      // Barely touched it, only just down from the wind, or the thing is hinged: a stumble, not a crash.
+      if (side < 0.17 || top < 0.16 || p.settleT > 0 || o.soft) {
         o.hit = true;
+        run.deathOb = o.kind;
         this.stumble(ctx, 'graze');
         if (run.phase !== 'running') return;
         continue;
       }
+      run.deathOb = o.kind;
       this.die(ctx, 'crash');
       return;
     }
+  }
+
+  /** Out from under an arch she rolled beneath without touching: a vine-cuff sweep starts here. */
+  private rolled(ctx: GameContext, o: Obstacle): void {
+    o.roll = 2;
+    if (o.hit || !ctx.player.alive) return;
+    if (ctx.gear.cuffs) {
+      ctx.player.sweepT = G.sweepTime;
+      // A dash already going is inside the new sweep too.
+      if (ctx.player.dashT > 0) ctx.player.sweepDash = true;
+    }
+    ROLLED.x = o.x;
+    ROLLED.d = o.d;
+    ROLLED.sweep = ctx.gear.cuffs;
+    ctx.bus.emit('rolled', ROLLED);
   }
 
   private passed(ctx: GameContext, o: Obstacle): void {
@@ -251,10 +285,50 @@ export class Rules implements System {
     const D = run.distance;
     const y0 = p.y - 0.35;
     const y1 = p.y + p.height + 0.35;
+    const sweeping = p.sweepT > 0;
+    const pull = 1 - Math.exp(-G.sweepPull * Tuning.sim.step);
     for (let i = c.picks.n - 1; i >= 0; i--) {
       const k = K[i];
+      if (k.route !== SHARED && k.route !== p.route) continue;
       const rel = k.d - D;
+      if (k.handle) {
+        // A valve handle is a lane choice, nothing finer: through its lane at any height takes it.
+        if (rel > 1.2 || rel < -1.2 || Math.abs(k.x - p.x) > 1.0) continue;
+        HANDLE.x = k.x;
+        HANDLE.y = k.y;
+        HANDLE.d = k.d;
+        // One handle mends the valve: any other still hanging on the route goes with it.
+        const gate = (HANDLE.gate = k.gate);
+        for (let j = c.picks.n - 1; j >= 0; j--) if (K[j].handle && K[j].gate === gate) c.picks.remove(j);
+        ctx.bus.emit('handle', HANDLE);
+        i = Math.min(i, c.picks.n);
+        continue;
+      }
+      // A sweep takes plain coins of her own route, and what it has caught keeps coming.
+      if (sweeping && !k.pull && !k.relic && !k.handle && !k.stamp && rel > -1 && rel < G.sweepAhead && Math.abs(k.x - p.x) < G.sweepSide && Math.abs(k.y - p.y - 0.8) < G.sweepUp) {
+        k.pull = true;
+        k.far = Math.abs(k.x - p.x) > 0.85;
+      }
+      if (k.pull) {
+        k.x += (p.x - k.x) * pull;
+        k.y += (p.y + 0.75 - k.y) * pull;
+        // Along the track in her own frame: one behind her is carried at her speed while it closes in. (It used to be
+        // pulled toward a point she had already left, and settled 1.7 m back for good: never taken, hanging between
+        // her and the camera for the rest of the run.)
+        if (rel < 0) k.d += run.speed * Tuning.sim.step + (D - k.d) * pull;
+      }
       if (rel > 1.1 || rel < -1.1) continue;
+      if (k.stamp) {
+        // A little more generous than a coin: it is the size of her, and it is flown at.
+        if (Math.abs(k.x - p.x) > 1.0 || k.y < y0 - 0.35 || k.y > y1 + 0.35) continue;
+        run.stamp = true;
+        STAMP.x = k.x;
+        STAMP.y = k.y;
+        STAMP.d = k.d;
+        c.picks.remove(i);
+        ctx.bus.emit('stamp', STAMP);
+        continue;
+      }
       if (Math.abs(k.x - p.x) > 0.85 || k.y < y0 || k.y > y1) continue;
       if (k.relic) {
         run.relics++;
@@ -268,6 +342,7 @@ export class Rules implements System {
         this.feed(ctx, 3, 'relic');
       } else {
         run.coins++;
+        if (k.far) run.swept++;
         this.scoreF += 5 * run.flow * run.rank;
         COIN.x = k.x;
         COIN.y = k.y;
@@ -276,6 +351,16 @@ export class Rules implements System {
         ctx.bus.emit('coin', COIN);
       }
     }
+  }
+
+  /**
+   * A move the crossing judges (Phase 5, glider round): an eddy threaded, the wind line, a bridge link. It feeds the chain
+   * `n` links and is worth `points` at the Flow it reaches. Expedition only (the crossing never calls it in Endless).
+   */
+  reward(ctx: GameContext, n: number, points: number, action: string): void {
+    this.feed(ctx, n, action);
+    this.scoreF += points * ctx.run.flow * ctx.run.rank;
+    ctx.run.score = Math.floor(this.scoreF);
   }
 
   /** A chain move landed: extend the chain, maybe step the multiplier up, and punch a micro-hitstop. */
@@ -307,6 +392,7 @@ export class Rules implements System {
   private stumble(ctx: GameContext, kind: 'clip' | 'graze'): void {
     const run = ctx.run;
     if (run.simTime < run.invulnUntil) return;
+    run.hits++;
     // A second mistake while the Guardian is already over the shoulder ends the run.
     if (run.threat > 0.55) {
       this.die(ctx, 'caught');
@@ -326,6 +412,8 @@ export class Rules implements System {
     const p = ctx.player;
     if (run.phase !== 'running') return;
     run.deathCause = cause;
+    // Only a stone can be blamed for a crash or a catch.
+    if (cause === 'fall' || cause === 'poison') run.deathOb = -1;
     p.alive = false;
     p.gliding = false;
     p.slamming = false;

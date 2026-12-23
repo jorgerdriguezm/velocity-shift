@@ -1,7 +1,7 @@
 {
   "name": "crossing",
   "file": "models/crossing.glb",
-  "bytes": 3448948,
+  "bytes": 3579056,
   "dimensions": {
     "min": [
       -20.5,
@@ -20,7 +20,7 @@
     ],
     "space": "glTF: +Y up, -Z down-track, metres"
   },
-  "materialCount": 19,
+  "materialCount": 22,
   "materials": [
     "LimestoneCarved",
     "TileTurquoise",
@@ -39,14 +39,17 @@
     "FoliageLight",
     "LeafCard",
     "CoralFabric",
+    "Timber",
+    "GlazePot",
+    "BrassLeaf",
     "Iron",
     "Rock"
   ],
   "trianglesByLod": {
-    "LOD0": 104307,
-    "LOD1": 31835,
+    "LOD0": 100811,
+    "LOD1": 28025,
     "LOD2": 1790,
-    "SHADOW": 4016
+    "SHADOW": 3048
   },
   "nodes": {
     "AqBay14_LOD0": {
@@ -850,16 +853,16 @@
       ]
     },
     "LiftWheel_LOD0": {
-      "triangles": 18920,
-      "primitives": 8,
+      "triangles": 15624,
+      "primitives": 6,
       "boundsMin": [
-        -16.519,
-        -16.519,
+        -17.658,
+        -17.658,
         -4.02
       ],
       "boundsMax": [
-        16.519,
-        16.519,
+        17.658,
+        17.658,
         4.02
       ],
       "translation": [
@@ -875,16 +878,16 @@
       ]
     },
     "LiftWheel_LOD1": {
-      "triangles": 7618,
-      "primitives": 7,
+      "triangles": 3880,
+      "primitives": 5,
       "boundsMin": [
-        -16.494,
-        -16.494,
+        -17.561,
+        -17.561,
         -4.02
       ],
       "boundsMax": [
-        16.494,
-        16.494,
+        17.561,
+        17.561,
         4.02
       ],
       "translation": [
@@ -900,16 +903,16 @@
       ]
     },
     "LiftWheel_SHADOW": {
-      "triangles": 1844,
+      "triangles": 876,
       "primitives": 1,
       "boundsMin": [
-        -16.494,
-        -16.494,
+        -17.556,
+        -17.556,
         -3.7
       ],
       "boundsMax": [
-        16.494,
-        16.494,
+        17.556,
+        17.556,
         3.7
       ],
       "translation": [
@@ -925,16 +928,16 @@
       ]
     },
     "LiftWheelFrame_LOD0": {
-      "triangles": 7812,
-      "primitives": 9,
+      "triangles": 7612,
+      "primitives": 7,
       "boundsMin": [
         -7.5,
         -59.999,
         -5.492
       ],
       "boundsMax": [
-        19.254,
-        15.5,
+        16.4,
+        16.4,
         5.492
       ],
       "translation": [
@@ -950,16 +953,16 @@
       ]
     },
     "LiftWheelFrame_LOD1": {
-      "triangles": 2850,
-      "primitives": 9,
+      "triangles": 2778,
+      "primitives": 7,
       "boundsMin": [
         -7.5,
         -59.999,
         -5.492
       ],
       "boundsMax": [
-        19.224,
-        15.5,
+        15.98,
+        16.4,
         5.492
       ],
       "translation": [
@@ -1151,12 +1154,12 @@
     }
   },
   "clips": [],
-  "embeddedImages": 0,
+  "embeddedImages": 6,
   "extensionsUsed": [
     "KHR_draco_mesh_compression"
   ],
   "generator": "art/scripts/sunwater/crossing.py",
   "blender": "5.3.1",
   "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
-  "notes": "Crossing kit. Blender axes below (x, y, z); in the GLB that is (x, z, -y). Bays: axis +X, centred, z 0 = deck datum; springing +2.0, channel floor +12.2, water +13.0, parapet +14.0, attic caps to +15.75, hero finial tip about +18.4. Wall plane y = +/-2.30; cornice, gutter and coping project to 2.54-2.70. Hero soffit crown +10.5 (clear span 20.4 m), Bay18 crown +10.0, Bay14 crown +9.5. AqSpillway and AqLeak_A/B are built to be mounted with their origin 2.6 m from the bay centre line (the masonry is 0.30 m behind the origin); AqSpillway origin at water level, its sheet passes through origin + (0, 1.1, -2.6): put an AqFall there. AqLeak origin = top of the leak; hang it from the beam underside (z = 10.9) on a pier line. AqFall*: origin top centre, sheet in the XZ plane bellying toward +Y, UV.v = metres fallen. LiftWheel: origin at the axle, axle along Blender Y (glTF Z), rim radius 15.0, bucket tips 16.5, 24 buckets; built for a positive rotation about glTF +Z (the +X side rises). LiftWheelFrame: same origin; bearings at y = +/-3.2; launders at water level z = +14.5 join into a turning basin whose water centre is (14.0, 0, 14.5), inner width 1.6, open toward +Y; pool surface assumed at z = -14.1. LiftFlume: origin = that basin centre, runs +Y for 7.5 m, inner width 1.6, water at z 0. LiftPool: origin at the centre of the water surface, basin 40 x 16 m, floor 3 m down, cascade step at +X. AqEnd (extra): closes a run of bays at a free pier or against a tower; origin on the joint, extends 1.8 m toward -X. RockFoot: origin top centre, open underneath."
+  "notes": "Crossing kit. Blender axes below (x, y, z); in the GLB that is (x, z, -y). Bays: axis +X, centred, z 0 = deck datum; springing +2.0, channel floor +12.2, water +13.0, parapet +14.0, attic caps to +15.75, hero finial tip about +18.4. Wall plane y = +/-2.30; cornice, gutter and coping project to 2.54-2.70. Hero soffit crown +10.5 (clear span 20.4 m), Bay18 crown +10.0, Bay14 crown +9.5. AqSpillway and AqLeak_A/B are built to be mounted with their origin 2.6 m from the bay centre line (the masonry is 0.30 m behind the origin); AqSpillway origin at water level, its sheet passes through origin + (0, 1.1, -2.6): put an AqFall there. AqLeak origin = top of the leak; hang it from the beam underside (z = 10.9) on a pier line. AqFall*: origin top centre, sheet in the XZ plane bellying toward +Y, UV.v = metres fallen. LiftWheel: origin at the axle, axle along Blender Y (glTF Z), rim radius 15.0, bucket lips about 16.6, 16 glazed buckets (water in them is `Water`: mute it while the wheel is dry); built for a positive rotation about glTF +Z (the +X side rises). LiftWheelFrame: same origin; bearings at y = +/-3.2; launders at water level z = +14.5 join into a turning basin whose water centre is (14.0, 0, 14.5), inner width 1.6, open toward +Y; pool surface assumed at z = -14.1. LiftFlume: origin = that basin centre, runs +Y for 7.5 m, inner width 1.6, water at z 0. LiftPool: origin at the centre of the water surface, basin 40 x 16 m, floor 3 m down, cascade step at +X. AqEnd (extra): closes a run of bays at a free pier or against a tower; origin on the joint, extends 1.8 m toward -X. RockFoot: origin top centre, open underneath."
 }

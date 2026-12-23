@@ -2,6 +2,8 @@ import type { EventBus } from '../core/EventBus';
 import type { FrameTime, GameContext, System } from '../core/Types';
 import type { Settings } from '../meta/SaveSystem';
 import { Ob } from '../world/Obstacles';
+import { SPILL, SpillWater } from '../world/Spillway';
+import { Skim } from '../world/Spray';
 
 /** Semitone offsets of the two modes, and the chord root (scale degree) of each bar of the 8-bar phrase. */
 const MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10];
@@ -76,6 +78,12 @@ export class AdventureAudio implements System {
   private wind!: GainNode;
   private windBP!: BiquadFilterNode;
   private chimes!: GainNode;
+  /** Phase 6, running water: the body of it under her, and the bright hiss of the hand in the wall. */
+  private rush!: GainNode;
+  private rushLP!: BiquadFilterNode;
+  private skim!: GainNode;
+  private skimBP!: BiquadFilterNode;
+  private wet = false;
   private noiseBuf!: AudioBuffer;
   private settings: Settings | null = null;
 
@@ -91,6 +99,7 @@ export class AdventureAudio implements System {
   private gLead = 0;
   private gTension = 0;
   private gliding = false;
+  private wasGliding = false;
   private lastCoin = 0;
   private coinRun = 0;
   private highT = 0;
@@ -123,6 +132,11 @@ export class AdventureAudio implements System {
     bus.on('nearMiss', () => this.hiss(0.14, 0.16, 3600, 4));
     bus.on('coin', () => this.coin());
     bus.on('relic', () => this.fanfare());
+    // The valve seats and the wheel takes up: a rising chord with the shimmer of water over it.
+    bus.on('repair', () => {
+      this.chord([0, 7, 12, 16, 19, 24], 0.09, 1.1, 0.12);
+      this.shimmer();
+    });
     bus.on('flow', (e) => {
       if (e.up) this.flowUp(e.flow);
     });
@@ -139,6 +153,83 @@ export class AdventureAudio implements System {
       if (e.route === 'wilds') this.chord([7, 12, 14], 0.06, 0.35, 0.09);
     });
     bus.on('zone', () => this.shimmer());
+    // Phase 5. The leaf opens: a soft climb over running water, under the repair's chord and after it.
+    bus.on('windOpen', () => {
+      this.chord([7, 12, 14, 19], 0.11, 0.9, 0.08);
+      this.hiss(0.7, 0.09, 1400, 0.7);
+    });
+    bus.on('takeoff', () => {
+      this.sweep('sine', 260, 880, 0.34, 0.14);
+      this.hiss(0.4, 0.2, 1500, 0.8);
+      this.setGlide(true);
+    });
+    bus.on('touchdown', (e) => {
+      this.setGlide(false);
+      this.thud(e.rough ? 96 : 74, 0.18, e.rough ? 0.42 : 0.3);
+    });
+    bus.on('stamp', () => {
+      this.chord([12, 19, 24, 28], 0.045, 0.8, 0.12);
+      this.shimmer();
+    });
+    // Glider round. An eddy threaded: a rising pair over a breath through the sail, a step higher each time.
+    bus.on('eddy', (e) => {
+      if (!e.hit) return;
+      const step = [0, 4, 7][Math.min(2, e.n - 1)];
+      this.chord([12 + step, 19 + step], 0.05, 0.45, 0.09);
+      this.luff(0.38, 0.16);
+    });
+    bus.on('link', () => this.chord([7, 12], 0.04, 0.35, 0.08));
+    bus.on('line', (e) => {
+      this.chord(e.route === 'wind' ? [12, 16, 19, 24, 28] : [7, 12, 16, 19, 24], 0.055, 0.9, 0.1);
+      if (e.route === 'wind') this.luff(0.6, 0.2);
+    });
+    // The kept dash rings off the brass heel.
+    bus.on('heel', () => this.sweep('square', 1500, 2100, 0.1, 0.05));
+    bus.on('rolled', (e) => e.sweep && this.sweep('triangle', 520, 980, 0.16, 0.09));
+    bus.on('crossed', (e) => e.clean && this.chord(e.caught ? [0, 7, 12, 16, 24] : [7, 12, 16], 0.06, 0.6, 0.1));
+    bus.on('earned', () => this.chord([4, 7, 12, 16, 19], 0.08, 0.9, 0.11));
+    // Phase 6, the spillway. The gate: brass turning over, then the weight of the water let in behind it.
+    bus.on('gate', (e) => {
+      this.ratchet(5, 0.07);
+      this.chord([0, 7, 12, 19], 0.08, 0.9, 0.1);
+      this.pour(e.first ? 1.5 : 1, 0.3, 260, 900);
+    });
+    // Caught: a deep gulp as it takes her, the splash over it.
+    bus.on('caught', () => {
+      this.sweep('sine', 210, 74, 0.3, 0.42);
+      this.pour(0.55, 0.34, 500, 2600);
+      this.chord([7, 12], 0.05, 0.4, 0.07);
+    });
+    // Each mark of the wake a step higher; one gone by says nothing.
+    bus.on('mark', (e) => e.hit && this.chord([[0, 4, 7][Math.min(2, e.n - 1)] + 12, [0, 4, 7][Math.min(2, e.n - 1)] + 19], 0.035, 0.5, 0.09));
+    // The sash: a snap of cloth, and the water tearing across.
+    bus.on('cutback', () => {
+      if (!this.live()) return;
+      this.burst(this.now(), 0.07, 0.5, this.sfx, 'bandpass', 2400, 1.1, 700);
+      this.pour(0.5, 0.42, 3200, 700);
+    });
+    // The crest lets go of her: everything rises. The feather's rebound: a slap, then the same lift, brighter.
+    bus.on('crest', (e) => {
+      if (e.rebound) this.thud(64, 0.26, 0.5);
+      this.pour(0.6, 0.26 + 0.12 * e.charge, 700, 4200);
+      this.sweep('sine', e.rebound ? 330 : 260, (e.rebound ? 990 : 700) + 160 * e.charge, 0.36, 0.13);
+      this.chord(e.rebound ? [12, 19, 24, 28] : [7, 12, 19], 0.05, 0.7, 0.08);
+    });
+    bus.on('spout', () => this.pour(0.4, 0.2, 1600, 500));
+    bus.on('valve', (e) => {
+      if (!e.ok) return;
+      this.ratchet(3, 0.05);
+      this.chord(e.linked ? [7, 12, 16, 19] : [7, 12], 0.05, 0.6, 0.1);
+    });
+    bus.on('roots', () => {
+      this.thud(52, 0.5, 0.5);
+      this.chord([0, 7, 12, 16, 19], 0.1, 1.2, 0.1);
+      this.creak();
+    });
+    // The tree: a slow swell from the roots to the crown, leaves on top; it takes as long as the branches do.
+    bus.on('bloom', () => this.bloom());
+    bus.on('leaf', (e) => (e.way ? this.chord([[12, 16, 19][e.i], [19, 24, 28][e.i]], 0.06, 0.6, 0.1) : this.sweep('triangle', 420, 300, 0.2, 0.06)));
+    bus.on('chapter', () => this.chord([0, 7, 12, 16, 19, 24, 28], 0.11, 1.6, 0.1));
     bus.on('pause', (e) => this.duck(e.paused ? 0.25 : 1, 0.12));
   }
 
@@ -209,6 +300,17 @@ export class AdventureAudio implements System {
     src.loop = true;
     src.connect(this.windBP);
     src.start();
+    // Water: the same noise, low and round for the body of it, high and thin for the hand.
+    this.rush = g(0, this.sfx);
+    this.rushLP = lp(480, this.rush);
+    src.connect(this.rushLP);
+    this.skim = g(0, this.sfx);
+    this.skimBP = ac.createBiquadFilter();
+    this.skimBP.type = 'bandpass';
+    this.skimBP.frequency.value = 4200;
+    this.skimBP.Q.value = 0.9;
+    this.skimBP.connect(this.skim);
+    src.connect(this.skimBP);
 
     this.nextT = ac.currentTime + 0.08;
     this.ready = true;
@@ -375,6 +477,34 @@ export class AdventureAudio implements System {
 
     // Mix.
     this.highT = playing && ctx.player.supportY > 2 ? this.highT + t.realDt : 0;
+    // The wing: it snaps open as she takes hold, and its wind follows how fast and how hard she flies.
+    const p = ctx.player;
+    if (p.gliding && !this.wasGliding && playing) this.snap();
+    this.wasGliding = p.gliding && playing;
+    if (this.gliding && playing) {
+      const f = p.flight;
+      const bank = f.active ? Math.min(1, Math.abs(f.bank) / 2.15) : 0;
+      const turn = f.active ? Math.min(1, Math.abs(f.vx) / 6) : 0;
+      const now = ac.currentTime;
+      this.wind.gain.setTargetAtTime(0.24 + 0.1 * run.speedNorm + 0.12 * bank + 0.06 * turn, now, 0.15);
+      this.windBP.frequency.setTargetAtTime(900 + 450 * run.speedNorm + 700 * bank + 250 * turn, now, 0.2);
+    }
+    // Water: heard from the gate on as it runs beside her, all round her while it carries her, brighter up the wall.
+    const D = run.distance;
+    const near = playing && run.mode === 'expedition' && SpillWater.front > 470 && D > 440 && D < 640;
+    if (near || this.wet) {
+      const now = ac.currentTime;
+      const r = p.ride;
+      const beside = near ? Math.max(0, 1 - Math.abs(D - (SPILL.catch + SPILL.end) / 2) / 90) * 0.1 : 0;
+      const up = r.active ? Math.min(1, Math.abs(r.u) / 3.4) : 0;
+      const w = r.active ? Math.min(1, Math.abs(r.w) / 7) : 0;
+      this.rush.gain.setTargetAtTime(near ? (r.active ? 0.2 + 0.1 * w : beside) : 0, now, r.active ? 0.05 : 0.14);
+      this.rushLP.frequency.setTargetAtTime(r.active ? 520 + 900 * up + 700 * w : 420, now, 0.08);
+      const hand = near && r.active ? Skim.k : 0;
+      this.skim.gain.setTargetAtTime(0.16 * hand, now, 0.05);
+      this.skimBP.frequency.setTargetAtTime(3400 + 1500 * up, now, 0.1);
+      this.wet = near;
+    }
     const menu = run.phase === 'ready';
     const over = run.phase === 'dead' || run.phase === 'over';
     this.gBass = this.setStem(this.sBass, this.gBass, menu ? 0.4 : over ? 0.35 : 1, 0.25);
@@ -395,6 +525,82 @@ export class AdventureAudio implements System {
       this.nextT += dur;
       this.step++;
     }
+  }
+
+  /** A mass of water let go: noise under a filter that opens (or shuts) as it goes by, swelling before it falls. */
+  private pour(dur: number, gain: number, from: number, to: number): void {
+    if (!this.live()) return;
+    const ac = this.ac!;
+    const t = this.now();
+    const src = ac.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 1.1;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.09, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(this.sfx);
+    src.start(t, (t * 3.7) % 0.6);
+    src.stop(t + dur + 0.02);
+  }
+
+  /** Brass teeth going over. */
+  private ratchet(n: number, gap: number): void {
+    if (!this.live()) return;
+    const t = this.now();
+    for (let i = 0; i < n; i++) {
+      this.tone('square', 1180 + 60 * i, t + i * gap, 0.03, 0.06, this.sfx, 0.001, 820);
+      this.burst(t + i * gap, 0.03, 0.12, this.sfx, 'bandpass', 2300, 5);
+    }
+  }
+
+  /** Old wood taking a load. */
+  private creak(): void {
+    if (!this.live()) return;
+    const t = this.now();
+    for (let i = 0; i < 7; i++) this.tone('sawtooth', 88 + 9 * Math.sin(i * 2.3) + i * 5, t + 0.12 + i * 0.075, 0.07, 0.07, this.stringLP, 0.01, 78);
+  }
+
+  private bloom(): void {
+    if (!this.live()) return;
+    const t = this.now();
+    const root = this.mist ? ROOT_MIST : ROOT_EMERALD;
+    // Low to high, wave on wave (roots, trunk, inner boughs, crown).
+    const waves: readonly (readonly number[])[] = [[0, 7], [7, 12, 16], [12, 19, 24], [19, 24, 28, 31]];
+    for (let w = 0; w < waves.length; w++)
+      for (const n of waves[w]) {
+        const f = hz(root + n);
+        const at = t + w * 0.42;
+        this.tone('sawtooth', f, at, 2 - w * 0.15, 0.045, this.leadLP, 0.35);
+        this.tone('sine', f * 2, at, 1.8, 0.05, this.sfx, 0.3);
+      }
+    for (let i = 0; i < 16; i++) this.tone('sine', hz(this.note(SHIMMER[(i * 3) % 5], 2)) * (i % 2 ? 1 : 2), t + 0.5 + i * 0.085, 0.45, 0.04, this.sfx, 0.004);
+    for (let i = 0; i < 10; i++) this.burst(t + 0.4 + i * 0.13, 0.16, 0.05, this.sfx, 'bandpass', 3200 + 900 * Math.sin(i * 2.7), 1.2);
+  }
+
+  /** The sail luffing: a quick ripple of cloth noise (a gust through it, the wing snapping full). */
+  private luff(dur: number, gain: number): void {
+    if (!this.live()) return;
+    const t = this.now();
+    const n = Math.max(3, Math.round(dur * 22));
+    for (let i = 0; i < n; i++) {
+      const k = 1 - i / n;
+      this.burst(t + i / 22, 0.05, gain * (0.4 + 0.6 * k), this.sfx, 'bandpass', 900 + 500 * Math.sin(i * 1.9), 1.4);
+    }
+  }
+
+  /** The wing opening over her: a snap of cloth taking the air, and a low thump of the frame. */
+  private snap(): void {
+    if (!this.live()) return;
+    const t = this.now();
+    this.burst(t, 0.12, 0.34, this.sfx, 'lowpass', 2600, 0.9, 380);
+    this.tone('sine', 150, t, 0.12, 0.22, this.sfx, 0.002, 70);
+    this.luff(0.25, 0.1);
   }
 
   /** Glide: the groove sinks under a low-pass, wind and chimes come up. Landing reverses it at once. */

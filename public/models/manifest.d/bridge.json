@@ -1,0 +1,301 @@
+{
+  "name": "bridge",
+  "file": "models/bridge.glb",
+  "bytes": 578444,
+  "dimensions": {
+    "min": [
+      -5.26,
+      -1.15,
+      -2
+    ],
+    "max": [
+      5.26,
+      1.37,
+      2.02
+    ],
+    "size": [
+      10.52,
+      2.52,
+      4.02
+    ],
+    "space": "glTF: +Y up, -Z down-track, metres"
+  },
+  "materialCount": 9,
+  "materials": [
+    "PavingCream",
+    "LimestoneCarved",
+    "LimestoneDark",
+    "Limestone",
+    "BrassInlay",
+    "CarvedLeaf",
+    "TileTurquoise",
+    "Bark",
+    "Water"
+  ],
+  "trianglesByLod": {
+    "LOD0": 21382,
+    "LOD1": 3242,
+    "LOD2": 156
+  },
+  "nodes": {
+    "BridgeDeck_A_LOD0": {
+      "triangles": 10388,
+      "primitives": 6,
+      "boundsMin": [
+        -5.26,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5.26,
+        1.37,
+        2.02
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeDeck_A_LOD1": {
+      "triangles": 1520,
+      "primitives": 6,
+      "boundsMin": [
+        -5.1,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5.1,
+        1.37,
+        2.02
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeDeck_A_LOD2": {
+      "triangles": 78,
+      "primitives": 5,
+      "boundsMin": [
+        -5,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5,
+        1.15,
+        2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeDeck_B_LOD0": {
+      "triangles": 10258,
+      "primitives": 6,
+      "boundsMin": [
+        -5.26,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5.26,
+        1.37,
+        2.02
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeDeck_B_LOD1": {
+      "triangles": 1518,
+      "primitives": 6,
+      "boundsMin": [
+        -5.1,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5.1,
+        1.37,
+        2.02
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeDeck_B_LOD2": {
+      "triangles": 78,
+      "primitives": 5,
+      "boundsMin": [
+        -5,
+        -1.15,
+        -2
+      ],
+      "boundsMax": [
+        5,
+        1.15,
+        2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeUrn_LOD0": {
+      "triangles": 720,
+      "primitives": 4,
+      "boundsMin": [
+        -0.5,
+        0,
+        -0.5
+      ],
+      "boundsMax": [
+        0.5,
+        0.85,
+        0.5
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeUrn_LOD1": {
+      "triangles": 200,
+      "primitives": 3,
+      "boundsMin": [
+        -0.5,
+        0,
+        -0.476
+      ],
+      "boundsMax": [
+        0.5,
+        0.82,
+        0.476
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeWater_LOD0": {
+      "triangles": 16,
+      "primitives": 1,
+      "boundsMin": [
+        -4.156,
+        -0.1,
+        -2
+      ],
+      "boundsMax": [
+        4.156,
+        -0.1,
+        2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    },
+    "BridgeWater_LOD1": {
+      "triangles": 4,
+      "primitives": 1,
+      "boundsMin": [
+        -4.156,
+        -0.1,
+        -2
+      ],
+      "boundsMax": [
+        4.156,
+        -0.1,
+        2
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0"
+      ]
+    }
+  },
+  "clips": [],
+  "embeddedImages": 3,
+  "extensionsUsed": [
+    "KHR_draco_mesh_compression"
+  ],
+  "generator": "art/scripts/sunwater/bridge.py",
+  "blender": "5.3.1",
+  "licence": "Original work generated for Velocity Shift by the scripts in art/scripts; no third-party assets.",
+  "notes": "Phase 4 crossing kit: the viaduct walk (flags, lane guides, glazed channels, carved balustrade)."
+}

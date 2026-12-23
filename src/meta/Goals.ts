@@ -26,7 +26,7 @@ export interface Counters {
 }
 
 export const GOAL_TEMPLATES: readonly Template[] = [
-  { text: 'Run {n} m in one expedition', base: 400, step: 300, total: false, read: (_c, r) => Math.floor(r.distance) },
+  { text: 'Run {n} m in one expedition', base: 400, step: 300, total: false, read: (_c, r) => Math.floor(r.distance - r.startDistance) },
   { text: 'Collect {n} Sun-Coins in one run', base: 40, step: 25, total: false, read: (_c, r) => r.coins },
   { text: 'Bounce on {n} mushrooms', base: 6, step: 4, total: true, read: (c) => c.bounces },
   { text: 'Glide for {n} seconds', base: 8, step: 6, total: true, read: (c) => Math.floor(c.glide) },

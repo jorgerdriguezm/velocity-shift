@@ -184,7 +184,7 @@ export class SettingsPanel {
             <h3>DATA</h3>
             ${
               this.confirming
-                ? `<div class="st-row st-confirm"><span>Erase all progress?<small>coins, relic shards, rank, goals, styles and best scores</small></span>
+                ? `<div class="st-row st-confirm"><span>Erase all progress?<small>coins, relic shards, rank, goals, styles, best scores and the waterwheel repair</small></span>
                    <div class="st-pairb"><button class="st-btn" data-st="reset-no">Cancel</button><button class="st-btn danger" data-st="reset-yes">Erase</button></div></div>`
                 : `<div class="st-row"><span>Reset save<small>start again from a first launch</small></span><button class="st-btn danger" data-st="reset">Reset…</button></div>`
             }
