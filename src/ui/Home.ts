@@ -22,6 +22,8 @@ export interface HomeHost {
   wearFavourite(slot: 0 | 1, owned: (cloak: string) => boolean): boolean;
   wearBranch(on: boolean): boolean;
   launch(mode?: Mode, from?: From): void;
+  /** Call off a launch that is waiting for the way ahead to come in. */
+  stay(): void;
   wear: Wearables;
   /** The last finished run, fixed as it ended (refinement pass): shown above the pieces while she is dressed. */
   lastRun(): RunReport | null;
@@ -132,6 +134,26 @@ export class Home {
     window.addEventListener('resize', () => this.openDrawer === 'style' && host.showcase(true, this.covered()));
   }
 
+  private holding = false;
+  private filled = 0;
+
+  /** RUN was pressed before the way ahead was in: the button fills as it comes, and the run begins when it is full. */
+  hold(on: boolean, share = 0): void {
+    this.holding = on;
+    this.filled = 0;
+    this.root.classList.toggle('holding', on);
+    this.progress(share);
+    const say = this.root.querySelector('.hm-way');
+    if (say) say.textContent = on ? 'Loading the path' : '';
+  }
+
+  progress(share: number): void {
+    if (!this.holding) return;
+    // (What is asked for depends on how fast the line is: the button never empties.)
+    this.filled = Math.max(this.filled, share);
+    this.root.style.setProperty('--way', this.filled.toFixed(3));
+  }
+
   private act(el: HTMLElement): void {
     const host = this.host;
     const d = el.dataset;
@@ -212,6 +234,7 @@ export class Home {
   open(id: Drawer): void {
     if (this.openDrawer === id) return;
     this.openDrawer = id;
+    if (id) this.host.stay();
     this.host.ui(id ? 'open' : 'tap');
     if (id === 'goals') this.host.save.data.seen.goals = true;
     this.render();
@@ -285,7 +308,7 @@ export class Home {
         ${later && !isle.restored ? links(xp.repaired, isle.data.gate, isle.data.roots) : ''}</div>
         ${isle.restored ? '<button class="hm-relay" data-hm="relay">RUN IT</button>' : ''}
       </div>
-      <button class="hm-run" data-hm="run"><b>PLAY</b><kbd>Space</kbd><i class="sheen"></i></button>
+      <button class="hm-run" data-hm="run"><b>PLAY</b><kbd>Space</kbd><i class="sheen"></i><span class="hm-way" role="status">${this.holding ? 'Loading the path' : ''}</span></button>
       <div class="hm-alt">
         ${xp.checkpoint ? `<span class="hm-from">continues from the ${xp.checkpoint}</span><button data-hm="over">START OVER</button>` : ''}
         ${isle.canRide ? '<span class="hm-prac"><i>PRACTICE</i><button data-hm="practice">CROSSING</button><button data-hm="ride">SPILLWAY</button></span>' : this.host.canPractice() ? '<button data-hm="practice">PRACTICE<span> CROSSING</span></button>' : ''}

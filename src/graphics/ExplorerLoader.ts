@@ -1,6 +1,7 @@
-import { Box3, BufferAttribute, Group, Vector3, type AnimationClip, type BufferGeometry, type Mesh, type Object3D } from 'three';
+import { Box3, BufferAttribute, Group, ImageBitmapLoader, ImageLoader, Vector3, type AnimationClip, type BufferGeometry, type Material, type Mesh, type Object3D, type Texture } from 'three';
 import { reviewExplorer, reviewHatOff } from '../config/Review';
 import { parseFace, type FaceData } from '../player/ExplorerFace';
+import { breath, download, isGlb, packIndex, packUrl, parseGlb, repaint, type Meter } from './Stream';
 
 /** What the rig needs to know about the model beyond its meshes (all lengths in model units before scaling). */
 export interface ExplorerMeta {
@@ -37,6 +38,8 @@ export interface ExplorerAsset {
   scene: Object3D;
   clips: AnimationClip[];
   meta?: ExplorerMeta;
+  /** Fetch her full-size maps and put them on. The home page opens with small ones: see `loadExplorer`. */
+  sharpen?: (upload: (t: Texture) => void) => Promise<void>;
 }
 
 const TARGET_HEIGHT = 1.5;
@@ -59,14 +62,38 @@ function fallback(reason: string, err?: unknown): null {
   return null;
 }
 
-const isGlb = (buf: ArrayBuffer): boolean => buf.byteLength >= 12 && new DataView(buf).getUint32(0, true) === 0x46546c67;
-
-/** Whether the GLB's JSON chunk asks for the Draco mesh decoder. */
-function usesDraco(buf: ArrayBuffer): boolean {
-  const view = new DataView(buf);
-  if (buf.byteLength < 20 || view.getUint32(16, true) !== 0x4e4f534a) return false;
-  const json = new TextDecoder().decode(new Uint8Array(buf, 20, Math.min(view.getUint32(12, true), buf.byteLength - 20)));
-  return /"extensionsRequired"\s*:\s*\[[^\]]*KHR_draco_mesh_compression/.test(json) || /"extensionsUsed"\s*:\s*\[[^\]]*KHR_draco_mesh_compression/.test(json);
+/**
+ * Her full-size maps, the very pictures inside `public/models/explorer.glb`, in place of the small ones she came with. The
+ * materials keep their textures; only the picture behind each changes, one at a time so that no frame carries them all.
+ */
+async function sharpen(scene: Object3D, upload: (t: Texture) => void): Promise<void> {
+  const by = new Map<string, Set<Texture>>();
+  scene.traverse((o) => {
+    const mats = (o as Mesh).material as Material | Material[] | undefined;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : [])
+      for (const v of Object.values(m)) {
+        const t = v as Texture | null;
+        if (t?.isTexture && t.name) by.set(t.name, (by.get(t.name) ?? new Set()).add(t));
+      }
+  });
+  const wanted = packIndex.maps.filter((m) => by.has(m.name));
+  const got = wanted.map((m) => download(packUrl(m.file)));
+  got.forEach((p) => p.catch(() => undefined));
+  for (const [i, m] of wanted.entries()) {
+    try {
+      const url = URL.createObjectURL(new Blob([await got[i]], { type: m.type }));
+      const list = [...by.get(m.name)!];
+      const was = list[0].source.data as ImageBitmap | HTMLImageElement;
+      // Decoded the way the model's own were (three picks by browser: see GLTFLoader).
+      const now = 'close' in was ? await new ImageBitmapLoader().loadAsync(url) : await new ImageLoader().loadAsync(url);
+      URL.revokeObjectURL(url);
+      await breath();
+      repaint(list, now, upload);
+    } catch (err) {
+      // She keeps the small one.
+      console.warn(`[assets] ${m.file} could not be loaded (${(err as Error).message})`);
+    }
+  }
 }
 
 /**
@@ -121,34 +148,32 @@ const nums = (v: unknown): number[] | null => (Array.isArray(v) && v.length > 0 
  * explorer is used) if the file is missing or unusable; dev builds and `?debug` sessions say so
  * with a console warning.
  */
-export async function loadExplorer(): Promise<ExplorerAsset | null> {
+export async function loadExplorer(meter?: Meter): Promise<ExplorerAsset | null> {
   try {
     // Review builds only (see config/Review.ts): the characters to compare with are files of their own; if
     // one is not there the game's character is loaded, as always.
     const variant = reviewExplorer();
-    let res = await fetch(`${import.meta.env.BASE_URL}models/${variant === 'current' ? 'explorer.glb' : `explorer-${variant}.glb`}`);
-    let buf = res.ok ? await res.arrayBuffer() : new ArrayBuffer(0);
-    if (variant !== 'current' && !isGlb(buf)) {
-      console.warn(`[assets] ?explorer=${variant}: review/models/explorer-${variant}.glb is missing. FALLBACK: the game's character is on screen.`);
-      res = await fetch(`${import.meta.env.BASE_URL}models/explorer.glb`);
-      buf = res.ok ? await res.arrayBuffer() : new ArrayBuffer(0);
+    let buf: ArrayBuffer | null = null;
+    if (variant !== 'current') {
+      const res = await fetch(`${import.meta.env.BASE_URL}models/explorer-${variant}.glb`);
+      buf = res.ok ? await res.arrayBuffer() : null;
+      if (!buf || !isGlb(buf)) {
+        console.warn(`[assets] ?explorer=${variant}: review/models/explorer-${variant}.glb is missing. FALLBACK: the game's character is on screen.`);
+        buf = null;
+      }
     }
-    if (!res.ok) return fallback(`is missing (HTTP ${res.status})`);
-    // A dev server answers a missing file with index.html: check for the GLB magic ("glTF").
+    const own = !buf;
+    if (!buf) {
+      // The model as authored, with small maps for the first seconds (`tools/load/packs.mjs`); `sharpen` brings the full ones.
+      meter?.expect(packIndex.explorer.bytes);
+      try {
+        buf = await download(packUrl(packIndex.explorer.file), meter);
+      } catch (err) {
+        return fallback(`is missing (${(err as Error).message})`);
+      }
+    }
     if (!isGlb(buf)) return fallback('is missing (the server did not return a GLB)');
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-    const loader = new GLTFLoader();
-    // A compressed model says so in its header; only then is the decoder (already in the bundle for the
-    // world's models) fetched for it.
-    let draco: { dispose(): void } | null = null;
-    if (usesDraco(buf)) {
-      const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
-      const d = new DRACOLoader();
-      loader.setDRACOLoader(d);
-      draco = d;
-    }
-    const gltf = await loader.parseAsync(buf, '');
-    draco?.dispose();
+    const gltf = await parseGlb(buf);
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
 
@@ -178,10 +203,10 @@ export async function loadExplorer(): Promise<ExplorerAsset | null> {
     wrap.add(scene);
     wrap.updateMatrixWorld(true);
     const after = new Box3().setFromObject(subject);
-    const own = new Box3();
+    const body = new Box3();
     subject.traverse((o) => {
       const m = (o as Mesh).material as { name?: string } | undefined;
-      if (m && !Array.isArray(m) && /skin|hair|head/i.test(m.name ?? '')) own.expandByObject(o);
+      if (m && !Array.isArray(m) && /skin|hair|head/i.test(m.name ?? '')) body.expandByObject(o);
     });
 
     let facing: ExplorerMeta['facing'] = 'unknown';
@@ -208,7 +233,7 @@ export async function loadExplorer(): Promise<ExplorerAsset | null> {
     const meta: ExplorerMeta = {
       scale: k,
       height: after.max.y - after.min.y,
-      bodyHeight: (own.isEmpty() ? after.max.y : own.max.y) - after.min.y,
+      bodyHeight: (body.isEmpty() ? after.max.y : body.max.y) - after.min.y,
       minY: after.min.y,
       facing,
       lods,
@@ -230,7 +255,7 @@ export async function loadExplorer(): Promise<ExplorerAsset | null> {
       `[assets] explorer.glb loaded: ${meta.bodyHeight.toFixed(3)} m tall (${meta.height.toFixed(3)} with the hat), feet at y=${meta.minY.toFixed(3)}, facing ${facing}, ${lods.length} LOD(s), ` +
         `${gltf.animations.length} clips (${gltf.animations.map((c) => `${c.name} ${c.duration.toFixed(2)}s`).join(', ')})`,
     );
-    return { scene: wrap, clips: gltf.animations, meta };
+    return { scene: wrap, clips: gltf.animations, meta, sharpen: own ? (upload) => sharpen(wrap, upload) : undefined };
   } catch (err) {
     return fallback('could not be used', err);
   }

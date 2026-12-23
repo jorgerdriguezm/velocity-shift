@@ -8,6 +8,8 @@ import type { DeathCause } from './Types';
 export interface GameEvents {
   /** RUN pressed on the home page: the launch swoop begins (control follows at `runStart`). */
   launch: void;
+  /** RUN was pressed while the way ahead is still coming in: the launch is kept until it is here (`on`), or was called off. */
+  hold: { on: boolean };
   home: { fromRun: boolean };
   /** The scene was re-staged somewhere else in one frame (another mode or start point): cover the pop. */
   cut: void;

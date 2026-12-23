@@ -170,7 +170,8 @@ export class Nave {
     put('Banner7', 8.2, 10.4, 565, -0.15, 1.1);
   }
 
-  build(): void {
+  /** Joined a material at a time: all of it at once is a tenth of a second. */
+  *build(): Generator<void> {
     for (let k = 0; k < PARTS.length - 1; k++) {
       const here = this.list.filter((s) => s.d >= PARTS[k] && s.d < PARTS[k + 1]);
       const levels: Mesh[][] = [];
@@ -186,6 +187,7 @@ export class Nave {
             if (!l) by.set(part.mat, (l = []));
             l.push(g);
           }
+          yield;
         }
         const row: Mesh[] = [];
         for (const [mat, l] of by) {
@@ -202,6 +204,7 @@ export class Nave {
           }
           this.root.add(m);
           row.push(m);
+          yield;
         }
         levels.push(row);
       }
@@ -214,6 +217,7 @@ export class Nave {
           b.setIndex(part.geo.index!.clone());
           casts.push(b.applyMatrix4(s.at));
         }
+        yield;
       }
       const sg = casts.length ? mergeGeometries(casts) : null;
       let shadow: Mesh | null = null;
@@ -226,6 +230,7 @@ export class Nave {
         this.root.add(shadow);
       }
       this.parts.push({ d0: PARTS[k], d1: PARTS[k + 1], levels, shadow, now: -2 });
+      yield;
     }
   }
 

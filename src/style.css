@@ -41,7 +41,9 @@ u, s { text-decoration: none; }
   background: linear-gradient(#2aa3dc, #c4f3e4 62%, #f3a892); transition: opacity 0.45s ease;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot-msg { font-weight: 700; letter-spacing: 0.16em; font-size: 12px; color: #fff; text-shadow: 0 1px 6px rgba(14, 44, 54, 0.4); }
+.boot-bar { width: min(240px, 60vw); height: 6px; margin-top: 6px; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.32); }
+.boot-bar i { display: block; height: 100%; border-radius: 6px; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s linear; }
+.boot-msg { min-height: 1.4em; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: 0.16em; font-size: 12px; color: #fff; text-shadow: 0 1px 6px rgba(14, 44, 54, 0.4); }
 .title, .hm-emblem {
   display: grid; justify-items: center; color: #fff; font-style: italic; line-height: 0.86;
   text-shadow: 0 3px 0 rgba(14, 60, 74, 0.35), 0 12px 30px rgba(14, 60, 74, 0.35);
@@ -308,6 +310,12 @@ u, s { text-decoration: none; }
   position: absolute; inset: 0 auto 0 -60%; width: 45%; transform: skewX(-18deg);
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent); animation: sheen 2.6s ease-in-out infinite;
 }
+/* Pressed before the way ahead is in: the button fills from the left as it comes, and then the run begins. */
+.hm-way { display: none; }
+.holding .hm-run::before { content: ''; position: absolute; inset: 0; background: rgba(110, 24, 30, 0.42); transform: scaleX(calc(1 - var(--way, 0))); transform-origin: 100% 50%; transition: transform 0.25s linear; }
+.holding .hm-run b, .holding .hm-run kbd, .holding .hm-run .sheen { display: none; }
+.holding .hm-way { display: block; position: relative; font-weight: 800; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.holding .hm-hint { visibility: hidden; }
 @keyframes sheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
 
 /* ───────── Home page ───────── */

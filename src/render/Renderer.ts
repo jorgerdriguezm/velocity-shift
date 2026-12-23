@@ -1,6 +1,6 @@
 import {
   type Material,
-  type Object3D,
+  Object3D,
   type Texture,
   ACESFilmicToneMapping,
   BackSide,
@@ -36,6 +36,20 @@ const SHADOW_AHEAD = 22;
 /** How far up the sun's ray the shadow camera sits: high enough to see the dome's ribs and the canopy. */
 const SUN_BACK = 150;
 const _c = { x: 0, z: 0, ry: 0 };
+
+/** The layer of what is in the world but not in the picture yet. */
+const UNSEEN = 1;
+/** The layer of the few being drawn unseen just now (the rest of those waiting must not be drawn along with them). */
+const TRYING = 2;
+/** Whether a piece is in the picture (see `Renderer.gather`). */
+export const isWarm = (o: Object3D): boolean => (o.layers.mask & 1) !== 0;
+/** A handful of objects to compile, wherever they hang. */
+class Bag extends Object3D {
+  list: Object3D[] = [];
+  override traverse(f: (o: Object3D) => void): void {
+    this.list.forEach(f);
+  }
+}
 
 /**
  * Renderer, scene, camera and the two lights. There is deliberately no post-processing chain: the
@@ -313,44 +327,106 @@ export class Renderer {
     }
   }
 
+  /** What has come since and is not ready to be drawn: first to have its programs compiled, then to be drawn once unseen. */
+  private toCompile: Object3D[] = [];
+  private toDraw: Object3D[] = [];
+  private compiling = 0;
+  private whenWarm: (() => void)[] = [];
+  private frames = 0;
+  /** A run is on: warm in small bites. */
+  calm = false;
+
   /**
-   * The same for objects added after boot (models that stream in). Their colour programs are compiled in
-   * the background first (parallel shader compile where the driver has it); then one hidden frame, drawn
-   * into a single pixel, compiles the shadow-depth variants and uploads the buffers of every level of
-   * detail, and the real frame is drawn again over it. Without the hidden frame a depth program was
-   * compiled the first time a new shadow caster came into range: a 125 ms stall at 571 m.
+   * The same for objects added after boot (models that stream in), a few milliseconds a frame: the glasshouse landing in the
+   * middle of a run used to take one frame of a fifth of a second. Their programs are compiled in the background (parallel
+   * shader compile where the driver has it); then each is drawn once into a single pixel, which compiles the shadow-depth
+   * variants and uploads its buffers, and the real frame is drawn over it.
+   *
+   * With `hide`, what is new stays out of the picture until then (on a layer of its own: see `isWarm`). Call it with nothing
+   * built yet to take note of what is already on show.
    */
-  warm(root: Object3D): void {
-    const fresh: Object3D[] = [];
-    root.traverse((o) => {
-      if (!this.warmed.has(o)) fresh.push(o);
-    });
-    if (!fresh.length) return;
-    for (const o of fresh) {
+  gather(hide: boolean): void {
+    this.scene.traverse((o) => {
+      if (this.warmed.has(o)) return;
       this.warmed.add(o);
       this.pinDepth(o);
-    }
-    // What they hang on may be hidden just now (the gallery is, from the garden), and a hidden parent hides them all: the
-    // hidden frame would warm nothing, and every piece would cost its 80–120 ms the first time it comes into view.
-    const lit = new Set(fresh);
-    for (const o of fresh) for (let up = o.parent; up && up !== this.scene && !lit.has(up); up = up.parent) lit.add(up);
-    const list = [...lit];
-    const shown = (fn: () => void): void => this.shown(list, fn);
-    let compiled: Promise<unknown> = Promise.resolve();
-    shown(() => {
-      compiled = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
-    });
-    void compiled.then(() => {
-      const r = this.renderer;
-      r.setScissor(0, 0, 1, 1);
-      r.setScissorTest(true);
-      shown(() => r.render(this.scene, this.camera));
-      r.setScissorTest(false);
-      r.render(this.scene, this.camera);
+      const m = o as Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+      if (!m.isMesh && !m.isPoints && !m.isLine && !m.isSprite) return;
+      if (hide) o.layers.set(UNSEEN);
+      this.toCompile.push(o);
     });
   }
 
+  /** Settles when everything gathered so far can be drawn at no more than its own cost. */
+  warm(): Promise<void> {
+    if (!this.toCompile.length && !this.toDraw.length && !this.compiling) return Promise.resolve();
+    return new Promise((ok) => {
+      this.whenWarm.push(ok);
+      // (No frames are drawn in a tab nobody looks at.)
+      let last = this.frames;
+      const nudge = (): void => {
+        if (!this.whenWarm.includes(ok)) return;
+        if (this.frames === last) this.render();
+        last = this.frames;
+        window.setTimeout(nudge, 100);
+      };
+      window.setTimeout(nudge, 100);
+    });
+  }
+
+  /** (`compileAsync` looks only at each material's latest program; one that several kinds of mesh wear has several.) */
+  private async linked(): Promise<void> {
+    const programs = this.renderer.info.programs as unknown as { isReady(): boolean }[] | null;
+    for (let n = 0; n < 200 && programs?.some((p) => !p.isReady()); n++) await new Promise((ok) => window.setTimeout(ok, 10));
+  }
+
+  private warmSome(): void {
+    if (!this.whenWarm.length && !this.toCompile.length && !this.toDraw.length) return;
+    const r = this.renderer;
+    const until = performance.now() + (document.hidden ? 1000 : this.calm ? 3 : 9);
+    let first = true;
+    const time = (): boolean => first || performance.now() < until;
+    for (; this.toDraw.length && time(); first = false) {
+      const some = this.toDraw.splice(0, 6);
+      const { camera } = this;
+      const seen = some.map((o) => o.layers.mask);
+      const mask = camera.layers.mask;
+      const lights: Object3D[] = [];
+      this.scene.traverse((o) => (o as Object3D & { isLight?: boolean }).isLight && lights.push(o));
+      for (const o of [...some, ...lights]) o.layers.enable(TRYING);
+      camera.layers.set(TRYING);
+      // What they hang on may be hidden just now (the gallery is, from the garden), and a hidden parent hides them all: the
+      // hidden frame would warm nothing, and every piece would cost its 80-120 ms the first time it comes into view.
+      const lit = new Set(some);
+      for (const o of some) for (let up = o.parent; up && up !== this.scene && !lit.has(up); up = up.parent) lit.add(up);
+      r.setScissor(0, 0, 1, 1);
+      r.setScissorTest(true);
+      this.shown([...lit], () => r.render(this.scene, camera));
+      r.setScissorTest(false);
+      camera.layers.mask = mask;
+      for (const o of lights) o.layers.disable(TRYING);
+      some.forEach((o, i) => (o.layers.mask = seen[i] === 1 << UNSEEN ? 1 : seen[i]));
+    }
+    for (; this.toCompile.length && time(); first = false) {
+      const some = this.toCompile.splice(0, 6);
+      this.compiling++;
+      const bag = new Bag();
+      bag.list = some;
+      void r
+        .compileAsync(bag, this.camera, this.scene)
+        .catch(() => undefined)
+        .then(() => this.linked())
+        .then(() => {
+          this.compiling--;
+          this.toDraw.push(...some);
+        });
+    }
+    if (!this.toCompile.length && !this.toDraw.length && !this.compiling) for (const ok of this.whenWarm.splice(0)) ok();
+  }
+
   render(): void {
+    this.frames++;
+    this.warmSome();
     const info = this.renderer.info;
     info.reset();
     this.renderer.render(this.scene, this.camera);

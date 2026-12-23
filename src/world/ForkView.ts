@@ -280,11 +280,13 @@ export class ForkView implements System {
   private readonly eddy = EDDIES.map(() => ({ state: 0, t: 0 }));
   private dt = 0;
 
+  private raised = false;
+
   constructor(
-    rc: Renderer,
+    private readonly rc: Renderer,
     private readonly fx: Fx,
     private readonly bus: EventBus,
-    kit: SunwaterKit | null,
+    private readonly kit: SunwaterKit | null,
     world: Group,
   ) {
     const add = (b: Batch): Batch => {
@@ -301,44 +303,7 @@ export class ForkView implements System {
 
     this.root.name = 'fork';
     world.add(this.root);
-    if (kit?.has('ForkGate_LOD0')) {
-      const p: WorldPoint = { x: 0, z: 0, ry: 0 };
-      const stand = (name: string, d: number): Mesh[] => {
-        trackToWorld(0, d, p);
-        return (kit.get(name)?.parts ?? []).map((part) => {
-          const m = new Mesh(part.geo, part.mat);
-          m.position.set(p.x, 0, p.z);
-          m.rotation.y = p.ry;
-          m.castShadow = part.matName !== 'WaterFall';
-          m.receiveShadow = part.matName !== 'WaterFall';
-          if (part.matName === 'WaterFall') m.renderOrder = 3;
-          m.updateMatrix();
-          m.matrixAutoUpdate = false;
-          m.name = `${name}:${part.matName}`;
-          this.root.add(m);
-          return m;
-        });
-      };
-      stand('ForkGate_LOD0', FORK.gate);
-      stand('ForkRoot_LOD0', ROOT.d);
-      this.pour.push(...stand('ForkPour_LOD0', FORK.gate));
-      trackToWorld(AXLE.x, FORK.gate, p);
-      for (const part of kit.get('ForkPaddle_LOD0')?.parts ?? []) {
-        const m = new Mesh(part.geo, part.mat);
-        m.castShadow = m.receiveShadow = true;
-        m.name = `fork paddle:${part.matName}`;
-        this.paddle.add(m);
-      }
-      this.paddle.position.set(p.x, AXLE.y, p.z);
-      this.paddle.rotation.set(0, p.ry, 0, 'YXZ');
-      this.root.add(this.paddle);
-      const leaf = kit.get('ForkLeaf_LOD0');
-      if (leaf) {
-        this.leaf = new LeafRamp(leaf);
-        this.root.add(this.leaf.mesh);
-      }
-      for (const part of kit.get('LeafStamp_LOD0')?.parts ?? []) this.stamps.push(add(new Batch(part.geo, part.mat, 2, { receive: false })));
-    }
+    this.raise();
     bus.on('takeoff', () => {
       // The blade gives under her, and stays bowed while she is over it.
       this.flexV = 5.2;
@@ -356,6 +321,53 @@ export class ForkView implements System {
       this.fx.burst(e.x, y, 0.4, 8, GREEN[1], 3.5, 0.12, 0.7, 2);
       this.gust = Math.max(this.gust, 0.8);
     });
+  }
+
+  /** The gate, the roots, the paddle and the leaf, once their pack is in. */
+  raise(): void {
+    const kit = this.kit;
+    if (this.raised || !kit?.here('ForkGate_LOD0')) return;
+    this.raised = true;
+    const p: WorldPoint = { x: 0, z: 0, ry: 0 };
+    const stand = (name: string, d: number): Mesh[] => {
+      trackToWorld(0, d, p);
+      return (kit.get(name)?.parts ?? []).map((part) => {
+        const m = new Mesh(part.geo, part.mat);
+        m.position.set(p.x, 0, p.z);
+        m.rotation.y = p.ry;
+        m.castShadow = part.matName !== 'WaterFall';
+        m.receiveShadow = part.matName !== 'WaterFall';
+        if (part.matName === 'WaterFall') m.renderOrder = 3;
+        m.updateMatrix();
+        m.matrixAutoUpdate = false;
+        m.name = `${name}:${part.matName}`;
+        this.root.add(m);
+        return m;
+      });
+    };
+    stand('ForkGate_LOD0', FORK.gate);
+    stand('ForkRoot_LOD0', ROOT.d);
+    this.pour.push(...stand('ForkPour_LOD0', FORK.gate));
+    trackToWorld(AXLE.x, FORK.gate, p);
+    for (const part of kit.get('ForkPaddle_LOD0')?.parts ?? []) {
+      const m = new Mesh(part.geo, part.mat);
+      m.castShadow = m.receiveShadow = true;
+      m.name = `fork paddle:${part.matName}`;
+      this.paddle.add(m);
+    }
+    this.paddle.position.set(p.x, AXLE.y, p.z);
+    this.paddle.rotation.set(0, p.ry, 0, 'YXZ');
+    this.root.add(this.paddle);
+    const leaf = kit.get('ForkLeaf_LOD0');
+    if (leaf) {
+      this.leaf = new LeafRamp(leaf);
+      this.root.add(this.leaf.mesh);
+    }
+    for (const part of kit.get('LeafStamp_LOD0')?.parts ?? []) {
+      const b = new Batch(part.geo, part.mat, 2, { receive: false });
+      this.rc.scene.add(b.mesh);
+      this.stamps.push(this.rc.batches.add(b));
+    }
   }
 
   reset(): void {

@@ -2,7 +2,6 @@ import {
   CustomBlending,
   OneFactor,
   ZeroFactor,
-  Color,
   DoubleSide,
   LinearMipmapLinearFilter,
   Matrix4,
@@ -10,8 +9,6 @@ import {
   Quaternion,
   MeshStandardMaterial,
   RepeatWrapping,
-  SRGBColorSpace,
-  TextureLoader,
   Vector2,
   Vector3,
   type BufferGeometry,
@@ -23,7 +20,8 @@ import {
 import { patch } from '../render/CurvedWorld';
 import { growing } from '../world/TreeWave';
 import { water7 } from './Water7';
-import { dress, loadGardens, type SetName, type Surfaces } from './Gardens';
+import { blank, dress, loadGardens, type SetName, type Surfaces } from './Gardens';
+import { download, isGlb, packIndex, packUrl, parseGlb, picture, type Meter } from './Stream';
 
 /**
  * The Sunwater kit: the Blender-built models of the crossing, the garden and the glasshouse
@@ -53,93 +51,20 @@ export interface KitNode {
   tris: number;
 }
 
-/** Phase 7 models (`art/gardens/`, meshopt-compressed). A piece in one of these takes the place of an earlier piece of its name. */
-const FILES7 = ['walk7', 'flora7', 'props7', 'gallery7', 'valley7', 'cross7', 'garden7', 'terrace7', 'house7', 'rotunda7', 'tree7'] as const;
-const FILES = [...FILES7, 'garden', 'crossing', 'bridge', 'fork', 'gear', 'terrace', 'spillway', 'glasshouse'] as const;
 /** Nodes animated about their own origin and axes. */
 const HINGED = /^Petal_\d/;
-export type KitFile = (typeof FILES)[number];
 /**
- * Files that do not hold up the first screen. The glasshouse is two thirds of the download and nothing
- * of it is closer than 300 m to the start, so it streams in while the player is on the home page or
- * in the garden; the world stands it up when it lands (`World.raiseHouse`).
+ * The pieces travel in packs, in the order the player can first see them (`tools/load/packs.mjs` deals them out of
+ * `public/models/`). Only `home` holds up the first screen. `course` and `terrace` follow behind the home page and are in before a
+ * run begins. The glasshouse is two thirds of the download and nothing of it is closer than 300 m to the start, so its packs
+ * stream in while the player is on the home page or in the garden; the world stands it up when it lands (`World.arrive`).
  */
-const LATE: readonly KitFile[] = ['house7', 'rotunda7', 'tree7', 'glasshouse', 'spillway'];
+export type KitPack = (typeof packIndex.packs)[number]['pack'];
 
-const TEXTURES = {
-  limestone: 'limestone_n.png',
-  tile: 'tile_n.png',
-  copper: 'copper_n.png',
-  bark: 'bark_n.png',
-  leaves: 'leafcards.png',
-} as const;
-type TexName = keyof typeof TEXTURES;
-
-/**
- * Phase 4: tileable surface sets (`art/scripts/sunwater/textures_pbr.py` -> `public/textures/pbr/`). Each is a colour,
- * a normal and a roughness map on the models' metre UVs. Stone, flags and brass are near-neutral, so the palette
- * colour and the vertex colour still decide the hue; glaze, timber and moss carry their own colour.
- */
-const PBR = ['stone', 'flags', 'glaze', 'brass', 'timber', 'moss'] as const;
-type PbrName = (typeof PBR)[number];
-export interface PbrSet {
-  c: Texture;
-  n: Texture;
-  r: Texture;
-  /** Average of the colour map (sRGB hex), for sets whose palette colour is the surface's mean (stone, flags). */
-  mean?: number;
-}
-/**
- * Average colour of the sets that only vary a palette colour (measured from the webp masters). A material keeps its
- * palette colour as the surface's average: the map adds variation, not a second tint.
- */
-const PBR_MEAN: Partial<Record<PbrName, number>> = { stone: 0xdfd6c7, flags: 0xe2d6c0 };
-
-async function loadPbr(name: PbrName, anisotropy: number): Promise<PbrSet | null> {
-  const one = async (k: 'c' | 'n' | 'r'): Promise<Texture> => {
-    const t = await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}textures/pbr/${name}_${k}.webp`);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = anisotropy;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.flipY = false;
-    if (k === 'c') t.colorSpace = SRGBColorSpace;
-    return t;
-  };
-  try {
-    const [c, n, r] = await Promise.all([one('c'), one('n'), one('r')]);
-    return { c, n, r, mean: PBR_MEAN[name] };
-  } catch {
-    problem(`surface set ${name} is missing: surfaces that use it are drawn with flat colour`);
-    return null;
-  }
-}
-
-/** Put a surface set on a material: colour, normal and roughness on metre UVs, `size` metres per repeat. */
-function surface(mat: MeshStandardMaterial, set: PbrSet | null, size: number, o: { colour?: boolean; normal?: number; rough?: boolean } = {}): MeshStandardMaterial {
-  if (!set) return mat;
-  const rep = (t: Texture): Texture => {
-    const c = t.clone();
-    c.repeat.set(1 / size, 1 / size);
-    c.needsUpdate = true;
-    return c;
-  };
-  if (o.colour !== false) {
-    mat.map = rep(set.c);
-    if (set.mean !== undefined) {
-      const m = new Color(set.mean);
-      mat.color.setRGB(mat.color.r / m.r, mat.color.g / m.g, mat.color.b / m.b);
-    }
-  }
-  mat.normalMap = rep(set.n);
-  const k = o.normal ?? 1;
-  mat.normalScale = new Vector2(k, k);
-  if (o.rough !== false) {
-    mat.roughnessMap = rep(set.r);
-    // The map holds the roughness itself.
-    mat.roughness = 1;
-  }
-  return mat;
-}
+/** What is left of the older pictures: the grain of old copper, and the painted leaf cards (they follow behind: see `Gardens.sharpenGardens`). */
+const COPPER = 'copper_n.webp';
+const LEAVES = 'leafcards.webp';
+type TexName = 'copper' | 'leaves';
 
 /** Asset problems worth shouting about in development (see `reportProblems`). */
 const problems: string[] = [];
@@ -148,16 +73,13 @@ const problem = (msg: string): void => {
   console.warn(`[assets] FALLBACK: ${msg}`);
 };
 
-async function loadTexture(name: TexName, anisotropy: number): Promise<Texture | null> {
-  const file = TEXTURES[name];
+async function loadTexture(file: string, anisotropy: number, meter: Meter): Promise<Texture | null> {
   try {
-    const t = await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}textures/${file}`);
+    const t = await picture(`textures/${file}`, `${import.meta.env.BASE_URL}textures/${file}`, false, meter);
     t.wrapS = t.wrapT = RepeatWrapping;
     t.anisotropy = anisotropy;
     t.minFilter = LinearMipmapLinearFilter;
-    // glTF UVs have v pointing down the image; the PNGs are written to match.
-    t.flipY = false;
-    if (name === 'leaves') t.colorSpace = SRGBColorSpace;
+    // (Not turned over: glTF UVs have v pointing down the image, and the pictures are written to match.)
     return t;
   } catch {
     problem(`texture ${file} is missing: surfaces that use it are drawn without it`);
@@ -212,9 +134,6 @@ const HEX: Record<string, number> = {
   Glow: 0xffe7a8,
 };
 
-/** How much each glazed palette entry tints the teal glaze set (Phase 4). */
-const GLAZE_TINT: Record<string, number> = { TileTurquoise: 0xffffff, TileDeep: 0x7f9fa6, TileCream: 0xf2e7c9 };
-
 const std = (name: string, roughness: number, metalness = 0, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial =>
   new MeshStandardMaterial({ color: HEX[name] ?? 0xffffff, vertexColors: true, roughness, metalness, ...extra });
 
@@ -230,8 +149,8 @@ function detail(mat: MeshStandardMaterial, tex: Texture | null, size: number, st
 }
 
 /** Palette name → material. Names come from `art/scripts/sunwater/common.py: PALETTE`. */
-function buildMaterials(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>, s7: Surfaces): Record<string, Material> {
-  return { ...builtBefore(tex, pbr), ...gardens(s7) };
+function buildMaterials(tex: Record<TexName, Texture | null>, s7: Surfaces): Record<string, Material> {
+  return { ...builtBefore(tex), ...gardens(s7) };
 }
 
 /**
@@ -359,36 +278,10 @@ function glint(m: MeshStandardMaterial): MeshStandardMaterial {
   return m;
 }
 
-function builtBefore(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>): Record<string, Material> {
-  const lime = (name: string, courses: number | undefined, rough = 0.9): Material =>
-    patch(pbr.stone ? surface(std(name, rough, 0, { envMapIntensity: 0.9 }), pbr.stone, 2.0, { normal: 0.9 }) : detail(std(name, rough, 0, { envMapIntensity: 0.9 }), tex.limestone, 2.4, 0.55), {
-      detail: 0.1,
-      detailScale: 3,
-      courses,
-      tag: pbr.stone ? 'pbr' : 'n',
-    });
-  // Glazed tile carries its own teal: the palette colour only deepens it (TileDeep) or leaves it (TileTurquoise).
-  const tile = (name: string): Material =>
-    pbr.glaze
-      ? patch(surface(new MeshStandardMaterial({ color: GLAZE_TINT[name] ?? 0xffffff, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 1.35 }), pbr.glaze, 1.0, { colour: name !== 'TileCream', normal: 0.8 }), { detail: 0.04, detailScale: 1.4, tag: 'pbr' })
-      : patch(detail(std(name, 0.2, 0, { envMapIntensity: 1.35 }), tex.tile, 1, 0.9), { detail: 0.07, detailScale: 1.4, tag: 'n' });
-  const metal = (name: string, rough: number, metalness: number, env: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): Material =>
-    patch(pbr.brass ? surface(std(name, rough, metalness, { envMapIntensity: env, ...extra }), pbr.brass, 0.6, { normal: 0.6 }) : detail(std(name, rough, metalness, { envMapIntensity: env, ...extra }), tex.copper, 0.6, 0.3), { tag: pbr.brass ? 'pbr' : 'n' });
-  const flagFace = (m: MeshStandardMaterial, legacy: number): MeshStandardMaterial => (pbr.flags ? surface(m, pbr.flags, 1.6, { normal: 0.8 }) : detail(m, tex.limestone, legacy, 0.45));
+function builtBefore(tex: Record<TexName, Texture | null>): Record<string, Material> {
   const leafCard = std('LeafCard', 0.86, 0, { envMapIntensity: 0.7, side: DoubleSide, alphaTest: 0.4 });
   if (tex.leaves) leafCard.map = tex.leaves;
-  const leaf = (name: string, tag = ''): Material => patch(std(name, 0.86, 0, { envMapIntensity: 0.7 }), { detail: 0.2, detailScale: 1.2, foliage: true, tag });
   return {
-    Limestone: lime('Limestone', 0.56),
-    LimestoneDark: lime('LimestoneDark', 0.56, 0.94),
-    LimestoneCarved: lime('LimestoneCarved', undefined, 0.86),
-    Rock: patch(std('Rock', 0.96, 0, { envMapIntensity: 0.7 }), { detail: 0.26, detailScale: 3.5 }),
-    Paving: patch(flagFace(std('Paving', 0.88, 0, { envMapIntensity: 0.85 }), 1.6), { detail: 0.12, detailScale: 0.9, tag: 'n' }),
-    PavingCream: patch(flagFace(std('PavingCream', 0.86, 0, { envMapIntensity: 0.85 }), 1.6), { detail: 0.1, detailScale: 0.9, tag: 'n' }),
-    // The terrace walk (Phase 02B): honey limestone that keeps its warmth in the sky's fill light.
-    Flagstone: patch(flagFace(std('Flagstone', 0.84, 0, { envMapIntensity: 0.36 }), 1.9), { detail: 0.08, detailScale: 0.8, tag: 'n' }),
-    FlagstoneCarved: patch(flagFace(std('FlagstoneCarved', 0.8, 0, { envMapIntensity: 0.4 }), 2.4), { detail: 0.06, detailScale: 1.6, tag: 'n' }),
-    BrassInlay: metal('BrassInlay', 0.5, 0.55, 0.9),
     // Phase 4: embossed gold that reads by its relief and the sky in it, not by glowing (was emissive 0xffa600 at 0.3).
     Gold: patch(std('Gold', 0.32, 0.8, { envMapIntensity: 1.45, emissive: 0xffb820, emissiveIntensity: 0.1 })),
     Petal: patch(std('Petal', 0.62, 0, { envMapIntensity: 0.7, side: DoubleSide }), { foliage: true }),
@@ -397,27 +290,12 @@ function builtBefore(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, 
     PodHusk: patch(std('PodHusk', 0.55, 0, { envMapIntensity: 0.9, emissive: 0x2a0c36, emissiveIntensity: 0.25 })),
     CapCoral: patch(std('CapCoral', 0.55, 0, { envMapIntensity: 0.8 })),
     CapCream: patch(std('CapCream', 0.75, 0, { envMapIntensity: 0.8 })),
-    TileTurquoise: tile('TileTurquoise'),
-    TileDeep: tile('TileDeep'),
-    TileCream: tile('TileCream'),
-    Copper: metal('Copper', 0.36, 0.92, 1.25),
     CopperPatina: patch(detail(std('CopperPatina', 0.78, 0.2, { envMapIntensity: 0.9 }), tex.copper, 0.6, 0.45), { detail: 0.16, detailScale: 0.8, tag: 'n' }),
-    Brass: metal('Brass', 0.32, 0.9, 1.3),
-    /** Wet oak (Phase 4): the lift wheel's timber. Carries its own colour. */
-    Timber: patch(surface(new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.9 }), pbr.timber, 1.0, { normal: 0.8 }), { detail: 0.06, detailScale: 0.7, tag: 'pbr' }),
     Iron: patch(std('Iron', 0.58, 0.65, { envMapIntensity: 0.9 })),
-    FoliageJade: leaf('FoliageJade'),
-    FoliageLight: leaf('FoliageLight'),
     // Phase 6: the hanging tree's own leaves, which can be asleep (`world/TreeWave.ts`). Open, they are the ones above.
     Enamel: std('Enamel', 0.22, 0.1),
-    TreeJade: growing(leaf('FoliageJade', 'grow')),
-    TreeLight: growing(leaf('FoliageLight', 'grow')),
     TreeCard: growing(patch(leafCard.clone(), { thru: 0.9, tag: tex.leaves ? 'mgrow' : 'grow' })),
-    Moss: pbr.moss
-      ? patch(surface(new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 }), pbr.moss, 0.8, { normal: 0.8 }), { detail: 0.12, detailScale: 0.7, foliage: true, tag: 'pbr' })
-      : patch(std('Moss', 0.96, 0, { envMapIntensity: 0.6 }), { detail: 0.22, detailScale: 0.7, foliage: true }),
     LeafCard: patch(leafCard, { thru: 0.9, tag: tex.leaves ? 'm' : '' }),
-    Bark: patch(detail(std('Bark', 0.95), tex.bark, 1.5, 0.8), { detail: 0.2, detailScale: 0.5, tag: 'n' }),
     Blossom: patch(std('Blossom', 0.7, 0, { envMapIntensity: 0.8, side: DoubleSide })),
     CoralFabric: patch(std('CoralFabric', 0.84, 0, { envMapIntensity: 0.7, side: DoubleSide }), { detail: 0.06, detailScale: 0.5 }),
     // Phase 4 nursery: the opening garden's awning, pots, beds and root balls.
@@ -445,14 +323,8 @@ function builtBefore(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, 
     // then front), choosing its shader again each time: about 22 times a frame at the landing. A sheet that does
     // not write depth looks the same either way.
     WaterFall: patch(new MeshBasicMaterial({ color: HEX.WaterFall, vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }), { lit: false, fall: true }),
-    // The far ledges of the terrace's left-hand view stand in the valley's air: the same rock and leaf, part-way to the horizon's colour.
-    RockHaze: patch(std('Rock', 0.96, 0, { envMapIntensity: 0.7 }), { detail: 0.22, detailScale: 9, haze: 0.2 }),
-    MossHaze: patch(std('Moss', 0.96, 0, { envMapIntensity: 0.6 }), { detail: 0.2, detailScale: 6, haze: 0.2 }),
-    FoliageHaze: patch(std('FoliageJade', 0.86, 0, { envMapIntensity: 0.7 }), { haze: 0.2 }),
     Glow: patch(std('Glow', 0.5, 0, { emissiveIntensity: 1 }), { tag: 'glow' }),
     GlowPulse: patch(std('Glow', 0.4, 0.3), { pulse: true }),
-    /** The pulse pipes themselves: brass that the relic's pulse heats as it passes, and leaves warm. */
-    BrassPulse: patch(detail(std('Brass', 0.32, 0.9, { envMapIntensity: 1.3 }), tex.copper, 0.6, 0.3), { pulse: true, tag: 'np' }),
   };
 }
 
@@ -467,24 +339,18 @@ function selfLit(m: Material): void {
 
 export class SunwaterKit {
   readonly nodes = new Map<string, KitNode>();
-  readonly loaded = new Set<KitFile>();
+  readonly loaded = new Set<KitPack>();
+  /** Pieces that are on their way: the world is laid out for them, and each stands up when its pack lands. */
+  private readonly coming = new Set(packIndex.packs.flatMap((p) => p.nodes));
   readonly mats: Record<string, Material>;
   readonly problems = problems;
   private readonly fallback: Material;
   private readonly warned = new Set<string>();
-  /** The files behind the first screen are all in (or have failed). */
-  whole = false;
-  /**
-   * Settles when the files that stream in behind the first screen (see `LATE`) are in, or have failed
-   * and been reported. Everything else is already loaded when the kit is handed out.
-   */
-  late: Promise<void> = Promise.resolve();
+  /** The glasshouse, what grows in it and the spillway are in, or have failed and been reported. */
+  complete = false;
 
-  /** Which file each piece came from: a Phase 7 piece takes the place of an earlier one of its name, whichever lands first. */
-  private readonly from = new Map<string, KitFile>();
-
-  constructor(tex: Record<TexName, Texture | null>, pbr: Record<PbrName, PbrSet | null>, s7: Surfaces) {
-    this.mats = buildMaterials(tex, pbr, s7);
+  constructor(tex: Record<TexName, Texture | null>, s7: Surfaces) {
+    this.mats = buildMaterials(tex, s7);
     selfLit(this.mats.Glow);
     // Anything the palette does not know is drawn in a colour nobody can miss.
     this.fallback = patch(new MeshBasicMaterial({ color: 0xff00ff }), { lit: false });
@@ -500,7 +366,13 @@ export class SunwaterKit {
     return this.fallback;
   }
 
+  /** The piece is here, or on its way. */
   has(name: string): boolean {
+    return this.nodes.has(name) || this.coming.has(name);
+  }
+
+  /** The piece is here. */
+  here(name: string): boolean {
     return this.nodes.has(name);
   }
 
@@ -512,8 +384,20 @@ export class SunwaterKit {
    * the piece has any, multiplies in).
    */
   baked(src: MeshStandardMaterial): Material {
-    let m = this.bakedMats.get(src.uuid);
-    if (m) return m;
+    let m = this.bakedMats.get(src.name);
+    if (m) {
+      // The far-off wheel of the first screen comes with small maps; the pack with the near one brings the full ones for both.
+      const was = m as MeshStandardMaterial;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) {
+        const [a, b] = [was[k], src[k]];
+        if (a && b && a.source !== b.source && width(b) > width(a)) {
+          b.anisotropy = a.anisotropy;
+          a.dispose();
+          was[k] = b;
+        }
+      }
+      return m;
+    }
     const anis = (t: Texture | null): Texture | null => {
       if (t) t.anisotropy = 4;
       return t;
@@ -535,7 +419,7 @@ export class SunwaterKit {
       transparent: src.transparent,
     });
     m = patch(std, { tag: `baked-${src.name}` });
-    this.bakedMats.set(src.uuid, m);
+    this.bakedMats.set(src.name, m);
     return m;
   }
 
@@ -549,7 +433,17 @@ export class SunwaterKit {
     return n ?? null;
   }
 
-  /** Detail levels of a piece: `Name_LOD0…2` as far as they exist, and its `Name_SHADOW` proxy. */
+  /** The names `levels` goes by, whether the pieces are here yet or only on their way. */
+  family(base: string): { lod: string[]; shadow: string | null } {
+    const lod = [0, 1, 2].map((i) => `${base}_LOD${i}`).filter((n) => this.has(n));
+    if (lod.length === 0) {
+      if (this.has(base)) lod.push(base);
+      else this.get(`${base}_LOD0`);
+    }
+    return { lod, shadow: this.has(`${base}_SHADOW`) ? `${base}_SHADOW` : null };
+  }
+
+  /** Detail levels of a piece: `Name_LOD0…2` as far as they are here, and its `Name_SHADOW` proxy. */
   levels(base: string): { lod: KitNode[]; shadow: KitNode | null } {
     const lod: KitNode[] = [];
     for (let i = 0; i < 3; i++) {
@@ -565,11 +459,29 @@ export class SunwaterKit {
   }
 
   /**
+   * Fetch one pack and read it into nodes. Never fatal: a pack that cannot be had is reported, and the route plays on without it.
+   */
+  async take(pack: KitPack, gentle: boolean, meter?: Meter, body?: Promise<ArrayBuffer>): Promise<void> {
+    const { file, nodes } = packIndex.packs.find((p) => p.pack === pack)!;
+    try {
+      const buf = await (body ?? download(packUrl(file), meter));
+      if (!isGlb(buf)) throw new Error('not a GLB');
+      const gltf = await parseGlb(buf);
+      await this.ingest(pack, gltf.scene, gentle);
+      console.info(`[assets] ${pack}.glb loaded (${(buf.byteLength / 1048576).toFixed(1)} MB)`);
+    } catch (err) {
+      problem(`${pack}.glb could not be loaded (${(err as Error).message}): that part of the route is drawn without its models`);
+      showProblems();
+    }
+    for (const n of nodes) this.coming.delete(n);
+  }
+
+  /**
    * Read one GLB into nodes. Geometry keeps each node's own rotation and scale; its position is `home`.
    * `gentle` hands the frame back between nodes: a file that arrives while the game is already running
    * must not hold up a frame for as long as the whole file takes.
    */
-  async ingest(file: KitFile, scene: Object3D, gentle = false): Promise<void> {
+  async ingest(file: KitPack, scene: Object3D, gentle = false): Promise<void> {
     scene.updateMatrixWorld(true);
     const inv = new Matrix4();
     const rel = new Matrix4();
@@ -598,11 +510,6 @@ export class SunwaterKit {
         tris += (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
       });
       if (parts.length === 0) continue;
-      const newer = (f: KitFile | undefined): boolean => (FILES7 as readonly string[]).includes(f ?? '');
-      const held = this.from.get(top.name);
-      if (held && newer(held) && !newer(file)) continue;
-      if (held && newer(file) && !newer(held)) this.nodes.delete(top.name);
-      this.from.set(top.name, file);
       if (this.nodes.has(top.name)) problem(`node "${top.name}" appears twice (second copy in ${file}.glb ignored)`);
       else this.nodes.set(top.name, { name: top.name, parts, home: top.position.clone(), quat: top.quaternion.clone(), hinged, tris });
     }
@@ -610,50 +517,22 @@ export class SunwaterKit {
   }
 }
 
+/** How wide a map is, whatever kind of picture it holds. */
+const width = (t: Texture): number => (t.image as { width?: number } | null)?.width ?? 0;
+
 /**
- * Load the kit. A missing or unreadable file is never fatal — the route still plays on its paving —
- * but it is recorded, warned about in the console, and in development shown across the screen.
+ * The materials and the pieces of the home page. A missing or unreadable file is never fatal — the route still plays on its
+ * paving — but it is recorded, warned about in the console, and in development shown across the screen. The other packs
+ * follow (`AssetManager.follow`).
  */
-export async function loadSunwaterKit(anisotropy = 4): Promise<SunwaterKit> {
-  const names = Object.keys(TEXTURES) as TexName[];
-  const texList = await Promise.all(names.map((n) => loadTexture(n, anisotropy)));
-  const tex = Object.fromEntries(names.map((n, i) => [n, texList[i]])) as Record<TexName, Texture | null>;
-  const pbrList = await Promise.all(PBR.map((n) => loadPbr(n, anisotropy)));
-  const pbr = Object.fromEntries(PBR.map((n, i) => [n, pbrList[i]])) as Record<PbrName, PbrSet | null>;
-  const s7 = await loadGardens(anisotropy, problem);
-  const kit = new SunwaterKit(tex, pbr, s7);
-  const [{ GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
-    import('three/examples/jsm/loaders/GLTFLoader.js'),
-    import('three/examples/jsm/loaders/DRACOLoader.js'),
-    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-  ]);
-  // The models are Draco-compressed (about a third of the plain size). three's loader carries its own
-  // decoder (Google Draco, Apache-2.0): the bundler emits the WebAssembly build next to the game's code
-  // and the loader fetches it from there, whatever base path the game is hosted under.
-  const draco = new DRACOLoader();
-  const load = async (file: KitFile, gentle: boolean): Promise<void> => {
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}models/${file}.glb`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = await res.arrayBuffer();
-      if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB');
-      const gltf = await new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, '');
-      await kit.ingest(file, gltf.scene, gentle);
-      console.info(`[assets] ${file}.glb loaded (${(buf.byteLength / 1048576).toFixed(1)} MB)`);
-    } catch (err) {
-      problem(`${file}.glb could not be loaded (${(err as Error).message}): that part of the route is drawn without its models`);
-    }
-  };
-  // Both groups start downloading at once; only the first holds up the start.
-  kit.late = Promise.all(LATE.map((file) => load(file, true))).then(() => {
-    kit.whole = true;
-    showProblems();
-  });
-  const first = Promise.all(FILES.filter((file) => !LATE.includes(file)).map((file) => load(file, false)));
-  // The decoder is shared, and the files arrive in any order: it goes only when both groups are done with it. (Closed by the
-  // late group alone, it took a first file's unfinished work with it, and the start waited for that answer for ever.)
-  void Promise.all([first, kit.late]).then(() => draco.dispose());
-  await first;
+export async function loadSunwaterKit(meter: Meter, anisotropy = 4): Promise<SunwaterKit> {
+  const home = packIndex.packs[0];
+  meter.expect(home.bytes);
+  const body = download(packUrl(home.file), meter);
+  body.catch(() => undefined);
+  const [copper, leaves, s7] = await Promise.all([loadTexture(COPPER, anisotropy, meter), blank(LEAVES), loadGardens(meter, anisotropy, problem)]);
+  const kit = new SunwaterKit({ copper, leaves }, s7);
+  await kit.take('home', false, meter, body);
   return kit;
 }
 

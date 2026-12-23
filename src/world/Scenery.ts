@@ -154,13 +154,14 @@ function bird(): BufferGeometry {
 export class Scenery implements System {
   readonly name = 'scenery';
   readonly world: World;
-  private readonly spires: PropBatch[];
+  /** (Null while the piece is on its way: the canyon begins 740 m out.) */
+  private readonly spires: (PropBatch | null)[];
   /** Where plants can grow on each spire and mesa (Phase 4 refinement: the canyon's walls are planted, not bare). */
   private readonly spireLedges: Vector3[][];
   private readonly mesaLedges: Vector3[][];
   private readonly crowns: PropBatch[];
   private readonly shrubs: PropBatch;
-  private readonly mesas: PropBatch[];
+  private readonly mesas: (PropBatch | null)[];
   private readonly ridges: PropBatch;
   private readonly clouds: Batch;
   private readonly towers: Batch;
@@ -168,15 +169,19 @@ export class Scenery implements System {
   private readonly birds: Batch;
   private time = 0;
 
-  constructor(rc: Renderer, kit: SunwaterKit | null, study: Object3D | null = null) {
+  constructor(
+    private readonly rc: Renderer,
+    private readonly kit: SunwaterKit | null,
+    study: Object3D | null = null,
+  ) {
     this.world = new World(kit, study);
-    this.world.onRaise = () => rc.warm(this.world.root);
     rc.scene.add(this.world.root);
     // Phase 7: the canyon's spires, mesas, trees and hills are the valley's own models; what is built in code stands in
     // only if that file did not load.
-    const of = (name: string, lod = ''): { geo: BufferGeometry; mat: Material }[] | null => (kit?.has(name + lod) ? kit.get(name + lod)!.parts : null);
+    const of = (name: string, lod = ''): { geo: BufferGeometry; mat: Material }[] | null => (kit?.here(name + lod) ? kit.get(name + lod)!.parts : null);
     const grown = (name: string, make: () => PlantAsset): PropBatch => new PropBatch(rc, of(name, '_LOD1') ?? plantParts(make()), 260);
-    const rock = (name: string, make: () => RockAsset, n: number): { batch: PropBatch; ledges: Vector3[] } => {
+    const rock = (name: string, make: () => RockAsset, n: number): { batch: PropBatch | null; ledges: Vector3[] } => {
+      if (kit?.has(name) && !kit.here(name)) return { batch: null, ledges: [] };
       const parts = of(name);
       const r = parts ? null : make();
       return { batch: new PropBatch(rc, parts ?? [{ geo: r!.geo, mat: Mats.rock }], n), ledges: r?.ledges ?? [] };
@@ -209,6 +214,18 @@ export class Scenery implements System {
     });
     this.birds = rc.batches.add(new Batch(bird(), Mats.unlit, 12, { receive: false }));
     rc.scene.add(this.birds.mesh);
+  }
+
+  /** A pack of models has landed: whatever was laid out for them stands up. */
+  *arrive(): Generator<void> {
+    yield* this.world.arrive();
+    const stand = (into: (PropBatch | null)[], base: string, n: number): void =>
+      into.forEach((b, i) => {
+        const name = `${base}_${'AB'[i]}`;
+        if (!b && this.kit?.here(name)) into[i] = new PropBatch(this.rc, this.kit.get(name)!.parts, n);
+      });
+    stand(this.spires, 'Spire7', 60);
+    stand(this.mesas, 'Mesa7', 40);
   }
 
   reset(): void {
@@ -255,7 +272,7 @@ export class Scenery implements System {
           const sy = 0.9 + hash1(id * 7.7) * 0.25;
           const ry = hash1(id * 4.1) * 6.283;
           const base = -44 * sy - 1.5 - hash1(id * 8.1) * 5;
-          this.spires[id & 1].put(x, base, D - d, s, ry, sy);
+          this.spires[id & 1]?.put(x, base, D - d, s, ry, sy);
           // (Where the rock's own turf lies: the valley's models are not as tall as the ones built in code.)
           const top = base + (this.spireLedges[0].length ? (id & 1 ? 48 * 0.84 : 52 * 0.86) * sy - 2.2 : (id & 1 ? 40.6 : 45.2) * sy);
           this.crowns[Math.floor(hash1(id * 6.6) * 3)].put(x, top, D - d, 0.8 + hash1(id * 9.1) * 0.4, ry);
@@ -276,7 +293,7 @@ export class Scenery implements System {
           const s = 0.9 + hash1(id * 6.1) * 0.6;
           const my = -82 + hash1(id * 8.9) * 14;
           const msy = s * (0.85 + hash1(id * 2.1) * 0.3);
-          this.mesas[id & 1].put(x, my, D - d, s, hash1(id) * 6.283, msy);
+          this.mesas[id & 1]?.put(x, my, D - d, s, hash1(id) * 6.283, msy);
           this.plant(this.mesaLedges[id & 1], id + 7, x, my, D - d, s, msy, hash1(id) * 6.283, 9, -30);
         }
       const r0 = Math.floor((D + 200) / RIDGE_STEP);

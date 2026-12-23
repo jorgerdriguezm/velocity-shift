@@ -1,5 +1,6 @@
 import { DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Sphere, Vector3, type Group, type Material } from 'three';
 import type { KitNode, SunwaterKit } from '../graphics/SunwaterKit';
+import { isWarm } from '../render/Renderer';
 
 export interface PropOptions {
   /** Inside this distance (m) the piece is drawn at full detail; out to `mid` at LOD1; beyond at LOD2 (or the last level it has). */
@@ -38,6 +39,8 @@ const SHADOW_ONLY = new MeshBasicMaterial({ colorWrite: false, depthWrite: false
 interface Level {
   meshes: InstancedMesh[];
   n: number;
+  /** In the picture: until its buffers are, whichever level is stands in. */
+  warm: boolean;
 }
 
 /**
@@ -48,8 +51,13 @@ interface Level {
 export class Prop {
   private readonly mats: number[] = [];
   private e = new Float32Array(0);
-  private readonly levels: Level[] = [];
+  /** One per detail level the piece has; null while that level is still on its way. */
+  private readonly levels: (Level | null)[] = [];
   private shadow: Level | null = null;
+  private readonly names: { lod: string[]; shadow: string | null };
+  private bound: Sphere | null = null;
+  /** Some level is not in the picture yet. */
+  private cold = false;
   private readonly near2: number;
   private readonly mid2: number;
   private readonly far2: number;
@@ -64,11 +72,10 @@ export class Prop {
 
   constructor(
     readonly base: string,
-    private readonly lod: KitNode[],
-    private readonly shadowNode: KitNode | null,
     private readonly o: PropOptions,
     private readonly kit: SunwaterKit,
   ) {
+    this.names = kit.family(base);
     this.near2 = (o.near ?? 90) ** 2;
     this.mid2 = (o.mid ?? 260) ** 2;
     this.far2 = (o.far ?? 1e9) ** 2;
@@ -88,7 +95,8 @@ export class Prop {
 
   /** Place a copy where the file has it (pieces authored in place), offset by a parent origin and yaw. */
   addHome(ox: number, oy: number, oz: number, ry = 0): number {
-    const h = this.lod[0]?.home ?? _p.set(0, 0, 0);
+    // (Every level of a piece has the same origin.)
+    const h = this.names.lod.map((n) => this.kit.nodes.get(n)).find((n) => n)?.home ?? _p.set(0, 0, 0);
     const c = Math.cos(ry);
     const s = Math.sin(ry);
     return this.add(ox + h.x * c + h.z * s, oy + h.y, oz - h.x * s + h.z * c, ry);
@@ -121,19 +129,21 @@ export class Prop {
     return out.fromArray(this.mats, i * 16);
   }
 
-  private built = false;
-
   /** Make the meshes. Safe to call again: pieces that arrive later are built then, the rest are left alone. */
   build(root: Group): void {
     const n = this.count;
-    if (n === 0 || this.built) return;
-    this.built = true;
-    this.e = Float32Array.from(this.mats);
+    if (n === 0) return;
+    const nodes = this.names.lod.map((name) => this.kit.nodes.get(name) ?? null);
+    const shadowNode = this.names.shadow ? (this.kit.nodes.get(this.names.shadow) ?? null) : null;
+    const lod = this.o.shadowOnly ? nodes.slice(0, 1) : nodes;
+    if (!lod.some((node, i) => node && !this.levels[i]) && !(this.o.cast && shadowNode && !this.shadow)) return;
+    this.dirty = true;
+    if (!this.e.length) this.e = Float32Array.from(this.mats);
     // One bound for every copy at every level: copies never leave their places.
-    const bound = new Sphere();
+    const bound = (this.bound ??= new Sphere());
     const pts: Vector3[] = [];
     let radius = 0;
-    for (const node of this.lod) for (const part of node.parts) radius = Math.max(radius, part.geo.boundingSphere!.center.length() + part.geo.boundingSphere!.radius);
+    for (const node of nodes) if (node) for (const part of node.parts) radius = Math.max(radius, part.geo.boundingSphere!.center.length() + part.geo.boundingSphere!.radius);
     let maxScale = 1;
     for (let i = 0; i < n; i++) {
       const e = this.mats;
@@ -167,25 +177,41 @@ export class Prop {
         root.add(im);
         meshes.push(im);
       }
-      return { meshes, n: 0 };
+      this.cold = true;
+      return { meshes, n: 0, warm: false };
     };
-    const ownShadow = !!this.o.cast && !this.shadowNode;
-    if (this.o.shadowOnly) this.lod.slice(0, 1).forEach((node) => this.levels.push(make(node, true, true)));
-    else this.lod.forEach((node, i) => this.levels.push(make(node, false, ownShadow && i === 0)));
-    if (this.o.cast && this.shadowNode) this.shadow = make(this.shadowNode, true, true);
+    const ownShadow = !!this.o.cast && !this.names.shadow;
+    lod.forEach((node, i) => (this.levels[i] ??= node ? make(node, !!this.o.shadowOnly, this.o.shadowOnly || (ownShadow && i === 0)) : null));
+    if (this.o.cast && shadowNode) this.shadow ??= make(shadowNode, true, true);
+  }
+
+  /** The level to draw for level `k`: itself, or while it is on its way the next one out, or else the next one in. */
+  private at(k: number): Level | null {
+    const L = this.levels;
+    for (let i = k; i < L.length; i++) if (L[i]?.warm) return L[i];
+    for (let i = k - 1; i >= 0; i--) if (L[i]?.warm) return L[i];
+    return null;
   }
 
   /** Deal the copies out for a runner at world (wx, wz), track distance D. */
   update(wx: number, wz: number, D: number): void {
     const L = this.levels;
     if (L.length === 0) return;
+    if (this.cold) {
+      this.cold = false;
+      for (const l of L)
+        if (l && !l.warm) {
+          if (l.meshes.every(isWarm)) l.warm = this.dirty = true;
+          else this.cold = true;
+        }
+    }
     const rule = this.o.rule;
     // Cheap early-out: nothing moved and the runner is in the same 2 m cell.
     const key = rule ? `r${rule(D)}` : `${Math.round(wx / 2)},${Math.round(wz / 2)}`;
     if (key === this.lastKey && !this.dirty) return;
     this.lastKey = key;
     this.dirty = false;
-    for (const l of L) l.n = 0;
+    for (const l of L) if (l) l.n = 0;
     if (this.shadow) this.shadow.n = 0;
     const e = this.e;
     const top = L.length - 1;
@@ -200,9 +226,11 @@ export class Prop {
       else if (d2 > this.far2) k = -1;
       else k = d2 < this.near2 ? 0 : d2 < this.mid2 ? 1 : 2;
       if (k >= 0) {
-        const l = L[Math.min(k, top)];
-        for (const im of l.meshes) im.instanceMatrix.array.set(e.subarray(o, o + 16), l.n * 16);
-        l.n++;
+        const l = this.at(Math.min(k, top));
+        if (l) {
+          for (const im of l.meshes) im.instanceMatrix.array.set(e.subarray(o, o + 16), l.n * 16);
+          l.n++;
+        }
       }
       if (this.shadow && (rule ? fixed === 0 : d2 < this.shadow2)) {
         const l = this.shadow;
@@ -217,7 +245,7 @@ export class Prop {
         if (l.n > 0) im.instanceMatrix.needsUpdate = true;
       }
     };
-    for (const l of L) flush(l);
+    for (const l of L) if (l) flush(l);
     if (this.shadow) flush(this.shadow, this.unshaded.size > 0 ? new Set([...this.muted, ...this.unshaded]) : this.muted);
   }
 }
@@ -236,8 +264,7 @@ export class Stage {
   prop(base: string, o: PropOptions = {}, key = base): Prop {
     let p = this.props.get(key);
     if (!p) {
-      const { lod, shadow } = this.kit.levels(base);
-      p = new Prop(base, lod, shadow, o, this.kit);
+      p = new Prop(base, o, this.kit);
       this.props.set(key, p);
       this.list.push(p);
     }
@@ -246,6 +273,14 @@ export class Stage {
 
   build(): void {
     for (const p of this.list) p.build(this.root);
+  }
+
+  /** The same, a piece at a time. */
+  *building(): Generator<void> {
+    for (const p of this.list) {
+      p.build(this.root);
+      yield;
+    }
   }
 
   update(wx: number, wz: number, D: number): void {

@@ -2,7 +2,8 @@ import './style.css';
 import { AdventureAudio } from './audio/AdventureAudio';
 import { CAMERA_LABEL, CAMERA_REVIEW, EXPLORER_LABEL, EXPLORER_REVIEW, EXPLORER_VARIANTS, reviewExplorer, reviewTune } from './config/Review';
 import { Game } from './core/Game';
-import { REPAIR_WHEEL } from './meta/Expedition';
+import { Canopy, startsOf } from './meta/Canopy';
+import { REPAIR_WHEEL, repairedBefore } from './meta/Expedition';
 import { AssetManager } from './graphics/AssetManager';
 import { reportProblems } from './graphics/SunwaterKit';
 import { Home } from './ui/Home';
@@ -31,7 +32,13 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const dbg = params.get('debug');
   const assets = new AssetManager();
-  await assets.loadAll();
+  // What the home page shows comes first, counted on the card; everything else follows behind it.
+  const bar = bootEl.querySelector('.boot-bar i') as HTMLElement;
+  assets.first.onChange = (share) => {
+    bar.style.transform = `scaleX(${share.toFixed(3)})`;
+    bootMsg.textContent = `Loading ${Math.round(share * 100)}%`;
+  };
+  await assets.loadFirst(params.get('mode') === 'endless' ? 0 : startsOf(repairedBefore(REPAIR_WHEEL), new Canopy().data)[0].d);
   // Development only: a model or texture that silently fell back is shown across the top of the screen.
   reportProblems(import.meta.env.DEV || dbg !== null);
   // `?mode=endless` makes the original run the default one (the regression tools use it).
@@ -71,16 +78,24 @@ async function boot(): Promise<void> {
     wearFavourite: (slot, owned) => game.wearFavourite(slot, owned),
     wearBranch: (on) => game.wearBranch(on),
     launch: (mode, from) => game.launch(mode, from),
+    stay: () => game.stay(),
     wear: game.wear,
     lastRun: () => game.lastReport,
     toggleWear: (id) => game.toggleWear(id),
     canPractice: () => game.canPractice,
     turn: (on) => (game.rig.turnTo = on ? 1 : 0),
     toggleMute: () => game.toggleMute(),
-    openSettings: () => settings.open(),
+    openSettings: () => {
+      game.stay();
+      settings.open();
+    },
     setStyle: (cloak, glider) => game.setStyle(cloak, glider),
     ui: (kind) => audio.ui(kind),
-    showcase: (on, cover) => game.cam.setShowcase(on ? 'style' : 'none', cover),
+    showcase: (on, cover) => {
+      game.cam.setShowcase(on ? 'style' : 'none', cover);
+      // Up close she is wanted at her full sharpness, before whatever else is still coming.
+      if (on) void assets.sharpen();
+    },
     orbit: (dx, held) => game.cam.drag(dx, held),
   });
 
@@ -115,6 +130,8 @@ async function boot(): Promise<void> {
   bus.on('gate', () => home.render());
   bus.on('roots', () => home.render());
   bus.on('launch', () => home.launchOut());
+  bus.on('hold', (e) => home.hold(e.on, game.toGo));
+  assets.way.onChange = assets.house.onChange = () => home.progress(game.toGo);
   bus.on('home', () => home.show());
   game.onPhaseChange = (phase) => {
     // (The end of the chapter holds the run too, under a card of its own.)
@@ -154,11 +171,13 @@ async function boot(): Promise<void> {
   bus.emit('home', { fromRun: false });
   game.rc.prewarm();
   game.start();
+  void assets.follow({ arrived: () => game.arrived(), upload: (t) => game.rc.renderer.initTexture(t) });
   // The island has rendered behind the boot card by the time it fades.
   requestAnimationFrame(() => bootEl.classList.add('done'));
   window.setTimeout(() => bootEl.classList.add('done'), 400);
 
-  if (import.meta.env.DEV || dbg !== null) (window as unknown as { __vs: Game }).__vs = game;
+  // (The tools take the handle as the sign that a run can begin.)
+  if (import.meta.env.DEV || dbg !== null) void assets.ready.then(() => ((window as unknown as { __vs: Game }).__vs = game));
   // Comparison builds only: name the camera on screen so footage and playtests cannot be mixed up.
   if (CAMERA_REVIEW) {
     const tag = document.createElement('div');

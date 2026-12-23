@@ -42,6 +42,8 @@ import { Rng } from './MathUtil';
 import type { FrameTime, GameContext, RunPhase, RunState, System } from './Types';
 
 const H = Tuning.sim.step;
+/** (Or a tenth of a second, in a tab that draws none.) */
+const nextFrame = (): Promise<void> => new Promise((ok) => (requestAnimationFrame(() => ok()), window.setTimeout(ok, 100)));
 /** RUN → control: the launch swoop is already under way when the runner starts moving. */
 export const LAUNCH_LEAD = 0.18;
 /** Length of the zero-cut camera move from the home page into the run. */
@@ -163,6 +165,8 @@ export class Game {
   readonly extras: System[] = [];
   private readonly fixed: System[];
   private readonly frame: System[];
+  /** Views that build part of themselves when a pack lands. */
+  private readonly raise: (() => void | Iterator<void>)[] = [];
   private readonly time: FrameTime = { dt: H, realDt: 0, simTime: 0, nowMs: 0, alpha: 0 };
   private acc = 0;
   private last = 0;
@@ -199,7 +203,7 @@ export class Game {
   /** F3 / F4 only exist in a `?debug` session: a normal player has no way into the debug views. */
   private readonly debugKeys: boolean;
 
-  constructor(canvas: HTMLCanvasElement, debug: { boxes: boolean; overlay: boolean }, assets: AssetManager, mode: Mode = 'expedition') {
+  constructor(canvas: HTMLCanvasElement, debug: { boxes: boolean; overlay: boolean }, private readonly assets: AssetManager, mode: Mode = 'expedition') {
     this.defaultMode = mode;
     this.debugKeys = debug.overlay || debug.boxes;
     this.rc = new Renderer(canvas);
@@ -253,7 +257,10 @@ export class Game {
     this.crossing = new Crossing(this.bus, rules);
     this.chapter = new Chapter(this.bus, rules, this.crossing);
     const scenery = (this.scenery = new Scenery(this.rc, assets.kit, assets.study));
-    void (assets.kit?.late ?? Promise.resolve()).then(() => {
+    void assets.ready.then(() => {
+      this.wayIn = true;
+    });
+    void assets.settled.then(() => {
       this.assetsSettled = true;
     });
     // The relic on the landing wakes the pipes; the one under the dome is its own reward.
@@ -268,7 +275,16 @@ export class Game {
     });
     this.fixed = [new PlayerSystem(), rules, this.crossing, this.chapter];
     const fork = new ForkView(this.rc, fx, this.bus, assets.kit, scenery.world.root);
-    this.frame = [new ZoneDirector(sky), new CourseView(this.rc, fx, assets.kit), new ExpeditionView(this.rc, fx, this.bus), scenery, fork, new SpillSigns(fork.stream, fork.marks), new SpillView(this.rc, fx, this.bus, assets.kit, scenery.world.root), new GalleryView(this.rc, fx, this.bus, assets.kit, scenery.world), this.rig, this.guardian, fx];
+    let course: CourseView;
+    let gallery: GalleryView;
+    this.frame = [new ZoneDirector(sky), (course = new CourseView(this.rc, fx, assets.kit)), new ExpeditionView(this.rc, fx, this.bus), scenery, fork, new SpillSigns(fork.stream, fork.marks), new SpillView(this.rc, fx, this.bus, assets.kit, scenery.world.root), (gallery = new GalleryView(fx, this.bus, assets.kit, scenery.world)), this.rig, this.guardian, fx];
+    this.raise.push(() => scenery.arrive(), () => gallery.raise(), () => course.raise(), () => fork.raise());
+    // An Expedition that goes on at the door of the glasshouse has it from the first picture on.
+    if (assets.kit?.complete)
+      for (const f of this.raise) {
+        const job = f();
+        while (job && !job.next().done);
+      }
 
     this.healWear();
     this.wireFeel();
@@ -308,6 +324,12 @@ export class Game {
     const realDt = Math.min(Tuning.sim.maxFrameDt, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (realDt > 0) this.fps += (1 / realDt - this.fps) * 0.05;
+
+    if (this.pending && this.canSetOut(this.attempt(...this.pending).start ?? 0)) {
+      const p = this.pending;
+      this.stay();
+      this.launch(...p);
+    }
 
     // Home ⇄ run camera blend.
     if (this.launching) {
@@ -385,6 +407,7 @@ export class Game {
     for (let k = 0; k < this.frame.length; k++) this.frame[k].frameUpdate!(this.ctx, t);
     for (let k = 0; k < this.extras.length; k++) this.extras[k].frameUpdate!(this.ctx, t);
     this.rc.batches.end();
+    this.rc.calm = run.phase !== 'ready' || this.launching;
     this.rc.render();
     this.rc.adapt(realDt);
 
@@ -539,6 +562,13 @@ export class Game {
     const run = this.run;
     if (run.phase !== 'ready' || this.launching) return;
     const a = this.attempt(mode, from, lent);
+    // No run begins before the way as far as the terrace is here, and the glasshouse will be by the time she gets to it;
+    // pressed sooner, it begins the moment that is so (see `tick`).
+    if (!this.canSetOut(a.start ?? 0)) {
+      this.pending = [mode, from, lent];
+      this.bus.emit('hold', { on: true });
+      return;
+    }
     if ((a.mode ?? 'expedition') !== run.mode || a.start !== run.startDistance || (a.drill ?? null) !== run.drill || (a.relay ?? false) !== run.relay || (a.lent ?? null) !== this.lent) {
       this.resetRun(a);
       this.bus.emit('cut');
@@ -548,6 +578,43 @@ export class Game {
     this.launchT = 0;
     this.cam.setShowcase('none');
     this.bus.emit('launch');
+  }
+
+  private wayIn = false;
+
+  private canSetOut(start: number): boolean {
+    return this.wayIn && this.assets.inTime(start);
+  }
+
+  /** How much of what the waiting launch waits for is here (0…1). */
+  get toGo(): number {
+    return this.pending ? this.assets.toGo(this.attempt(...this.pending).start ?? 0) : 1;
+  }
+
+  private pending: [Mode, From, WearId | null] | null = null;
+
+  /** Call off a launch that is still waiting for the way ahead (the player went to look at something else). */
+  stay(): void {
+    if (!this.pending) return;
+    this.pending = null;
+    this.bus.emit('hold', { on: false });
+  }
+
+  /** A pack of models has landed (see `AssetManager.follow`): stand its pieces up, and get their shaders and buffers ready unseen. */
+  async arrived(): Promise<void> {
+    this.rc.gather(false);
+    for (const f of this.raise) {
+      const job = f();
+      // A few milliseconds between frames; what is built stays out of the picture until it is ready to be drawn.
+      for (let going = true; going; ) {
+        const until = performance.now() + (this.rc.calm ? 3 : 9);
+        do going = !!job && !job.next().done;
+        while (going && performance.now() < until);
+        this.rc.gather(true);
+        if (going) await nextFrame();
+      }
+    }
+    await this.rc.warm();
   }
 
   /** The wheel has to be running: until then there is only one way across to practise. */
@@ -600,9 +667,15 @@ export class Game {
   /** A way on that is not the run in hand: out of the results, or out of the chapter's card. */
   go(mode: Mode, from: From, lent: WearId | null = null): void {
     if (this.run.phase !== 'over' || !this.canLeaveResults()) return;
+    const a = this.attempt(mode, from, lent);
+    if (!this.canSetOut(a.start ?? 0)) {
+      // (Only on a very slow line: the home page is where a start waits, and says so.)
+      this.home();
+      return this.launch(mode, from, lent);
+    }
     this.run.menu = 0;
     this.launching = this.homing = false;
-    this.resetRun(this.attempt(mode, from, lent));
+    this.resetRun(a);
     this.setPhase('ready');
     this.beginRun();
   }

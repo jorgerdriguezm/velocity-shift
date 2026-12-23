@@ -9,6 +9,15 @@ import type { DeathCause } from '../core/Types';
  * repair is written the moment it happens and writing it twice changes nothing.
  */
 const KEY = 'velocity-shift.expedition.v1';
+
+/** Whether this browser's record has the repair in it, asked before the game is up (it decides only what is fetched first). */
+export function repairedBefore(id: string): boolean {
+  try {
+    return !!JSON.parse(localStorage.getItem(KEY) ?? 'null')?.repairs?.includes(id);
+  } catch {
+    return false;
+  }
+}
 const VERSION = 1;
 
 export type Mode = 'expedition' | 'endless';

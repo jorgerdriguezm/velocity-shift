@@ -292,8 +292,6 @@ export class World {
   private readonly rillCrests: Mesh[] = [];
   private readonly crestFlow = { value: 1e9 };
   private houseUp = false;
-  /** Called when the glasshouse is stood up after boot (its shaders still have to be compiled). */
-  onRaise: (() => void) | null = null;
   private tree: Prop | null = null;
   private treeAwake = true;
 
@@ -346,11 +344,6 @@ export class World {
     far.build(this.root, false);
     water.build(this.root, false, 1);
     this.stage?.build();
-    // The glasshouse file streams in behind the first screen: stand it up now if it is already here,
-    // otherwise as soon as it lands.
-    // All of it, or none: the older file landing first would put up pieces that Phase 7 replaces, for good.
-    if (kit?.whole) this.raiseHouse();
-    else void kit?.late.then(() => this.raiseHouse());
     if (SHAFTS.length) this.gGarden.add(lightShafts(SHAFTS));
     if (this.emitters.length) this.root.add(spray(this.emitters));
     WorldUniforms.uPulse.value.set(-1e6, AXIS_SLIP, 0, 0);
@@ -1365,15 +1358,20 @@ export class World {
   // -------------------------------------------------------------------------------------------
   // 484 … 746 m: the glasshouse, outside and in. One plan, one set of pieces.
 
-  /** Everything that comes from the glasshouse file. Runs at boot, or later when that file lands. */
-  private raiseHouse(): void {
+  /** A pack of models has landed: whatever was laid out for them stands up. */
+  *arrive(): Generator<void> {
     const st = this.stage;
-    if (!st || !st.kit.loaded.has('glasshouse') || this.houseUp) return;
-    this.houseUp = true;
-    this.buildGrounds(st);
-    this.buildGlasshouse(st);
-    st.build();
-    this.onRaise?.();
+    if (!st) return;
+    if (st.kit.complete && st.kit.loaded.has('glasshouse') && !this.houseUp) {
+      // The glasshouse streams in behind the first screen, and is laid out when all that belongs to it is here.
+      this.houseUp = true;
+      this.buildGrounds(st);
+      yield;
+      this.buildGlasshouse(st);
+      yield;
+      if (this.nave) yield* this.nave.build();
+    }
+    yield* st.building();
   }
 
   /** The relic's pulse on the terrace: a brass sun under the relic, pipes along the kerbs, three flowers at the portico. */
@@ -1434,7 +1432,6 @@ export class World {
     // Phase 7: the gallery itself. (What is left of the old one is its gate front and the wheel's alcove.)
     if (st.kit.has('NavePortal_LOD0')) {
       this.nave = new Nave(this.root, st.kit).plan();
-      this.nave.build();
     }
     section('Rotunda', 520, 705, 800);
     // (Phase 7: the dome is glazed all round and stands in its garden; the two closed wings beside it are gone.)

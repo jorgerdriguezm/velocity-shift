@@ -6,7 +6,6 @@ import type { Fx } from '../fx/Fx';
 import type { SunwaterKit } from '../graphics/SunwaterKit';
 import { REPAIR_WHEEL } from '../meta/Expedition';
 import { water7 } from '../graphics/Water7';
-import type { Renderer } from '../render/Renderer';
 import { AXIS_X } from './Path';
 import { Row, casters } from './Row';
 import { BRICK, CROWN, FEET, HOOP, MARKS, RING, ROOTS, SPILL, SpillWater, TREE_D, surfaceAt, type SurfacePoint } from './Spillway';
@@ -118,7 +117,6 @@ export class GalleryView implements System {
   private pool: MeshStandardMaterial | null = null;
 
   constructor(
-    private readonly rc: Renderer,
     private readonly fx: Fx,
     bus: EventBus,
     private readonly kit: SunwaterKit | null,
@@ -129,7 +127,6 @@ export class GalleryView implements System {
     this.root.updateMatrix();
     this.root.matrixAutoUpdate = false;
     world.root.add(this.root);
-    void kit?.late.then(() => this.build());
 
     bus.on('gate', (e) => {
       this.gateT = 0;
@@ -206,9 +203,10 @@ export class GalleryView implements System {
     for (let i = 0; i < into.n; i++) into.set(i, _z);
   }
 
-  private build(): void {
+  /** All that belongs to it is here: stand it up. */
+  raise(): void {
     const kit = this.kit;
-    if (this.ready || !kit?.has('WaterGate_LOD0')) return;
+    if (this.ready || !kit?.complete || !kit.has('WaterGate_LOD0')) return;
     // --- The gate.
     const stand = (name: string, x: number, d: number, from: number, to: number, y = 0, mirror = false): void => this.row.add(kit.get(name), x, y, -(d - O), from, to, mirror);
     stand('WaterGate_LOD0', RING.x, RING.d, 372, 500);
@@ -259,7 +257,6 @@ export class GalleryView implements System {
     });
     this.ready = true;
     this.lastWave = NaN;
-    this.rc.warm(this.root);
   }
 
   /** Water that has climbed only so high (the veins of the roots). */

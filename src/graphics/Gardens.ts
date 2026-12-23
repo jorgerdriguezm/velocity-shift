@@ -1,6 +1,7 @@
-import { Color, DataTexture, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type MeshStandardMaterial, type Texture } from 'three';
+import { CanvasTexture, Color, DataTexture, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, type MeshStandardMaterial, type Texture } from 'three';
 import { Leaves, Shade, TRI, type TriName } from '../render/CurvedWorld';
 import { CloudMap } from '../world/Sky';
+import { breath, decode, download, packIndex, packUrl, picture, repaint, type Meter } from './Stream';
 
 /**
  * Phase 7: the surfaces of the Hanging Gardens (`public/textures/p7/`, drawn by `art/gardens/tex.mjs`). Each set is a
@@ -23,12 +24,53 @@ export interface Surface7 {
 }
 export type Surfaces = Partial<Record<SetName, Surface7>>;
 
-const missing: string[] = [];
-export async function loadGardens(anisotropy: number, problem: (s: string) => void): Promise<Surfaces> {
+/**
+ * Pictures that are not here at full size yet: where each is, and every texture that shows it (a surface repeats at several
+ * sizes, and those copies share one picture). The largest open at half their size or less, so the home page need not wait
+ * for them (`tools/load/first-maps.mjs`); from its distance the difference is hard to find.
+ */
+const later: { file: string; list: Texture[] }[] = [];
+
+/** A texture that is only wanted further on: clear until its picture comes. */
+export function blank(file: string): Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 4;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.flipY = false;
+  t.colorSpace = SRGBColorSpace;
+  later.push({ file: `textures/${file}`, list: [t] });
+  return t;
+}
+
+/** Fetch the full pictures and put each behind its textures, one at a time so that no frame carries them all. */
+export async function sharpenGardens(upload: (t: Texture) => void): Promise<void> {
+  const all = later.splice(0);
+  await Promise.all(
+    all.map(async ({ file, list }) => {
+      try {
+        const body = await download(`${import.meta.env.BASE_URL}${file}`);
+        const now = await decode(new Blob([body], { type: 'image/webp' }), list[0].flipY);
+        await (turn = turn.then(breath));
+        repaint(list, now, upload);
+      } catch (err) {
+        // The small one stays.
+        console.warn(`[assets] ${file} could not be loaded (${(err as Error).message})`);
+      }
+    }),
+  );
+}
+let turn: Promise<void> = Promise.resolve();
+
+export async function loadGardens(meter: Meter, anisotropy: number, problem: (s: string) => void): Promise<Surfaces> {
   const base = `${import.meta.env.BASE_URL}textures/p7/`;
   const one = async (file: string, o: { srgb?: boolean; wrap?: boolean; one?: boolean; anis?: number } = {}): Promise<Texture | null> => {
     try {
-      const t = await new TextureLoader().loadAsync(`${base}${file}.webp`);
+      const small = packIndex.first[file];
+      const t = small ? await picture(small.file, packUrl(small.file), true, meter) : await picture(`textures/p7/${file}.webp`, `${base}${file}.webp`, true, meter);
+      if (small) later.push({ file: `textures/p7/${file}.webp`, list: [t] });
       if (o.wrap !== false) t.wrapS = t.wrapT = RepeatWrapping;
       t.anisotropy = o.anis ?? anisotropy;
       t.minFilter = LinearMipmapLinearFilter;
@@ -36,7 +78,6 @@ export async function loadGardens(anisotropy: number, problem: (s: string) => vo
       if (o.one) t.format = RedFormat;
       return t;
     } catch {
-      missing.push(file);
       problem(`surface ${file}.webp is missing: what uses it is drawn plain`);
       return null;
     }
@@ -81,6 +122,7 @@ export function dress(mat: MeshStandardMaterial, sets: Surfaces, name: SetName, 
     let c = cache.get(id);
     if (!c) {
       c = t.clone();
+      later.find((l) => l.list[0] === t)?.list.push(c);
       c.repeat.set(1 / (SIZE[name][0] * k), 1 / (SIZE[name][1] * k));
       c.needsUpdate = true;
       cache.set(id, c);

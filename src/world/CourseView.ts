@@ -186,9 +186,9 @@ export class CourseView implements System {
   private time = 0;
 
   constructor(
-    rc: Renderer,
+    private readonly rc: Renderer,
     private readonly fx: Fx,
-    kit: SunwaterKit | null = null,
+    private readonly kit: SunwaterKit | null = null,
   ) {
     const add = (b: Batch): Batch => {
       rc.scene.add(b.mesh);
@@ -214,7 +214,44 @@ export class CourseView implements System {
       far.trim.mesh.name = 'deck:trimFar';
       this.decksFar.push(far);
     }
-    if (kit?.has('TerraceDeck_A_LOD0'))
+    this.foam = add(new Batch(foamHead(), Mats.world, 4, { receive: false }));
+    this.foam.mesh.name = 'deck:foam';
+    this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
+    this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
+    this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
+    // (Phase 7: both are pieces of the garden kit, and travel with the home page; the old boards stand in where a kit has none.)
+    const made = (name: string, n: number, old: () => Batch): Batch[] => {
+      const parts = kit?.get(name)?.parts ?? [];
+      return parts.length ? parts.map((p) => add(new Batch(p.geo, p.mat, n, { cast: true }))) : [add(old())];
+    };
+    this.galleryWalk = made('WalkTile_LOD0', 30, () => new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
+    this.causeway = made('CausewayTile_LOD0', 40, () => new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
+    // (Phase 7: three finenesses of the garden's own bay; the old one stands in where a kit has none.)
+    this.piers = kit?.here('ViaBay7_LOD0') ? [0, 1, 2].map((k) => kit.get(`ViaBay7_LOD${k}`)!.parts.map((p) => add(new Batch(p.geo, p.mat, k === 0 ? 10 : 40)))) : [[add(new Batch(viaductBay(5), Mats.masonry, 60))]];
+    for (const level of this.piers) for (const b of level) b.mesh.name = 'viaduct bays';
+    this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
+    this.relics = add(new Batch(relic(), Mats.world, 12, { receive: false }));
+    const casts = [true, true, true, true, false, true, false, true, false];
+    for (let k = 0; k < OB_COUNT; k++) this.obs.push(add(new Batch(buildObstacleGeometry(k as ObKind), Mats.world, k === Ob.Hurdle || k === Ob.Bramble ? 48 : 28, { cast: casts[k] })));
+    this.raise();
+    // Collision boxes, drawn from the same numbers the rules test (F4 / ?debug).
+    const wire = patch(new MeshBasicMaterial({ color: 0x00ffaa, wireframe: true, fog: false }), { lit: false });
+    this.boxes = add(new Batch(new BoxGeometry(1, 1, 1), wire, 260, { receive: false }));
+  }
+
+  /**
+   * The kit's own decks, coins and obstacles, as far as their packs are in (called again as each lands). Until then the plain
+   * ones built in code stand in, far off, behind the home page.
+   */
+  raise(): void {
+    const kit = this.kit;
+    if (!kit) return;
+    const add = (b: Batch): Batch => {
+      this.rc.scene.add(b.mesh);
+      return this.rc.batches.add(b);
+    };
+    const fresh = !this.bridge.length;
+    if (!this.terrace.length && kit.here('TerraceDeck_A_LOD0'))
       for (const v of ['A', 'B', 'C']) {
         const { lod } = kit.levels(`TerraceDeck_${v}`);
         if (lod.length < 3) break;
@@ -229,7 +266,7 @@ export class CourseView implements System {
         );
       }
     for (const [key, name] of [['garden', 'GardenDeck'], ['hall', 'HallDeck']] as const) {
-      if (!kit?.has(`${name}_A_LOD0`)) continue;
+      if (this.walks[key].length || !kit.here(`${name}_A_LOD0`)) continue;
       for (const v of ['A', 'B', 'C']) {
         const { lod } = kit.levels(`${name}_${v}`);
         if (lod.length < 3) break;
@@ -244,7 +281,7 @@ export class CourseView implements System {
         );
       }
     }
-    if (kit?.has('BridgeDeck_A_LOD0'))
+    if (fresh && kit.here('BridgeDeck_A_LOD0'))
       for (const v of ['A', 'B']) {
         const { lod } = kit.levels(`BridgeDeck_${v}`);
         if (lod.length < 3) break;
@@ -259,7 +296,7 @@ export class CourseView implements System {
           ),
         );
       }
-    if (this.bridge.length && kit)
+    if (fresh && this.bridge.length)
       for (let k = 0; k < 2; k++) {
         const node = kit.get(`BridgeWater_LOD${k}`);
         if (!node) break;
@@ -271,48 +308,26 @@ export class CourseView implements System {
           }),
         );
       }
-    if (this.bridge.length && kit?.has('BridgeUrn_LOD0')) {
+    if (fresh && this.bridge.length && kit.here('BridgeUrn_LOD0')) {
       for (let k = 0; k < 2; k++) this.urns.push((kit.get(`BridgeUrn_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 8 : 16, { cast: k === 0 }))));
       for (const v of ['A', 'B']) {
         this.urnOpen.push((kit.get(`Blooms_${v}_LOD0`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, 24, { receive: false }))));
         this.urnShut.push((kit.get(`Buds_${v}_LOD0`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, 24, { receive: false }))));
       }
     }
-    this.foam = add(new Batch(foamHead(), Mats.world, 4, { receive: false }));
-    this.foam.mesh.name = 'deck:foam';
-    this.lane = add(new Batch(laneTile(), Mats.world, 90, { tint: true }));
-    this.iron = add(new Batch(ironTile(), Mats.world, 60, { cast: true }));
-    this.girder = add(new Batch(girderTile(), Mats.world, 70, { cast: true }));
-    // (Phase 7: both are pieces of the garden kit; the old boards stand in where a kit has none.)
-    const made = (name: string, n: number, old: () => Batch): Batch[] => {
-      const parts = kit?.get(name)?.parts ?? [];
-      return parts.length ? parts.map((p) => add(new Batch(p.geo, p.mat, n, { cast: true }))) : [add(old())];
-    };
-    this.galleryWalk = made('WalkTile_LOD0', 30, () => new Batch(galleryWalkTile(), Mats.world, 30, { cast: true }));
-    this.causeway = made('CausewayTile_LOD0', 40, () => new Batch(causewayTile(), Mats.stone, 40, { cast: true }));
-    // (Phase 7: three finenesses of the garden's own bay; the old one stands in where a kit has none.)
-    this.piers = kit?.has('ViaBay7_LOD0') ? [0, 1, 2].map((k) => kit.get(`ViaBay7_LOD${k}`)!.parts.map((p) => add(new Batch(p.geo, p.mat, k === 0 ? 10 : 40)))) : [[add(new Batch(viaductBay(5), Mats.masonry, 60))]];
-    for (const level of this.piers) for (const b of level) b.mesh.name = 'viaduct bays';
-    this.coins = add(new Batch(coin(), Mats.world, 260, { receive: false }));
-    this.relics = add(new Batch(relic(), Mats.world, 12, { receive: false }));
-    const casts = [true, true, true, true, false, true, false, true, false];
-    for (let k = 0; k < OB_COUNT; k++) this.obs.push(add(new Batch(buildObstacleGeometry(k as ObKind), Mats.world, k === Ob.Hurdle || k === Ob.Bramble ? 48 : 28, { cast: casts[k] })));
-    if (kit?.has('ThornGate_LOD0'))
+    if (!this.gates.length && kit.here('ThornGate_LOD0'))
       for (let k = 0; k < 2; k++) {
         this.gates.push((kit.get(`ThornGate_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 12 : 40, { cast: true }))));
         this.walls.push((kit.get(`MendedWall_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 6 : 16, { cast: true }))));
       }
-    for (const part of kit?.get('SunCoin_LOD0')?.parts ?? []) this.sunCoins.push(add(new Batch(part.geo, part.mat, 260, { receive: false })));
-    for (const part of kit?.get('ThornTrough_LOD0')?.parts ?? []) this.troughs.push(add(new Batch(part.geo, part.mat, 16, { cast: true })));
-    if (kit?.has('SeedPod_LOD0'))
+    if (!this.sunCoins.length && kit.here('SunCoin_LOD0')) for (const part of kit.get('SunCoin_LOD0')?.parts ?? []) this.sunCoins.push(add(new Batch(part.geo, part.mat, 260, { receive: false })));
+    if (!this.troughs.length && kit.here('ThornTrough_LOD0')) for (const part of kit.get('ThornTrough_LOD0')?.parts ?? []) this.troughs.push(add(new Batch(part.geo, part.mat, 16, { cast: true })));
+    if (!this.pods.length && kit.here('SeedPod_LOD0'))
       for (let k = 0; k < 2; k++) {
         this.pods.push((kit.get(`SeedPod_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 10 : 28, { cast: true }))));
         this.boughs.push((kit.get(`ThornBough_LOD${k}`)?.parts ?? []).map((part) => add(new Batch(part.geo, part.mat, k === 0 ? 14 : 40, { cast: true }))));
       }
-    for (const part of kit?.get('BounceCap_LOD0')?.parts ?? []) this.caps.push(add(new Batch(part.geo, part.mat, 28, { cast: true })));
-    // Collision boxes, drawn from the same numbers the rules test (F4 / ?debug).
-    const wire = patch(new MeshBasicMaterial({ color: 0x00ffaa, wireframe: true, fog: false }), { lit: false });
-    this.boxes = add(new Batch(new BoxGeometry(1, 1, 1), wire, 260, { receive: false }));
+    if (!this.caps.length && kit.here('BounceCap_LOD0')) for (const part of kit.get('BounceCap_LOD0')?.parts ?? []) this.caps.push(add(new Batch(part.geo, part.mat, 28, { cast: true })));
   }
 
   /**
